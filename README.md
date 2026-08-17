@@ -1,6 +1,32 @@
 # Persian Office Automation SaaS
 
-[![WordPress](https://img.shields.io/badge/WordPress-6.0%2B-21759B?logo=wordpress)](https://wordpress.org)
+<p align="center">
+  <a href="https://wordpress.org/plugins/persian-office-automation/">
+    <img src="https://img.shields.io/wordpress/plugin/v/persian-office-automation?logo=wordpress&logoColor=white&label=WordPress.org&color=21759B" alt="Latest version on WordPress.org" />
+  </a>
+  <a href="https://wordpress.org/plugins/persian-office-automation/">
+    <img src="https://img.shields.io/wordpress/plugin/installs/persian-office-automation?logo=wordpress&logoColor=white&label=active%20installs&color=46b450" alt="Active installs" />
+  </a>
+  <a href="https://wordpress.org/plugins/persian-office-automation/">
+    <img src="https://img.shields.io/wordpress/plugin/dt/persian-office-automation?logo=wordpress&logoColor=white&label=downloads&color=0073AA" alt="Total downloads" />
+  </a>
+</p>
+
+<h3 align="center">مخزن رسمی وردپرس · WordPress Plugin Directory</h3>
+
+<p align="center">
+  <a href="https://wordpress.org/plugins/persian-office-automation/"><b>دانلود، بررسی امتیاز و نصب مستقیم از وردپرس</b></a>
+</p>
+<p align="center">
+  <a href="https://wordpress.org/plugins/persian-office-automation/"><b>Download, reviews &amp; one-click install — WordPress.org</b></a>
+</p>
+<p align="center">
+  <a href="https://wordpress.org/plugins/persian-office-automation/"><code>https://wordpress.org/plugins/persian-office-automation/</code></a>
+</p>
+
+---
+
+[![WordPress](https://img.shields.io/badge/WordPress-6.0%2B-21759B?logo=wordpress)](https://wordpress.org/plugins/persian-office-automation/)
 [![PHP](https://img.shields.io/badge/PHP-7.4%2B-777BB4?logo=php)](https://php.net)
 [![License](https://img.shields.io/badge/License-GPLv2-green.svg)](https://www.gnu.org/licenses/gpl-2.0.html)
 
@@ -16,6 +42,7 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 - [Features](#features)
 - [Requirements](#requirements)
 - [Installation](#installation)
+- [Changelog](#changelog)
 - [Project Structure](#project-structure)
 - [Developer](#developer)
 - [License](#license)
@@ -33,7 +60,10 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 - **مکاتبات داخلی:** ارسال و دریافت یادداشت‌های داخلی بین واحدها و کاربران.
 - **وظایف (Tasks):** ایجاد وظیفه، اختصاص به کاربر، وضعیت (لیست/کانبان)، چک‌لیست، ثبت زمان و نظرات.
 - **جلسات:** ثبت جلسات، تاریخ و مکان، شرکت‌کنندگان و یادداشت.
-- **تقویم:** نمایش تقویم شمسی با رویدادهای نامه و جلسه.
+- **سربرگ سازمانی:** قالب سربرگ با لوگو، نام سازمان، بسمه‌تعالی و پاورقی برای چاپ نامه وارده، صادره و داخلی.
+- **یادداشت روزانه فردی:** دفترچه شخصی روی تقویم شمسی با حال‌وهوا، برچسب و پین؛ نمایش در تقویم کاری.
+- **فرآیندهای کسب‌وکار (اختیاری):** فعال‌سازی گردش کار و چارت سازمانی از تنظیمات، فقط وقتی سازمان به آن نیاز دارد.
+- **تقویم:** نمایش تقویم شمسی با رویدادهای نامه، جلسه، وظیفه و یادداشت روزانه.
 - **گزارشات:** گزارشات آماری برای مدیر (دسترسی با نقش مدیر).
 - **نقش‌ها و دسترسی:** قابلیت‌های سفارشی (مثل `persian_oa_create_letter`, `persian_oa_view_letter`) برای کنترل دسترسی دقیق.
 - **تاریخ شمسی (جلالی):** پشتیبانی کامل از تاریخ جلالی در فرم‌ها و لیست‌ها.
@@ -52,7 +82,10 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 - **Internal correspondence:** Send and receive internal memos between departments and users.
 - **Tasks:** Create tasks, assign to users, status (list/kanban), checklists, time logging and comments.
 - **Meetings:** Register meetings, date and location, attendees and notes.
-- **Calendar:** Jalali calendar view with letter and meeting events.
+- **Letterheads:** Organizational templates (logo, name, basmala, footer) for viewing and printing incoming, outgoing and internal letters.
+- **Daily notes:** Personal Jalali journal with mood, tags, pinning and calendar visibility.
+- **Optional business processes:** Enable workflow and org-chart modules from settings when needed.
+- **Calendar:** Jalali calendar view with letter, meeting, task and daily-note events.
 - **Reports:** Statistical reports for administrators.
 - **Roles & capabilities:** Custom capabilities (e.g. `persian_oa_create_letter`, `persian_oa_view_letter`) for fine-grained access control.
 - **Jalali date:** Full support for Persian (Jalali) dates in forms and lists.
@@ -70,10 +103,13 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 | Internal letters | ✅ | ✅ |
 | Task management (list, kanban, checklist, comments) | ✅ | ✅ |
 | Meetings | ✅ | ✅ |
+| Letterhead templates (view / print) | ✅ | ✅ |
+| Daily notes (personal Jalali journal) | ✅ | ✅ |
+| Optional business process / org chart | ✅ | ✅ |
 | Jalali calendar | ✅ | ✅ |
 | Reports (admin) | ✅ | ✅ |
 | User & role management | ✅ | ✅ |
-| Settings (general, upload, workflow, categories) | ✅ | ✅ |
+| Settings (general, upload, numbering, workflow, categories) | ✅ | ✅ |
 | Notifications (admin bar) | ✅ | ✅ |
 | Multi-language ready (text domain) | ✅ | ✅ |
 
@@ -94,7 +130,7 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 1. Clone the repository into your plugins directory:
    ```bash
    cd wp-content/plugins
-   git clone https://github.com/syeedalireza/persian-office-automation.git
+   git clone https://github.com/alireza-aminzadeh/persian-office-automation-wordpress.git persian-office-automation
    ```
 2. In WordPress admin go to **Plugins** and activate **Persian Office Automation SaaS**.
 3. Open **اتوماسیون اداری** in the admin menu and complete settings if needed.
@@ -110,7 +146,25 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 ### First run
 
 - Activation creates the required database tables and default roles/capabilities.
-- Go to **اتوماسیون اداری → تنظیمات** to set general, upload, workflow and category options.
+- Go to **اتوماسیون اداری → تنظیمات** to set general, upload, numbering, category and optional business-process options.
+- Add letterheads under **سربرگ‌ها** for official letter print layout. Daily notes are private to each user.
+
+---
+
+## Changelog
+
+### 3.0.17
+
+- Organizational letterhead templates (logo, organization name, basmala, footer) for incoming, outgoing and internal letters
+- Letterhead applied on letter view and print screens
+- Personal daily notes with Jalali calendar, mood, tags and pinning
+- Daily notes shown on the working calendar
+- Optional business-process module (workflow settings and org-chart entry) behind a settings toggle
+- New database tables for letterheads and daily notes, removed on uninstall
+
+### 3.0.14
+
+- Maintenance / version alignment with the WordPress.org listing
 
 ---
 
@@ -139,7 +193,7 @@ Architecture follows **Clean Architecture**-style layering: Domain → Applicati
 ## Developer
 
 **Alireza Aminzadeh**  
-- GitHub: [@syeedalireza](https://github.com/syeedalireza)  
+- GitHub: [@alireza-aminzadeh](https://github.com/alireza-aminzadeh)  
 - LinkedIn: [alirezaaminzadeh](https://linkedin.com/in/alirezaaminzadeh)
 
 ---
