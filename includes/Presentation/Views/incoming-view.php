@@ -9,6 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 use PersianOfficeAutomation\Common\JalaliDate;
 use PersianOfficeAutomation\Common\UIHelper;
 use PersianOfficeAutomation\Common\Constants;
+use PersianOfficeAutomation\Common\ProtectedFileHelper;
 
 // Ensure we have a letter object
 if (!isset($letter) || !$letter) {
@@ -184,7 +185,7 @@ if ( ! function_exists( 'persian_oa_get_user_name' ) ) {
                 <h3>📎 پیوست‌ها</h3>
                 <div class="persian-oa-attachment-list">
                     <?php foreach ($attachments as $attachment): ?>
-                        <a href="<?php echo esc_url($attachment->file_path); ?>" target="_blank" class="persian-oa-attachment-item">
+                        <a href="<?php echo esc_url( ProtectedFileHelper::download_url( ProtectedFileHelper::KIND_LETTER, (int) $attachment->id ) ); ?>" target="_blank" class="persian-oa-attachment-item">
                             <span class="persian-oa-attachment-icon">📄</span>
                             <span class="persian-oa-attachment-name"><?php echo esc_html($attachment->file_name); ?></span>
                             <span class="persian-oa-attachment-size">(<?php echo esc_html( size_format( $attachment->file_size ) ); ?>)</span>

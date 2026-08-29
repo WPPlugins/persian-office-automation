@@ -7,6 +7,7 @@
 
 namespace PersianOfficeAutomation\Presentation\Controllers;
 
+use PersianOfficeAutomation\Application\Services\ProtectedUploadService;
 use PersianOfficeAutomation\Domain\Entity\Letterhead;
 use PersianOfficeAutomation\Infrastructure\Repository\LetterheadRepository;
 
@@ -84,7 +85,13 @@ class LetterheadController {
             require_once ABSPATH . 'wp-admin/includes/image.php';
             require_once ABSPATH . 'wp-admin/includes/file.php';
             require_once ABSPATH . 'wp-admin/includes/media.php';
-            $uploaded = media_handle_upload( 'lh_logo', 0 );
+            $upload_service = new ProtectedUploadService();
+            $uploaded = $upload_service->with_protected_dir(
+                ProtectedUploadService::CONTEXT_LETTERHEADS,
+                static function () {
+                    return media_handle_upload( 'lh_logo', 0 );
+                }
+            );
             if ( ! is_wp_error( $uploaded ) ) {
                 if ( $logo_id ) {
                     wp_delete_attachment( $logo_id, true );

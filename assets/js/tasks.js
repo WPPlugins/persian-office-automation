@@ -404,6 +404,13 @@ jQuery(document).ready(function($) {
             button: { text: 'انتخاب فایل' },
             multiple: false
         });
+        mediaUploader.on('ready', function() {
+            if (mediaUploader.uploader && mediaUploader.uploader.uploader) {
+                var uploader = mediaUploader.uploader.uploader;
+                uploader.settings.multipart_params = uploader.settings.multipart_params || {};
+                uploader.settings.multipart_params.persian_oa_protected = 'tasks';
+            }
+        });
         mediaUploader.on('select', function() {
             var attachment = mediaUploader.state().get('selection').first().toJSON();
             $('#persian-oa-comment-attachment-url').val(attachment.url);

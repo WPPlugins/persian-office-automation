@@ -164,6 +164,13 @@ class TaskService {
      * Add comment to task
      */
     public function addComment($taskId, $comment, $attachment = null) {
+        if ( $attachment ) {
+            $uploads    = new ProtectedUploadService();
+            $attachment = $uploads->import_to_protected( (string) $attachment, ProtectedUploadService::CONTEXT_TASKS );
+            if ( $attachment === '' ) {
+                $attachment = null;
+            }
+        }
         $result = $this->repository->addComment($taskId, get_current_user_id(), $comment, $attachment);
         if ($result) {
             // Log comment action

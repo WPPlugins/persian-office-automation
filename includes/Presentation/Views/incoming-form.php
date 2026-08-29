@@ -8,6 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 use PersianOfficeAutomation\Common\JalaliDate;
 use PersianOfficeAutomation\Common\UIHelper;
 use PersianOfficeAutomation\Common\Constants;
+use PersianOfficeAutomation\Common\ProtectedFileHelper;
 
 $is_edit = isset($letter) && $letter;
 $page_title = $is_edit ? 'ویرایش نامه وارده' : 'ثبت نامه وارده جدید';
@@ -260,7 +261,9 @@ $page_icon = $is_edit ? '✏️' : '➕';
                             <strong>فایل‌های موجود:</strong>
                             <?php foreach ($attachments as $attachment): ?>
                                 <div class="persian-oa-file-item">
-                                    📄 <?php echo esc_html($attachment->file_name); ?>
+                                    <a href="<?php echo esc_url( ProtectedFileHelper::download_url( ProtectedFileHelper::KIND_LETTER, (int) $attachment->id ) ); ?>" target="_blank" rel="noopener">
+                                        📄 <?php echo esc_html($attachment->file_name); ?>
+                                    </a>
                                     <span class="persian-oa-file-size">(<?php echo esc_html( size_format( $attachment->file_size ) ); ?>)</span>
                                 </div>
                             <?php endforeach; ?>

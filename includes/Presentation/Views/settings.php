@@ -6,6 +6,7 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 use PersianOfficeAutomation\Common\UIHelper;
 use PersianOfficeAutomation\Common\BusinessProcessHelper;
+use PersianOfficeAutomation\Common\ProtectedFileHelper;
 
 // $active_tab, $settings_message set by SettingsController::renderSettings().
 $allowed_tabs = [ 'general', 'upload', 'numbering', 'categories', 'business-process', 'workflow', 'advanced' ];
@@ -92,7 +93,7 @@ if ( ! isset( $settings_message ) ) {
                             </label>
                             <?php 
                             $icon_attachment_id = get_option('persian_oa_title_icon_attachment_id', 0);
-                            $icon_url = $icon_attachment_id ? wp_get_attachment_image_url($icon_attachment_id, 'thumbnail') : '';
+                            $icon_url = $icon_attachment_id ? ProtectedFileHelper::download_url( ProtectedFileHelper::KIND_ICON, (int) $icon_attachment_id ) : '';
                             ?>
                             <div style="display: flex; gap: 16px; align-items: flex-start;">
                                 <div style="flex: 1;">

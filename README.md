@@ -112,6 +112,7 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 | Settings (general, upload, numbering, workflow, categories) | ✅ | ✅ |
 | Notifications (admin bar) | ✅ | ✅ |
 | Multi-language ready (text domain) | ✅ | ✅ |
+| Protected uploads (login + permission required) | ✅ | ✅ |
 
 ---
 
@@ -152,6 +153,19 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 ---
 
 ## Changelog
+
+### 3.0.19
+
+- Blocked public HTTP access to plugin uploads (letter attachments, task files, letterhead logos, title icons)
+- Files are stored under a private `uploads/persian-oa-protected/` folder and served only through a login- and permission-checked download endpoint
+- Existing attachments are moved into the private folder on update; direct public URLs no longer work
+- مسدودسازی دسترسی عمومی به فایل‌های آپلودشده و دانلود فقط برای کاربران مجاز
+
+### 3.0.18
+
+- Reply to internal letters from the letter view (no longer a placeholder)
+- Original letter is marked as replied and appears in cartable «پاسخ داده شده»
+- Unanswered internal letters appear in cartable «در انتظار پاسخ»
 
 ### 3.0.17
 

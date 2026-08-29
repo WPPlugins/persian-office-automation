@@ -7,6 +7,7 @@
 
 namespace PersianOfficeAutomation\Presentation\Controllers;
 
+use PersianOfficeAutomation\Application\Services\ProtectedUploadService;
 use PersianOfficeAutomation\Common\BusinessProcessHelper;
 
 class SettingsController {
@@ -96,8 +97,10 @@ class SettingsController {
                     wp_delete_attachment($old_icon_id, true);
                 }
                 
-                // Upload new icon
-                $upload = wp_handle_upload($file, ['test_form' => false]);
+                $upload_service = new ProtectedUploadService();
+                $upload = $upload_service->handle_upload( $file, ProtectedUploadService::CONTEXT_ICONS, [
+                    'mimes' => ProtectedUploadService::get_allowed_mime_types( [ 'jpg', 'jpeg', 'png', 'gif', 'webp', 'svg' ] ),
+                ] );
                 
                 if ( ! isset( $upload['error'] ) ) {
                     $original_filename = $file['name'];

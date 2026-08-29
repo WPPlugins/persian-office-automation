@@ -9,6 +9,7 @@ namespace PersianOfficeAutomation\Presentation\Controllers;
 
 use PersianOfficeAutomation\Application\DTO\InternalLetterDTO;
 use PersianOfficeAutomation\Application\Services\CorrespondenceService;
+use PersianOfficeAutomation\Application\Services\ProtectedUploadService;
 use PersianOfficeAutomation\Infrastructure\Repository\CorrespondenceRepository;
 use PersianOfficeAutomation\Domain\Entity\Correspondence;
 use PersianOfficeAutomation\Common\JalaliDate;
@@ -33,6 +34,9 @@ class InternalLetterController {
         switch ( $action ) {
             case 'new':
                 $this->renderCreate();
+                break;
+            case 'reply':
+                $this->renderReply();
                 break;
             case 'view':
                 $this->renderView();
@@ -113,6 +117,54 @@ class InternalLetterController {
     }
 
     private function renderCreate() {
+        $is_reply                 = false;
+        $reply_to_id              = 0;
+        $reply_original           = null;
+        $prefill_recipient_id     = 0;
+        $prefill_subject          = '';
+        $prefill_priority         = 'normal';
+        $prefill_confidentiality  = 'normal';
+        require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/internal/create.php';
+    }
+
+    /**
+     * Reply form for an existing internal letter.
+     */
+    private function renderReply() {
+        check_admin_referer( 'persian_oa_internal_reply' );
+        $id     = isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0;
+        $letter = $this->service->getInternalLetter( $id );
+
+        if ( ! $letter ) {
+            wp_die( esc_html( 'نامه یافت نشد.' ) );
+        }
+        if ( $letter->getStatus() === 'draft' ) {
+            wp_die( esc_html( 'امکان پاسخ به پیش‌نویس وجود ندارد.' ) );
+        }
+        if ( ! $this->service->userCanReplyToInternal( $letter, get_current_user_id() ) ) {
+            wp_die( esc_html( 'شما مجوز پاسخ به این نامه را ندارید.' ) );
+        }
+
+        $is_reply                = true;
+        $reply_to_id             = (int) $letter->getId();
+        $reply_original          = $letter;
+        $prefill_recipient_id    = (int) $letter->getCreatedBy();
+        if ( $prefill_recipient_id === (int) get_current_user_id() ) {
+            $prefill_recipient_id = 0;
+        }
+        $orig_subject = (string) $letter->getSubject();
+        $prefill_subject = ( strpos( $orig_subject, 'پاسخ:' ) === 0 ) ? $orig_subject : ( 'پاسخ: ' . $orig_subject );
+        $priority_map = [
+            'low'    => 'normal',
+            'medium' => 'normal',
+            'normal' => 'normal',
+            'high'   => 'high',
+            'urgent' => 'urgent',
+        ];
+        $orig_priority           = (string) $letter->getPriority();
+        $prefill_priority        = $priority_map[ $orig_priority ] ?? 'normal';
+        $prefill_confidentiality = $letter->getConfidentiality() ?: 'normal';
+
         require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/internal/create.php';
     }
 
@@ -164,6 +216,10 @@ class InternalLetterController {
         }
 
         $attachments = $this->getAttachmentsForLetter($id);
+        $reply_letter = null;
+        if ( $letter && $letter->getReplyNumber() ) {
+            $reply_letter = $this->service->findLetterByNumber( $letter->getReplyNumber() );
+        }
 
         require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/internal/view.php';
     }
@@ -188,6 +244,23 @@ class InternalLetterController {
             wp_die('امنیت فرم تایید نشد.');
         }
 
+        $reply_to_id = isset($_POST['reply_to_id']) ? absint(wp_unslash($_POST['reply_to_id'])) : 0;
+        $reference_number = '';
+
+        if ( $reply_to_id ) {
+            $original = $this->service->getInternalLetter( $reply_to_id );
+            if ( ! $original ) {
+                wp_die( esc_html( 'نامه اصلی برای پاسخ یافت نشد.' ) );
+            }
+            if ( $original->getStatus() === 'draft' ) {
+                wp_die( esc_html( 'امکان پاسخ به پیش‌نویس وجود ندارد.' ) );
+            }
+            if ( ! $this->service->userCanReplyToInternal( $original, get_current_user_id() ) ) {
+                wp_die( esc_html( 'شما مجوز پاسخ به این نامه را ندارید.' ) );
+            }
+            $reference_number = (string) $original->getNumber();
+        }
+
         $data = [
             'recipient_id' => isset($_POST['recipient_id']) ? sanitize_text_field(wp_unslash($_POST['recipient_id'])) : '',
             'priority' => isset($_POST['priority']) ? sanitize_text_field(wp_unslash($_POST['priority'])) : 'normal',
@@ -195,7 +268,9 @@ class InternalLetterController {
             'cc_recipients' => isset($_POST['cc_recipients']) && is_array($_POST['cc_recipients']) ? array_map('sanitize_text_field', wp_unslash($_POST['cc_recipients'])) : [],
             'subject' => isset($_POST['subject']) ? sanitize_text_field(wp_unslash($_POST['subject'])) : '',
             'content' => isset($_POST['content']) ? wp_kses_post(wp_unslash($_POST['content'])) : '',
-            'submit_action' => isset($_POST['submit_action']) ? sanitize_text_field(wp_unslash($_POST['submit_action'])) : 'send'
+            'submit_action' => isset($_POST['submit_action']) ? sanitize_text_field(wp_unslash($_POST['submit_action'])) : 'send',
+            'reply_to_id' => $reply_to_id,
+            'reference_number' => $reference_number,
         ];
 
         // Draft vs Send
@@ -214,7 +289,13 @@ class InternalLetterController {
         $result = $this->service->createInternalLetter($dto);
 
         if ($result['success']) {
-            $message = ( $submit_action === 'draft' ) ? 'draft_saved' : 'success';
+            if ( $submit_action === 'draft' ) {
+                $message = 'draft_saved';
+            } elseif ( $reply_to_id ) {
+                $message = 'reply_sent';
+            } else {
+                $message = 'success';
+            }
             wp_safe_redirect( add_query_arg(
                 [
                     'page'                  => 'persian-oa-internal',
@@ -279,8 +360,11 @@ class InternalLetterController {
                 wp_die( esc_html( sprintf( 'نوع فایل "%s" مجاز نیست. فرمت‌های مجاز: %s', esc_html( $file['name'] ), implode( ', ', $allowed_list ) ) ) );
             }
 
-            $allowed_mimes = $this->getAllowedMimeTypes($allowed_types);
-            $upload = wp_handle_upload($file, ['test_form' => false, 'mimes' => $allowed_mimes]);
+            $allowed_mimes = ProtectedUploadService::get_allowed_mime_types( $allowed_types );
+            $upload_service = new ProtectedUploadService();
+            $upload = $upload_service->handle_upload( $file, ProtectedUploadService::CONTEXT_LETTERS, [
+                'mimes' => $allowed_mimes,
+            ] );
 
             if (isset($upload['error'])) {
                 wp_die('خطا در آپلود فایل: ' . esc_html($upload['error']));
@@ -300,27 +384,4 @@ class InternalLetterController {
     }
     // phpcs:enable WordPress.Security.NonceVerification.Missing
 
-    /**
-     * Get allowed MIME types for upload validation
-     */
-    private function getAllowedMimeTypes($extensions) {
-        $mime_map = [
-            'pdf'  => 'application/pdf',
-            'doc'  => 'application/msword',
-            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-            'xls'  => 'application/vnd.ms-excel',
-            'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'jpg'  => 'image/jpeg',
-            'jpeg' => 'image/jpeg',
-            'png'  => 'image/png',
-            'zip'  => 'application/zip',
-        ];
-        $allowed = [];
-        foreach ((array) $extensions as $ext) {
-            if (isset($mime_map[$ext])) {
-                $allowed[$ext] = $mime_map[$ext];
-            }
-        }
-        return $allowed;
-    }
 }

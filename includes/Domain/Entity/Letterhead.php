@@ -7,6 +7,8 @@
 
 namespace PersianOfficeAutomation\Domain\Entity;
 
+use PersianOfficeAutomation\Common\ProtectedFileHelper;
+
 if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
@@ -80,7 +82,7 @@ class Letterhead {
 
     public function getLogoUrl() {
         if ( $this->logo_attachment_id ) {
-            return wp_get_attachment_image_url( $this->logo_attachment_id, 'full' );
+            return ProtectedFileHelper::download_url( ProtectedFileHelper::KIND_LETTERHEAD, (int) $this->logo_attachment_id );
         }
         return '';
     }

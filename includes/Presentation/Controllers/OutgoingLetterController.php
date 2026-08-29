@@ -9,6 +9,7 @@ namespace PersianOfficeAutomation\Presentation\Controllers;
 
 use PersianOfficeAutomation\Application\DTO\OutgoingLetterDTO;
 use PersianOfficeAutomation\Application\Services\CorrespondenceService;
+use PersianOfficeAutomation\Application\Services\ProtectedUploadService;
 use PersianOfficeAutomation\Infrastructure\Repository\CorrespondenceRepository;
 
 class OutgoingLetterController {
@@ -286,7 +287,11 @@ class OutgoingLetterController {
             wp_die( esc_html__( 'فرمت فایل مجاز نیست.', 'persian-office-automation' ) );
         }
 
-        $upload = wp_handle_upload( $file, [ 'test_form' => false ] );
+        $allowed_mimes = ProtectedUploadService::get_allowed_mime_types( $allowed_types );
+        $upload_service = new ProtectedUploadService();
+        $upload = $upload_service->handle_upload( $file, ProtectedUploadService::CONTEXT_LETTERS, [
+            'mimes' => $allowed_mimes,
+        ] );
         
         if ( isset( $upload['error'] ) ) {
             wp_die( esc_html( sprintf( /* translators: %s: upload error */ __( 'خطا در آپلود فایل: %s', 'persian-office-automation' ), $upload['error'] ) ) );

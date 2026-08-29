@@ -4,7 +4,7 @@ Tags: automation, office, correspondence, dabirkhane, letter-management
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 3.0.17
+Stable tag: 3.0.19
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,7 +28,7 @@ License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 * **کارتابل و دبیرخانه:** صندوق ورودی، ارسال‌شده، در انتظار، ستاره‌دار و آرشیو؛ دریافت، ارجاع و پیگیری نامه در یک گردش کار واحد.
 * **نامه وارده و صادره:** ثبت شماره، مرجع، موضوع، فرستنده/گیرنده، اولویت، تاریخ و ضمیمه؛ جستجو و آرشیو برای مرور سریع سوابق.
-* **مکاتبات داخلی:** تبادل یادداشت و مکاتبهٔ داخلی بین کاربران و واحدها بدون درهم‌ریختگی با نامه‌های رسمی.
+* **مکاتبات داخلی:** تبادل یادداشت و مکاتبهٔ داخلی بین کاربران و واحدها، به‌همراه **پاسخ به نامه** و ثبت سابقه در کارتابل.
 * **مدیریت وظایف (Tasks):** ایجاد وظیفه، تخصیص به کاربر، وضعیت در نمای فهرست یا کانبان، چک‌لیست، ثبت زمان و نظرات برای هماهنگی تیمی.
 * **جلسات:** ثبت جلسه با تاریخ، مکان، شرکت‌کنندگان و یادداشت؛ هم‌راستا با تقویم و رویدادهای اداری.
 * **سربرگ سازمانی:** تعریف قالب سربرگ با لوگو، نام سازمان، بسمه‌تعالی و پاورقی؛ اعمال روی نامه وارده، صادره یا مکاتبه داخلی هنگام مشاهده و چاپ.
@@ -40,6 +40,7 @@ License URI: https://www.gnu.org/licenses/gpl-2.0.html
 * **تنظیمات واحد:** تنظیمات عمومی، آپلود، شماره‌گذاری، دسته‌بندی‌ها و فرآیندهای کسب‌وکار برای هماهنگی با رویهٔ سازمان شما.
 * **اعلان‌ها:** نمایش در نوار مدیریت برای اطلاع‌رسانی سریع (بر اساس امکانات نسخهٔ فعلی).
 * **آمادهٔ چندزبانگی:** بستهٔ ترجمه و Text Domain استاندارد برای توسعهٔ آینده.
+* **حفاظت از فایل‌های آپلودشده:** پیوست نامه‌ها، فایل وظایف، لوگو و آیکون در پوشهٔ خصوصی ذخیره می‌شوند و فقط کاربر لاگین‌شده با مجوز مجاز می‌تواند آن‌ها را دانلود کند.
 
 معماری افزونه بر پایهٔ لایه‌بندی تمیز (دامنه، سرویس‌ها، زیرساخت و نمایش) است تا نگهداری و توسعه برای تیم فنی ساده‌تر باشد. برای **سئو و دیده‌شدن موضوعی**، این افزونه در حوزه‌های کلیدی واژگانی مانند *اتوماسیون اداری وردپرس*، *دبیرخانه دیجیتال*، *مدیریت مکاتبات*، *کارتابل نامه*، *تقویم شمسی در وردپرس* و *مدیریت وظایف سازمانی* طراحی شده است تا در جستجوهای مرتبط مخاطب مناسب را پیدا کند.
 
@@ -73,6 +74,7 @@ License URI: https://www.gnu.org/licenses/gpl-2.0.html
 * **Settings:** General, uploads, numbering, categories and optional business-process options to match your organization’s policy.
 * **Admin bar notifications** where applicable in the current release.
 * **Translation-ready:** Text domain and languages folder for i18n.
+* **Protected uploads:** Letter attachments, task files, letterhead logos and title icons are stored privately and downloaded only by logged-in users with permission.
 
 The codebase follows a **clean, layered architecture** (domain, application, infrastructure, presentation) for maintainability. For **topic SEO**, positioning keywords include *WordPress office automation*, *digital mailroom*, *correspondence management*, *Persian Jalali calendar*, *task & workflow for SMEs*—so the right teams discover the plugin when they search for those problems.
 
@@ -114,12 +116,30 @@ The plugin is **translation-ready** (text domain: `persian-office-automation`). 
 
 **WordPress 6.0+**, **PHP 7.4+**, and a compatible **MySQL/MariaDB** version as noted in the main plugin header/README.
 
+= آیا فایل‌های پیوست برای عموم قابل دانلود است؟ =
+
+خیر. از نسخه ۳.۰.۱۹ فایل‌های آپلودشده (پیوست نامه، فایل وظیفه، لوگو و آیکون) در پوشهٔ خصوصی ذخیره می‌شوند و فقط کاربران واردشده با مجوز مشاهدهٔ همان نامه یا وظیفه می‌توانند آن‌ها را دانلود کنند.
+
+= Are uploaded attachments publicly downloadable? =
+
+No. Since 3.0.19, plugin uploads are stored in a private folder (`wp-content/uploads/persian-oa-protected/`) and served only through a login- and permission-checked download endpoint. Direct public URLs are denied.
+
 == Screenshots ==
 
 1. **Dashboard:** مدیریت یکجای فعالیت‌های اداری و دسترسی سریع به کارتابل، وظایف و مکاتبات / Central overview for cartable, tasks and correspondence.
 2. **ثبت نامه / Letter registration:** رابط کاربری برای ثبت نامه وارده یا صادره با فیلدهای استاندارد دبیرخانه / Standard mailroom fields for incoming or outgoing letters.
 
 == Changelog ==
+
+= 3.0.19 =
+* Blocked public HTTP access to plugin uploads (letters, tasks, letterheads, icons).
+* Served files only through a login- and permission-checked download endpoint.
+* Moved existing attachments into a private uploads folder and denied direct URL access.
+
+= 3.0.18 =
+* Enabled reply on internal letters (مکاتبات داخلی / مشاهده نامه): compose a reply to the original sender, with quote of the source letter.
+* Marked the original letter as replied (reply number, date and content) and listed it under cartable «پاسخ داده شده».
+* Included unanswered internal letters in cartable «در انتظار پاسخ».
 
 = 3.0.17 =
 * Added organizational letterhead templates (logo, organization name, basmala, footer) for incoming, outgoing and internal letters.
@@ -177,6 +197,12 @@ The plugin is **translation-ready** (text domain: `persian-office-automation`). 
 *   Fixed Jalali date picker issues.
 
 == Upgrade Notice ==
+
+= 3.0.19 =
+Plugin uploads are now private. Existing attachment files are moved into a protected folder on update. Direct public URLs stop working; use the in-plugin download links.
+
+= 3.0.18 =
+Internal letter reply is now available from the letter view and cartable pending list.
 
 = 3.0.17 =
 Adds letterheads, personal daily notes and an optional business-process module. Back up the site before updating on production.

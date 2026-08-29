@@ -5,6 +5,7 @@
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 use PersianOfficeAutomation\Common\JalaliDate;
+use PersianOfficeAutomation\Common\ProtectedFileHelper;
 
 // --- Helper Data & Configuration ---
 $statusColors = [
@@ -47,8 +48,8 @@ $attachments = [];
 foreach ($comments as $comment) {
     if (!empty($comment['file_attachment'])) {
         $attachments[] = [
-            'url' => $comment['file_attachment'],
-            'name' => basename($comment['file_attachment']),
+            'url' => ProtectedFileHelper::download_url( ProtectedFileHelper::KIND_TASK_COMMENT, (int) $comment['id'] ),
+            'name' => ! empty( $comment['file_attachment'] ) ? basename( $comment['file_attachment'] ) : 'پیوست',
             'date' => $comment['created_at'],
             'user' => $comment['user_id']
         ];
@@ -260,7 +261,7 @@ wp_add_inline_script('persian-oa-admin', "
                                             <?php echo nl2br(esc_html($comment['comment'])); ?>
                                         </div>
                                         <?php if(!empty($comment['file_attachment'])): ?>
-                                            <a href="<?php echo esc_url($comment['file_attachment']); ?>" class="persian-oa-attachment-link" target="_blank">
+                                            <a href="<?php echo esc_url( ProtectedFileHelper::download_url( ProtectedFileHelper::KIND_TASK_COMMENT, (int) $comment['id'] ) ); ?>" class="persian-oa-attachment-link" target="_blank">
                                                 <span class="dashicons dashicons-paperclip"></span> دانلود پیوست
                                             </a>
                                         <?php endif; ?>

@@ -24,7 +24,7 @@ class UIHelper {
         
         // If icon is uploaded, display it
         if ($icon_attachment_id && wp_attachment_is_image($icon_attachment_id)) {
-            $icon_url = wp_get_attachment_image_url($icon_attachment_id, 'full');
+            $icon_url = ProtectedFileHelper::download_url( ProtectedFileHelper::KIND_ICON, (int) $icon_attachment_id );
             if ($icon_url) {
                 return sprintf(
                     '<img src="%s" alt="%s" style="width: 100%%; height: 100%%; object-fit: contain;" />',

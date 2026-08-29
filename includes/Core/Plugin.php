@@ -7,10 +7,12 @@
 
 namespace PersianOfficeAutomation\Core;
 
+use PersianOfficeAutomation\Application\Services\ProtectedUploadService;
 use PersianOfficeAutomation\Presentation\Admin\AdminMenu;
 use PersianOfficeAutomation\Presentation\Admin\AdminBarNotifications;
 use PersianOfficeAutomation\Presentation\Admin\DashboardWidgets;
 use PersianOfficeAutomation\Presentation\Assets\AssetManager;
+use PersianOfficeAutomation\Presentation\Controllers\FileDownloadController;
 
 class Plugin {
     private static $instance = null;
@@ -47,6 +49,8 @@ class Plugin {
      * @return void
      */
     private function initHooks() {
+        ProtectedUploadService::register_hooks();
+        new FileDownloadController();
         new AdminBarNotifications();
 
         if (is_admin()) {

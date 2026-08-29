@@ -7,6 +7,7 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 use PersianOfficeAutomation\Common\JalaliDate;
 use PersianOfficeAutomation\Common\UIHelper;
+use PersianOfficeAutomation\Common\ProtectedFileHelper;
 use PersianOfficeAutomation\Infrastructure\Repository\LetterheadRepository;
 
 if ( ! $letter ) {
@@ -122,12 +123,8 @@ $lh_toggle_btn_id = 'persian-oa-internal-lh-toggle';
                     <h3 class="persian-oa-attachments-title">📎 پیوست‌ها</h3>
                     <div class="persian-oa-attachment-list">
                         <?php
-                        $upload_dir = wp_upload_dir();
                         foreach ($attachments as $att):
-                            $att_url = isset($att->file_path) ? $att->file_path : '#';
-                            if ($att_url !== '#' && !empty($upload_dir['basedir']) && strpos($att_url, $upload_dir['basedir']) === 0) {
-                                $att_url = str_replace($upload_dir['basedir'], $upload_dir['baseurl'], $att_url);
-                            }
+                            $att_url = ProtectedFileHelper::download_url( ProtectedFileHelper::KIND_LETTER, (int) ( $att->id ?? 0 ) );
                         ?>
                             <a href="<?php echo esc_url($att_url); ?>" target="_blank" rel="noopener" class="persian-oa-attachment-item">
                                 <span class="persian-oa-attachment-icon">📄</span>
@@ -146,10 +143,36 @@ $lh_toggle_btn_id = 'persian-oa-internal-lh-toggle';
             <?php
             $current_user_id = get_current_user_id();
             $is_cc = $letter->getId() && in_array($current_user_id, array_map('intval', $cc_ids), true);
-            if (($letter->getPrimaryRecipient() == $current_user_id || $is_cc)):
+            $can_reply = $letter->getStatus() !== 'draft' && ( (int) $letter->getPrimaryRecipient() === (int) $current_user_id || $is_cc );
+            $reply_url = $can_reply
+                ? wp_nonce_url( admin_url( 'admin.php?page=persian-oa-internal&action=reply&id=' . $letter->getId() ), 'persian_oa_internal_reply' )
+                : '';
+            $reply_letter = $reply_letter ?? null;
             ?>
+            <?php if ( $letter->getRepliedAt() ) : ?>
+                <div class="persian-oa-reply-recorded">
+                    <div class="persian-oa-reply-recorded-title">✅ پاسخ ثبت شده است</div>
+                    <div class="persian-oa-reply-recorded-meta">
+                        <span>تاریخ پاسخ: <?php echo esc_html( JalaliDate::format( $letter->getRepliedAt(), 'datetime' ) ); ?></span>
+                        <?php if ( $letter->getReplyNumber() ) : ?>
+                            <span>شماره پاسخ: <?php echo esc_html( JalaliDate::convertNumbers( $letter->getReplyNumber() ) ); ?></span>
+                        <?php endif; ?>
+                    </div>
+                    <?php if ( $reply_letter ) : ?>
+                        <a class="persian-oa-btn persian-oa-btn-outline" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=persian-oa-internal&action=view&id=' . $reply_letter->getId() ), 'persian_oa_internal_view' ) ); ?>">
+                            مشاهده نامه پاسخ
+                        </a>
+                    <?php endif; ?>
+                    <?php if ( $letter->getReplyContent() ) : ?>
+                        <div class="persian-oa-reply-recorded-body">
+                            <?php echo wp_kses_post( $letter->getReplyContent() ); ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
+            <?php if ( $can_reply ) : ?>
                 <div class="persian-oa-paper-actions">
-                    <button class="persian-oa-btn persian-oa-btn-primary" onclick="alert('قابلیت پاسخ به زودی فعال می‌شود.')">↩️ پاسخ به نامه</button>
+                    <a class="persian-oa-btn persian-oa-btn-primary" href="<?php echo esc_url( $reply_url ); ?>">↩️ پاسخ به نامه</a>
                 </div>
             <?php endif; ?>
         </div>
@@ -200,6 +223,12 @@ $lh_toggle_btn_id = 'persian-oa-internal-lh-toggle';
                             <span>وضعیت</span>
                             <span class="persian-oa-badge persian-oa-badge-<?php echo esc_attr( $status_class ); ?>"><?php echo esc_html( $status_label ); ?></span>
                         </div>
+                        <?php if ( $letter->getRepliedAt() ) : ?>
+                        <div class="persian-oa-meta-list-item">
+                            <span>پاسخ</span>
+                            <span class="persian-oa-badge persian-oa-badge-success">ثبت شده</span>
+                        </div>
+                        <?php endif; ?>
                         <?php if (!empty($attachments)): ?>
                         <div class="persian-oa-meta-list-item">
                             <span>تعداد پیوست</span>
@@ -328,6 +357,34 @@ wp_add_inline_style('persian-oa-admin', "
     padding-top: 24px;
     border-top: 1px solid var(--persian-oa-gray-200);
 }
+.persian-oa-internal-view .persian-oa-reply-recorded {
+    margin-top: 32px;
+    padding: 20px;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: var(--persian-oa-radius-md);
+}
+.persian-oa-internal-view .persian-oa-reply-recorded-title {
+    font-weight: 700;
+    color: #166534;
+    margin-bottom: 8px;
+}
+.persian-oa-internal-view .persian-oa-reply-recorded-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    font-size: 13px;
+    color: #166534;
+    margin-bottom: 12px;
+}
+.persian-oa-internal-view .persian-oa-reply-recorded-body {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed #86efac;
+    font-size: 14px;
+    line-height: 1.8;
+    color: var(--persian-oa-gray-800);
+}
 
 /* Sidebar Cards */
 .persian-oa-internal-view .persian-oa-participants-card,
@@ -366,6 +423,7 @@ wp_add_inline_style('persian-oa-admin', "
     .persian-oa-internal-view .persian-oa-header,
     .persian-oa-internal-view .persian-oa-sidebar,
     .persian-oa-internal-view .persian-oa-paper-actions,
+    .persian-oa-internal-view .persian-oa-reply-recorded,
     #adminmenuback, #adminmenuwrap, #wpadminbar, #wpfooter { display: none !important; }
     #wpcontent, #wpbody-content { margin-left: 0 !important; padding: 0 !important; }
     .persian-oa-internal-view { padding: 0 !important; margin: 0 !important; background: white !important; }

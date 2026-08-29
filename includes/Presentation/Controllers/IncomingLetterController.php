@@ -10,6 +10,7 @@ namespace PersianOfficeAutomation\Presentation\Controllers;
 use PersianOfficeAutomation\Application\DTO\IncomingLetterDTO;
 use PersianOfficeAutomation\Application\Services\CorrespondenceService;
 use PersianOfficeAutomation\Application\Services\CartableService;
+use PersianOfficeAutomation\Application\Services\ProtectedUploadService;
 use PersianOfficeAutomation\Infrastructure\Repository\CorrespondenceRepository;
 
 class IncomingLetterController {
@@ -356,13 +357,11 @@ class IncomingLetterController {
                     wp_die( esc_html( sprintf( 'نوع فایل "%s" مجاز نیست. فرمت‌های مجاز: %s', esc_html( $file['name'] ), implode( ', ', $allowed_list ) ) ) );
                 }
                 
-                // Additional MIME type validation for security
-                $allowed_mimes = $this->getAllowedMimeTypes($allowed_types);
-                
-                $upload = wp_handle_upload($file, [
-                    'test_form' => false,
-                    'mimes' => $allowed_mimes
-                ]);
+                $allowed_mimes = ProtectedUploadService::get_allowed_mime_types( $allowed_types );
+                $upload_service = new ProtectedUploadService();
+                $upload = $upload_service->handle_upload( $file, ProtectedUploadService::CONTEXT_LETTERS, [
+                    'mimes' => $allowed_mimes,
+                ] );
                 
                 if (isset($upload['error'])) {
                     wp_die('خطا در آپلود فایل: ' . esc_html($upload['error']));
@@ -383,32 +382,6 @@ class IncomingLetterController {
     }
     // phpcs:enable WordPress.Security.NonceVerification.Missing
 
-    /**
-     * Get allowed MIME types based on file extensions
-     */
-    private function getAllowedMimeTypes($extensions) {
-        $mime_map = [
-            'pdf' => 'application/pdf',
-            'doc' => 'application/msword',
-            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-            'xls' => 'application/vnd.ms-excel',
-            'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'jpg' => 'image/jpeg',
-            'jpeg' => 'image/jpeg',
-            'png' => 'image/png',
-            'zip' => 'application/zip',
-        ];
-        
-        $allowed = [];
-        foreach ($extensions as $ext) {
-            if (isset($mime_map[$ext])) {
-                $allowed[$ext] = $mime_map[$ext];
-            }
-        }
-        
-        return $allowed;
-    }
-    
     /**
      * Get CC recipients for a letter
      */

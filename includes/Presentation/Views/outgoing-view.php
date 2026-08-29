@@ -7,6 +7,7 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 use PersianOfficeAutomation\Common\JalaliDate;
 use PersianOfficeAutomation\Common\UIHelper;
+use PersianOfficeAutomation\Common\ProtectedFileHelper;
 use PersianOfficeAutomation\Infrastructure\Repository\LetterheadRepository;
 
 if (!isset($letter) || !$letter) {
@@ -141,14 +142,11 @@ $lh_toggle_btn_id = 'persian-oa-outgoing-lh-toggle';
                     <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 12px;">📎 پیوست‌ها</h3>
                     <div style="display: flex; flex-wrap: wrap; gap: 12px;">
                         <?php
-                        $upload_dir = wp_upload_dir();
                         foreach ($attachments as $att) {
                             $path = $att->file_path ?? '';
                             $name = $att->file_name ?? basename($path);
                             $size = isset($att->file_size) ? size_format($att->file_size) : '';
-                            $url = $path && strpos($path, $upload_dir['basedir']) === 0
-                                ? str_replace($upload_dir['basedir'], $upload_dir['baseurl'], $path)
-                                : $path;
+                            $url  = ProtectedFileHelper::download_url( ProtectedFileHelper::KIND_LETTER, (int) ( $att->id ?? 0 ) );
                             ?>
                         <a href="<?php echo esc_url($url); ?>" target="_blank" class="persian-oa-btn persian-oa-btn-outline" style="padding: 8px 16px;">
                             📄 <?php echo esc_html($name); ?><?php echo $size ? ' (' . esc_html($size) . ')' : ''; ?>

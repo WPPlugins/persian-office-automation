@@ -3,7 +3,7 @@
  * Plugin Name: Persian Office Automation SaaS
  * Plugin URI: https://ariacoder.ir
  * Description: سیستم جامع مدیریت مکاتبات، دبیرخانه و اتوماسیون اداری - SaaS Platform
- * Version: 3.0.17
+ * Version: 3.0.19
  * Author: Alireza Aminzadeh
  * Author URI: https://aryait.net
  * Text Domain: persian-office-automation
@@ -22,7 +22,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('PERSIAN_OA_VERSION', '3.0.17');
+define('PERSIAN_OA_VERSION', '3.0.19');
 define('PERSIAN_OA_PLUGIN_FILE', __FILE__);
 define('PERSIAN_OA_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('PERSIAN_OA_PLUGIN_URL', plugin_dir_url(__FILE__));
@@ -61,6 +61,7 @@ function persian_office_automation_maybe_upgrade() {
     if ( version_compare( $installed, PERSIAN_OA_VERSION, '<' ) ) {
         require_once PERSIAN_OA_INCLUDES_DIR . 'Infrastructure/Database/Schema.php';
         \PersianOfficeAutomation\Infrastructure\Database\Schema::createTables();
+        \PersianOfficeAutomation\Application\Services\ProtectedUploadService::bootstrap();
     }
 }
 add_action( 'admin_init', 'persian_office_automation_maybe_upgrade' );
@@ -116,6 +117,8 @@ register_activation_hook(__FILE__, function() {
     // Create default roles and capabilities
     require_once PERSIAN_OA_INCLUDES_DIR . 'Application/Services/RoleService.php';
     \PersianOfficeAutomation\Application\Services\RoleService::createDefaultRoles();
+
+    \PersianOfficeAutomation\Application\Services\ProtectedUploadService::bootstrap();
     
     // Flush rewrite rules
     flush_rewrite_rules();
