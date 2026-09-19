@@ -413,6 +413,22 @@ wp_add_inline_script('persian-oa-admin', "
                             </div>
                         </div>
                     <?php endif; ?>
+
+                    <?php if ( ! empty( $dependencies ) ) : ?>
+                        <div style="margin-top:16px;">
+                            <small>وابستگی‌ها</small>
+                            <ul>
+                                <?php foreach ( $dependencies as $dep ) : ?>
+                                    <li>
+                                        <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-tasks&action=view&id=' . (int) $dep['dependency_id'] ) ); ?>">
+                                            <?php echo esc_html( $dep['dependency_title'] ?? '' ); ?>
+                                        </a>
+                                        (<?php echo esc_html( $dep['dependency_status'] ?? '' ); ?>)
+                                    </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
             

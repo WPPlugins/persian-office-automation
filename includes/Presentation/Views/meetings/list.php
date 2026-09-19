@@ -124,7 +124,7 @@ $listMessages = [
                             
                             <div style="display: flex; flex-wrap: wrap; gap: 16px 24px; color: var(--persian-oa-gray-600); font-size: 14px; margin-bottom: 8px;">
                                 <span>📍 مکان: <strong><?php echo esc_html($meeting->getLocation()); ?></strong></span>
-                                <span>👤 برگزارکننده: <strong>شما</strong></span>
+                                <span>👤 برگزارکننده: <strong><?php echo (int) $meeting->getOrganizerId() === get_current_user_id() ? 'شما' : esc_html( ( $org = get_userdata( (int) $meeting->getOrganizerId() ) ) ? $org->display_name : '-' ); ?></strong></span>
                                 <span title="وضعیت تکرار جلسه">🔄 تکرار: <strong><?php echo esc_html( $recurrenceLabels[ $meeting->getRecurrence() ] ?? $meeting->getRecurrence() ); ?></strong></span>
                             </div>
                             <?php if ( ! empty( $meetingParticipants ) ) : ?>
@@ -148,12 +148,17 @@ $listMessages = [
                         </div>
                         
                         <div style="display: flex; flex-direction: column; gap: 8px; min-width: 120px;">
+                            <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-meetings&action=view&id=' . $meeting->getId() ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="font-size: 13px; text-align: center;">
+                                👁️ مشاهده
+                            </a>
+                            <?php if ( (int) $meeting->getOrganizerId() === get_current_user_id() || current_user_can( 'manage_options' ) ) : ?>
                             <a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=persian-oa-meetings&action=edit&id=' . $meeting->getId() ), 'persian_oa_meeting_edit' ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="font-size: 13px; text-align: center;">
                                 ✏️ ویرایش
                             </a>
                             <a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=persian_oa_delete_meeting&id=' . absint( $meeting->getId() ) ), 'persian_oa_delete_meeting_' . absint( $meeting->getId() ) ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="font-size: 13px; text-align: center; color: #b91c1c; border-color: #fecaca;" onclick="return confirm('آیا از حذف این جلسه اطمینان دارید؟');">
                                 🗑️ حذف
                             </a>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>

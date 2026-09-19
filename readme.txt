@@ -2,9 +2,9 @@
 Contributors: syeedalireza
 Tags: automation, office, correspondence, dabirkhane, letter-management
 Requires at least: 6.0
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 3.0.19
+Stable tag: 3.0.20
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -131,6 +131,10 @@ No. Since 3.0.19, plugin uploads are stored in a private folder (`wp-content/upl
 
 == Changelog ==
 
+= 3.0.20 =
+* Fixed Jalali work calendar layout so the month grid renders in seven columns.
+* Corrected the first weekday of each Jalali month in Tehran timezone.
+
 = 3.0.19 =
 * Blocked public HTTP access to plugin uploads (letters, tasks, letterheads, icons).
 * Served files only through a login- and permission-checked download endpoint.
@@ -197,6 +201,9 @@ No. Since 3.0.19, plugin uploads are stored in a private folder (`wp-content/upl
 *   Fixed Jalali date picker issues.
 
 == Upgrade Notice ==
+
+= 3.0.20 =
+Fixes the Jalali work calendar month grid and weekday alignment.
 
 = 3.0.19 =
 Plugin uploads are now private. Existing attachment files are moved into a protected folder on update. Direct public URLs stop working; use the in-plugin download links.

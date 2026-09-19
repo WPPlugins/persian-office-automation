@@ -108,6 +108,14 @@ class TaskController {
         }
 
         $result = $this->service->updateTask($dto->id, $dto);
+
+        if ( $result['success'] && isset( $_POST['dependencies'] ) && is_array( $_POST['dependencies'] ) ) {
+            global $wpdb;
+            $wpdb->delete( $wpdb->prefix . 'persian_oa_task_dependencies', [ 'task_id' => (int) $dto->id ] ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+            foreach ( wp_unslash( $_POST['dependencies'] ) as $dep_id ) {
+                $this->service->addDependency( (int) $dto->id, absint( $dep_id ) );
+            }
+        }
         
         if ($result['success']) {
             wp_safe_redirect( add_query_arg( array( 'page' => 'persian-oa-tasks', 'message' => 'updated' ), admin_url( 'admin.php' ) ) );
@@ -193,6 +201,7 @@ class TaskController {
         $logs = $this->service->getTaskLogs($id);
         $timeLogs = $this->service->getTaskTimeLogs($id);
         $subtasks = $this->service->getSubtasks($id);
+        $dependencies = $this->service->getDependencies($id);
         
         require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/tasks/view.php';
     }

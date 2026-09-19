@@ -22,6 +22,8 @@ class MeetingDTO {
     public $status = 'scheduled';
     public $recurrence = 'none';
     public $color = '#3b82f6';
+    public $minutes = '';
+    public $decisions = '';
     
     /**
      * Create DTO from request data
@@ -73,6 +75,8 @@ class MeetingDTO {
         $dto->status = isset($data['status']) ? sanitize_text_field($data['status']) : 'scheduled';
         $dto->recurrence = isset($data['recurrence']) ? sanitize_text_field($data['recurrence']) : 'none';
         $dto->color = isset($data['color']) ? sanitize_text_field($data['color']) : '#3b82f6';
+        $dto->minutes = isset($data['minutes']) ? wp_kses_post($data['minutes']) : '';
+        $dto->decisions = isset($data['decisions']) ? wp_kses_post($data['decisions']) : '';
         
         return $dto;
     }

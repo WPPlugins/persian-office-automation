@@ -35,6 +35,10 @@ interface MeetingRepositoryInterface {
     public function countByOrganizer($userId);
 
     public function findUpcoming($userId);
+    public function findByUserPaginated( $userId, $limit, $offset );
+    public function countByUser( $userId );
+    public function isParticipant( $meetingId, $userId );
+    public function updateAttendance( $meetingId, $userId, $attendance );
     public function addParticipant($meetingId, $userId);
     public function removeParticipants($meetingId);
     public function getParticipants($meetingId);

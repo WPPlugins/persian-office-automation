@@ -103,12 +103,74 @@ class MeetingRepository implements MeetingRepositoryInterface {
     }
 
     public function findUpcoming($userId) {
-        // Find meetings where user is organizer OR participant
         global $wpdb;
-        
-        // TODO: Complex query to join participants
-        // For now just organizer
-        return $this->findByOrganizer($userId);
+        $results = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT DISTINCT m.* FROM {$this->table} m
+                 LEFT JOIN {$this->participantsTable} p ON p.meeting_id = m.id
+                 WHERE (m.organizer_id = %d OR p.user_id = %d) AND m.meeting_date >= NOW()
+                 ORDER BY m.meeting_date ASC LIMIT 20",
+                $userId,
+                $userId
+            ),
+            ARRAY_A
+        );
+        return array_map( [ Meeting::class, 'fromArray' ], $results ?: [] );
+    }
+
+    public function findByUserPaginated( $userId, $limit, $offset ) {
+        global $wpdb;
+        $results = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT DISTINCT m.* FROM {$this->table} m
+                 LEFT JOIN {$this->participantsTable} p ON p.meeting_id = m.id
+                 WHERE m.organizer_id = %d OR p.user_id = %d
+                 ORDER BY m.meeting_date DESC LIMIT %d OFFSET %d",
+                $userId,
+                $userId,
+                (int) $limit,
+                (int) $offset
+            ),
+            ARRAY_A
+        );
+        return array_map( [ Meeting::class, 'fromArray' ], $results ?: [] );
+    }
+
+    public function countByUser( $userId ) {
+        global $wpdb;
+        return (int) $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT COUNT(DISTINCT m.id) FROM {$this->table} m
+                 LEFT JOIN {$this->participantsTable} p ON p.meeting_id = m.id
+                 WHERE m.organizer_id = %d OR p.user_id = %d",
+                $userId,
+                $userId
+            )
+        );
+    }
+
+    public function isParticipant( $meetingId, $userId ) {
+        global $wpdb;
+        return (int) $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT COUNT(*) FROM {$this->participantsTable} WHERE meeting_id = %d AND user_id = %d",
+                $meetingId,
+                $userId
+            )
+        ) > 0;
+    }
+
+    public function updateAttendance( $meetingId, $userId, $attendance ) {
+        global $wpdb;
+        $allowed = [ 'pending', 'accepted', 'declined', 'tentative' ];
+        if ( ! in_array( $attendance, $allowed, true ) ) {
+            return false;
+        }
+        return $wpdb->update(
+            $this->participantsTable,
+            [ 'attendance' => $attendance ],
+            [ 'meeting_id' => $meetingId, 'user_id' => $userId ]
+        ) !== false;
     }
     
     public function addParticipant($meetingId, $userId) {
@@ -136,10 +198,14 @@ class MeetingRepository implements MeetingRepositoryInterface {
         global $wpdb;
         // Table from prefix. phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
         $results = $wpdb->get_results($wpdb->prepare(
-            "SELECT * FROM {$wpdb->prefix}persian_oa_meetings WHERE organizer_id = %d AND meeting_date >= %s AND meeting_date <= %s ORDER BY meeting_date ASC", 
-            $userId, $start, $end
+            "SELECT DISTINCT m.* FROM {$this->table} m
+             LEFT JOIN {$this->participantsTable} p ON p.meeting_id = m.id
+             WHERE (m.organizer_id = %d OR p.user_id = %d)
+               AND m.meeting_date >= %s AND m.meeting_date <= %s
+             ORDER BY m.meeting_date ASC",
+            $userId, $userId, $start, $end
         ), ARRAY_A);
-        return array_map([Meeting::class, 'fromArray'], $results);
+        return array_map([Meeting::class, 'fromArray'], $results ?: []);
     }
 
     /**

@@ -13,6 +13,8 @@ use PersianOfficeAutomation\Application\DTO\IncomingLetterDTO;
 use PersianOfficeAutomation\Application\DTO\OutgoingLetterDTO;
 use PersianOfficeAutomation\Application\DTO\InternalLetterDTO;
 use PersianOfficeAutomation\Common\JalaliDate;
+use PersianOfficeAutomation\Common\NumberingHelper;
+use PersianOfficeAutomation\Common\SettingsHelper;
 
 class CorrespondenceService {
     
@@ -115,6 +117,9 @@ class CorrespondenceService {
             
             // Log action
             $this->logAction($id, 'create', null, $correspondence->toArray());
+            NumberingHelper::syncSequence( 'incoming', $number );
+            $correspondence->setId($id);
+            $this->notifyLetterStakeholders($correspondence, $dto->ccRecipients ?? [], NotificationService::TYPE_NEW_LETTER, 'نامه وارده جدید');
             
             return ['success' => true, 'id' => $id, 'message' => 'نامه وارده با موفقیت ثبت شد.'];
         }
@@ -277,6 +282,9 @@ class CorrespondenceService {
             
             // Log action
             $this->logAction($id, 'create_outgoing', null, $correspondence->toArray());
+            NumberingHelper::syncSequence( 'outgoing', $correspondence->getNumber() );
+            $correspondence->setId($id);
+            $this->notifyLetterStakeholders($correspondence, [], NotificationService::TYPE_NEW_LETTER, 'نامه صادره جدید');
             
             return ['success' => true, 'id' => $id, 'message' => 'نامه صادره با موفقیت ثبت شد.'];
         }
@@ -407,9 +415,22 @@ class CorrespondenceService {
             
             // Log action
             $this->logAction($id, 'create_internal', null, $correspondence->toArray());
+            NumberingHelper::syncSequence( 'internal', $correspondence->getNumber() );
+            $correspondence->setId($id);
+            $this->notifyLetterStakeholders($correspondence, $ccRecipients ?? [], NotificationService::TYPE_NEW_LETTER, 'نامه داخلی جدید');
 
             if (!empty($dto->replyToId) && $dto->status !== 'draft') {
                 $this->markInternalLetterReplied($dto->replyToId, $correspondence->getNumber(), $correspondence->getContent());
+                $original = $this->getInternalLetter((int) $dto->replyToId);
+                if ( $original && (int) $original->getCreatedBy() > 0 ) {
+                    NotificationService::create(
+                        (int) $original->getCreatedBy(),
+                        NotificationService::TYPE_NEW_LETTER,
+                        'پاسخ نامه داخلی',
+                        'به نامه «' . $original->getSubject() . '» پاسخ داده شد.',
+                        self::adminViewUrl( $original )
+                    );
+                }
             }
             
             return ['success' => true, 'id' => $id, 'message' => 'نامه داخلی با موفقیت ثبت شد.'];
@@ -493,69 +514,48 @@ class CorrespondenceService {
      * Generate next letter number
      */
     public function generateNextIncomingNumber($prefix = '') {
-        $year = JalaliDate::now('Y');
-        $fullPrefix = $prefix . $year . '/';
-        return $this->repository->generateNextNumber('incoming', $fullPrefix);
+        unset( $prefix );
+        return NumberingHelper::peekNumber( 'incoming' );
     }
 
     /**
      * Increment incoming letter number (for resolving duplicates)
      */
     private function incrementIncomingNumber($number) {
-        $year = JalaliDate::now('Y');
-        $fullPrefix = 'IN-' . $year . '/';
-        if (strpos($number, $fullPrefix) !== 0) {
-            return $this->generateNextIncomingNumber('IN-');
-        }
-        $numericPart = preg_replace('/[^0-9]/', '', substr($number, strlen($fullPrefix)));
-        $next = (int) $numericPart + 1;
-        return $fullPrefix . str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+        unset( $number );
+        return NumberingHelper::nextNumber( 'incoming' );
     }
 
     /**
      * Generate next outgoing number
      */
     public function generateNextOutgoingNumber($prefix = '') {
-        $year = JalaliDate::now('Y');
-        $fullPrefix = $prefix . $year . '/';
-        return $this->repository->generateNextNumber('outgoing', $fullPrefix);
+        unset( $prefix );
+        return NumberingHelper::peekNumber( 'outgoing' );
     }
 
     /**
      * Increment outgoing letter number (for resolving duplicates / race)
      */
     private function incrementOutgoingNumber($number) {
-        $year = JalaliDate::now('Y');
-        $fullPrefix = 'OUT-' . $year . '/';
-        if (strpos($number, $fullPrefix) !== 0) {
-            return $this->generateNextOutgoingNumber('OUT-');
-        }
-        $numericPart = preg_replace('/[^0-9]/', '', substr($number, strlen($fullPrefix)));
-        $next = (int) $numericPart + 1;
-        return $fullPrefix . str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+        unset( $number );
+        return NumberingHelper::nextNumber( 'outgoing' );
     }
 
     /**
      * Generate next internal number
      */
     public function generateNextInternalNumber($prefix = '') {
-        $year = JalaliDate::now('Y');
-        $fullPrefix = $prefix . $year . '/';
-        return $this->repository->generateNextNumber('internal', $fullPrefix);
+        unset( $prefix );
+        return NumberingHelper::peekNumber( 'internal' );
     }
 
     /**
      * Increment internal letter number (for resolving duplicates / race)
      */
     private function incrementInternalNumber($number) {
-        $year = JalaliDate::now('Y');
-        $fullPrefix = 'INT-' . $year . '/';
-        if (strpos($number, $fullPrefix) !== 0) {
-            return $this->generateNextInternalNumber('INT-');
-        }
-        $numericPart = preg_replace('/[^0-9]/', '', substr($number, strlen($fullPrefix)));
-        $next = (int) $numericPart + 1;
-        return $fullPrefix . str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+        unset( $number );
+        return NumberingHelper::nextNumber( 'internal' );
     }
 
     /**
@@ -679,6 +679,135 @@ class CorrespondenceService {
     /**
      * Log action in audit trail
      */
+    public static function adminViewUrl( $letter ): string {
+        $type = is_object( $letter ) ? $letter->getType() : '';
+        $id   = is_object( $letter ) ? (int) $letter->getId() : 0;
+        $page = 'persian-oa-incoming-letters';
+        if ( $type === 'outgoing' ) {
+            $page = 'persian-oa-outgoing';
+        } elseif ( $type === 'internal' ) {
+            $page = 'persian-oa-internal';
+        }
+        return 'admin.php?page=' . $page . '&action=view&id=' . $id;
+    }
+
+    /**
+     * @param array<int, int> $extra_ids Extra user IDs to notify.
+     */
+    public function notifyLetterStakeholders( $letter, array $extra_ids, string $type, string $title ): void {
+        $ids = [];
+        $primary = (int) $letter->getPrimaryRecipient();
+        if ( $primary > 0 ) {
+            $ids[] = $primary;
+        }
+        foreach ( $extra_ids as $uid ) {
+            $ids[] = (int) $uid;
+        }
+        $ids = array_unique( array_filter( $ids ) );
+        $me  = get_current_user_id();
+        foreach ( $ids as $uid ) {
+            if ( (int) $uid === $me ) {
+                continue;
+            }
+            NotificationService::create(
+                $uid,
+                $type,
+                $title,
+                'موضوع: ' . $letter->getSubject(),
+                self::adminViewUrl( $letter )
+            );
+        }
+    }
+
+    public function addLetterComment( int $correspondence_id, int $user_id, string $comment, int $is_private = 0 ) {
+        if ( ! SettingsHelper::allowLetterComments() ) {
+            return false;
+        }
+        global $wpdb;
+        return $wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+            $wpdb->prefix . 'persian_oa_comments',
+            [
+                'correspondence_id' => $correspondence_id,
+                'user_id'           => $user_id,
+                'comment'           => sanitize_textarea_field( $comment ),
+                'is_private'        => $is_private ? 1 : 0,
+                'created_at'        => current_time( 'mysql' ),
+            ]
+        );
+    }
+
+    /**
+     * @return array<int, object>
+     */
+    public function getLetterComments( int $correspondence_id ): array {
+        global $wpdb;
+        $table = $wpdb->prefix . 'persian_oa_comments';
+        $rows  = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE correspondence_id = %d ORDER BY created_at ASC", $correspondence_id ) );
+        return is_array( $rows ) ? $rows : [];
+    }
+
+    /**
+     * @return array<int, object>
+     */
+    public function getAuditLog( int $correspondence_id, int $limit = 12 ): array {
+        global $wpdb;
+        $table = $wpdb->prefix . 'persian_oa_audit_log';
+        $rows  = $wpdb->get_results(
+            $wpdb->prepare( "SELECT * FROM {$table} WHERE correspondence_id = %d ORDER BY created_at DESC LIMIT %d", $correspondence_id, $limit )
+        );
+        return is_array( $rows ) ? $rows : [];
+    }
+
+    /**
+     * @return object|null
+     */
+    public function getPendingReferralForUser( int $correspondence_id, int $user_id ) {
+        global $wpdb;
+        $table = $wpdb->prefix . 'persian_oa_referrals';
+        return $wpdb->get_row(
+            $wpdb->prepare(
+                "SELECT * FROM {$table} WHERE correspondence_id = %d AND to_user = %d AND status = 'pending' ORDER BY id DESC LIMIT 1",
+                $correspondence_id,
+                $user_id
+            )
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function respondToReferral( int $referral_id, int $user_id, string $response ): array {
+        global $wpdb;
+        $table = $wpdb->prefix . 'persian_oa_referrals';
+        $row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $referral_id ) );
+        if ( ! $row || (int) $row->to_user !== $user_id ) {
+            return [ 'success' => false, 'message' => 'ارجاع یافت نشد.' ];
+        }
+        $ok = $wpdb->update(
+            $table,
+            [
+                'status'        => 'responded',
+                'response_text' => sanitize_textarea_field( $response ),
+                'responded_at'  => current_time( 'mysql' ),
+            ],
+            [ 'id' => $referral_id ]
+        );
+        if ( $ok === false ) {
+            return [ 'success' => false, 'message' => 'خطا در ثبت پاسخ.' ];
+        }
+        $letter = $this->repository->findById( (int) $row->correspondence_id );
+        if ( $letter ) {
+            NotificationService::create(
+                (int) $row->from_user,
+                NotificationService::TYPE_REFERRAL,
+                'پاسخ ارجاع',
+                'به ارجاع نامه «' . $letter->getSubject() . '» پاسخ داده شد.',
+                self::adminViewUrl( $letter )
+            );
+        }
+        return [ 'success' => true ];
+    }
+
     private function logAction($correspondenceId, $action, $oldValue, $newValue) {
         global $wpdb;
         $table = $wpdb->prefix . 'persian_oa_audit_log';

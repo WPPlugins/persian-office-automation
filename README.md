@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="persian-office-automation-wordpress.png" alt="Persian Office Automation WordPress Plugin">
+</p>
+
 # Persian Office Automation SaaS
 
 <p align="center">
@@ -153,6 +157,11 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 ---
 
 ## Changelog
+
+### 3.0.20
+
+- Fixed Jalali work calendar month grid (seven-column layout) and first weekday calculation
+- اصلاح نمایش گرید تقویم کاری جلالی و روز شروع هفته
 
 ### 3.0.19
 

@@ -138,6 +138,22 @@ if ( isset( $_GET['deadline'] ) || isset( $_GET['redirect_to'] ) ) {
                     <input type="number" name="estimated_time" class="persian-oa-input" min="0" step="0.5" placeholder="مثلاً 2">
                 </div>
 
+                <div class="persian-oa-form-group">
+                    <label class="persian-oa-label">نامه مرتبط</label>
+                    <select name="correspondence_id" class="persian-oa-select">
+                        <option value="">بدون نامه</option>
+                        <?php
+                        global $wpdb;
+                        $recent_letters = $wpdb->get_results( "SELECT id, number, subject, type FROM {$wpdb->prefix}persian_oa_correspondence ORDER BY id DESC LIMIT 80" );
+                        foreach ( $recent_letters as $letter_row ) :
+                        ?>
+                            <option value="<?php echo esc_attr( (string) $letter_row->id ); ?>">
+                                <?php echo esc_html( $letter_row->number . ' — ' . $letter_row->subject ); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
                 <!-- دسته‌بندی -->
                 <div class="persian-oa-form-group">
                     <label class="persian-oa-label">دسته بندی / پروژه</label>

@@ -7,11 +7,16 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 use PersianOfficeAutomation\Common\UIHelper;
 use PersianOfficeAutomation\Common\BusinessProcessHelper;
 use PersianOfficeAutomation\Common\ProtectedFileHelper;
+use PersianOfficeAutomation\Common\NumberingHelper;
+use PersianOfficeAutomation\Common\SettingsHelper;
 
 // $active_tab, $settings_message set by SettingsController::renderSettings().
 $allowed_tabs = [ 'general', 'upload', 'numbering', 'categories', 'business-process', 'workflow', 'advanced' ];
 $bp_settings = BusinessProcessHelper::getSettings();
 $bp_enabled = BusinessProcessHelper::isEnabled();
+$general_settings = SettingsHelper::getGeneral();
+$advanced_settings = SettingsHelper::getAdvanced();
+$numbering_formats = NumberingHelper::getFormats();
 if ( ! isset( $active_tab ) || ! in_array( $active_tab, $allowed_tabs, true ) ) {
     $active_tab = 'general';
 }
@@ -121,22 +126,22 @@ if ( ! isset( $settings_message ) ) {
                             <label style="display: block; font-size: 15px; font-weight: 600; margin-bottom: 8px; color: var(--persian-oa-gray-700);">
                                 نام سازمان
                             </label>
-                            <input type="text" class="persian-oa-input" value="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" placeholder="نام سازمان خود را وارد کنید">
+                            <input type="text" name="persian_oa_org_name" class="persian-oa-input" value="<?php echo esc_attr( $general_settings['org_name'] ); ?>" placeholder="نام سازمان خود را وارد کنید">
                         </div>
                         
                         <div>
                             <label style="display: block; font-size: 15px; font-weight: 600; margin-bottom: 8px; color: var(--persian-oa-gray-700);">
                                 زبان پیش‌فرض
                             </label>
-                            <select class="persian-oa-select">
-                                <option>فارسی</option>
-                                <option>English</option>
+                            <select name="persian_oa_ui_language" class="persian-oa-select">
+                                <option value="fa" <?php selected( $general_settings['ui_language'], 'fa' ); ?>>فارسی</option>
+                                <option value="en" <?php selected( $general_settings['ui_language'], 'en' ); ?>>English</option>
                             </select>
                         </div>
                         
                         <div>
                             <label style="display: flex; align-items: center; gap: 12px; cursor: pointer;">
-                                <input type="checkbox" checked style="width: 20px; height: 20px;">
+                                <input type="checkbox" name="persian_oa_email_notifications" value="1" <?php checked( ! empty( $general_settings['email_notifications'] ) ); ?> style="width: 20px; height: 20px;">
                                 <span style="font-size: 15px; font-weight: 600; color: var(--persian-oa-gray-700);">
                                     فعال‌سازی اعلان‌های ایمیل
                                 </span>
@@ -244,12 +249,15 @@ if ( ! isset( $settings_message ) ) {
                     🔢 تنظیمات شماره‌گذاری
                 </h2>
                 
+                <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+                    <input type="hidden" name="action" value="persian_oa_save_numbering_settings">
+                    <?php wp_nonce_field( 'persian_oa_numbering_settings', 'persian_oa_numbering_nonce' ); ?>
                 <div style="display: grid; gap: 24px; max-width: 600px;">
                     <div>
                         <label style="display: block; font-size: 15px; font-weight: 600; margin-bottom: 8px; color: var(--persian-oa-gray-700);">
                             فرمت شماره نامه‌های وارده
                         </label>
-                        <input type="text" class="persian-oa-input" value="{year}/{month}/{number}" placeholder="مثال: {year}/{month}/{number}">
+                        <input type="text" name="persian_oa_numbering_incoming" class="persian-oa-input" value="<?php echo esc_attr( $numbering_formats['incoming'] ); ?>" placeholder="مثال: IN-{year}/{number}">
                         <p style="font-size: 13px; color: var(--persian-oa-gray-500); margin-top: 8px;">
                             متغیرها: {year}, {month}, {day}, {number}
                         </p>
@@ -259,13 +267,21 @@ if ( ! isset( $settings_message ) ) {
                         <label style="display: block; font-size: 15px; font-weight: 600; margin-bottom: 8px; color: var(--persian-oa-gray-700);">
                             فرمت شماره نامه‌های صادره
                         </label>
-                        <input type="text" class="persian-oa-input" value="{year}/{month}/{number}" placeholder="مثال: OUT-{year}-{number}">
+                        <input type="text" name="persian_oa_numbering_outgoing" class="persian-oa-input" value="<?php echo esc_attr( $numbering_formats['outgoing'] ); ?>" placeholder="مثال: OUT-{year}-{number}">
+                    </div>
+
+                    <div>
+                        <label style="display: block; font-size: 15px; font-weight: 600; margin-bottom: 8px; color: var(--persian-oa-gray-700);">
+                            فرمت شماره مکاتبات داخلی
+                        </label>
+                        <input type="text" name="persian_oa_numbering_internal" class="persian-oa-input" value="<?php echo esc_attr( $numbering_formats['internal'] ); ?>" placeholder="مثال: INT-{year}/{number}">
                     </div>
                     
-                    <button class="persian-oa-btn persian-oa-btn-primary persian-oa-btn-lg">
+                    <button type="submit" class="persian-oa-btn persian-oa-btn-primary persian-oa-btn-lg">
                         💾 ذخیره تغییرات
                     </button>
                 </div>
+                </form>
                 
                 
             <?php } elseif ($active_tab == 'categories') { ?>
@@ -522,6 +538,29 @@ wp_add_inline_style('persian-oa-admin', '
 
 // Script moved to assets/js/admin.js
 
+            <?php } elseif ( $active_tab == 'advanced' ) { ?>
+                <h2 style="font-size: 24px; font-weight: 700; margin-bottom: 24px; color: var(--persian-oa-gray-900);">
+                    ⚡ تنظیمات پیشرفته
+                </h2>
+                <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+                    <input type="hidden" name="action" value="persian_oa_save_advanced_settings">
+                    <?php wp_nonce_field( 'persian_oa_advanced_settings', 'persian_oa_advanced_nonce' ); ?>
+                    <div style="display:grid;gap:24px;max-width:640px;">
+                        <div>
+                            <label style="display:block;font-weight:600;margin-bottom:8px;">نگهداری اعلان‌های خوانده‌شده (روز)</label>
+                            <input type="number" min="7" max="365" name="persian_oa_notification_retention_days" class="persian-oa-input" value="<?php echo esc_attr( (string) $advanced_settings['notification_retention_days'] ); ?>">
+                        </div>
+                        <label style="display:flex;align-items:center;gap:12px;">
+                            <input type="checkbox" name="persian_oa_allow_letter_comments" value="1" <?php checked( ! empty( $advanced_settings['allow_letter_comments'] ) ); ?> style="width:20px;height:20px;">
+                            <span>فعال بودن ثبت نظر روی نامه‌ها</span>
+                        </label>
+                        <label style="display:flex;align-items:center;gap:12px;">
+                            <input type="checkbox" name="persian_oa_enable_recurrence" value="1" <?php checked( ! empty( $advanced_settings['enable_recurrence'] ) ); ?> style="width:20px;height:20px;">
+                            <span>ساخت خودکار نوبت بعدی وظایف و جلسات تکرارشونده</span>
+                        </label>
+                        <button type="submit" class="persian-oa-btn persian-oa-btn-primary persian-oa-btn-lg">💾 ذخیره تغییرات</button>
+                    </div>
+                </form>
             <?php } else { ?>
                 <div style="text-align: center; padding: 60px; color: var(--persian-oa-gray-500);">
                     <div style="font-size: 64px; margin-bottom: 20px;">⚙️</div>

@@ -122,6 +122,23 @@
     gap: 20px;
 }
 
+.persian-oa-header-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.persian-oa-card.persian-oa-card-static,
+.persian-oa-card.persian-oa-card-static:hover {
+    transform: none;
+}
+
+.persian-oa-card.persian-oa-card-static::before,
+.persian-oa-card.persian-oa-card-static:hover::before {
+    opacity: 0;
+}
+
 .persian-oa-title {
     font-size: 36px;
     font-weight: 800;
@@ -1450,4 +1467,67 @@ select[multiple] option:checked {
 @media print {
     .persian-oa-letterhead-header { display: flex !important; }
     .persian-oa-letterhead-footer { display: block !important; }
+}
+
+/* ==================== Work Calendar ==================== */
+.persian-oa-calendar-page.persian-oa-wrap {
+    overflow-x: visible;
+}
+.persian-oa-calendar-page .persian-oa-header {
+    overflow: visible;
+}
+.persian-oa-calendar-page .persian-oa-calendar-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.persian-oa-calendar-page .persian-oa-calendar-board {
+    padding: 0;
+    overflow: hidden;
+}
+.persian-oa-calendar-page .persian-oa-calendar-grid-header,
+.persian-oa-calendar-page .persian-oa-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.persian-oa-calendar-page .persian-oa-calendar-grid-header {
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+}
+.persian-oa-calendar-page .persian-oa-calendar-grid-header div {
+    padding: 12px 6px;
+    text-align: center;
+    font-weight: 700;
+    color: #64748b;
+}
+.persian-oa-calendar-page .persian-oa-calendar-grid-header .friday {
+    color: #ef4444;
+    background: #fef2f2;
+}
+.persian-oa-calendar-page .persian-oa-calendar-cell {
+    min-height: 120px;
+    padding: 8px;
+    position: relative;
+    border-left: 1px solid #e2e8f0;
+    border-bottom: 1px solid #e2e8f0;
+    overflow: hidden;
+}
+.persian-oa-calendar-page .persian-oa-calendar-cell.empty {
+    background: #fafafa;
+    cursor: default;
+}
+.persian-oa-calendar-page .persian-oa-calendar-cell.today {
+    background: #eff6ff;
+}
+.persian-oa-calendar-page .persian-oa-calendar-cell.friday {
+    background: #fef2f2;
+}
+.persian-oa-event-modal.persian-oa-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 100000;
+    align-items: center;
+    justify-content: center;
 }

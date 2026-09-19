@@ -10,6 +10,7 @@
 
 namespace PersianOfficeAutomation\Application\Services;
 
+use PersianOfficeAutomation\Common\SettingsHelper;
 use PersianOfficeAutomation\Domain\Entity\Notification;
 
 class NotificationService {
@@ -149,13 +150,17 @@ class NotificationService {
     /**
      * Delete old read notifications (older than 30 days)
      */
-    public static function cleanOldNotifications() {
+    public static function cleanOldNotifications($days = 30) {
         global $wpdb;
+        $days = max(7, min(365, (int) $days));
         
         $table = $wpdb->prefix . 'persian_oa_notifications';
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table from prefix.
         $deleted = $wpdb->query(
-            "DELETE FROM $table WHERE is_read = 1 AND read_at < DATE_SUB(NOW(), INTERVAL 30 DAY)"
+            $wpdb->prepare(
+                "DELETE FROM $table WHERE is_read = 1 AND read_at < DATE_SUB(NOW(), INTERVAL %d DAY)",
+                $days
+            )
         );
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
         return $deleted;
@@ -165,9 +170,12 @@ class NotificationService {
      * Send email notification
      */
     private static function sendEmailNotification($userId, $title, $message, $link) {
-        // Check if user has email notifications enabled
+        if ( ! SettingsHelper::isEmailEnabled() ) {
+            return false;
+        }
+
         $settings = self::getUserSettings($userId);
-        if (!$settings || !$settings->notification_email) {
+        if ($settings && empty($settings->notification_email)) {
             return false;
         }
         

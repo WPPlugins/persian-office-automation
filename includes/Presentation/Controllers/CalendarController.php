@@ -74,9 +74,11 @@ class CalendarController {
         $events = [];
         
         foreach ($meetings as $meeting) {
-            $jDate = JalaliDate::toJalali($meeting->getMeetingDate(), 'Y/m/d');
-            $jDate = JalaliDate::toEnglishNumbers($jDate);
-            list($jy, $jm, $jd) = explode('/', $jDate);
+            $parts = $this->jalaliDateParts($meeting->getMeetingDate());
+            if ( ! $parts ) {
+                continue;
+            }
+            list( $jy, $jm, $jd ) = $parts;
             // Only add if in current view month (should be guaranteed by query but safe to check)
             if ((int)$jm == $month && (int)$jy == $year) {
                 $dayIndex = (int)$jd;
@@ -97,9 +99,11 @@ class CalendarController {
         
         foreach ($tasks as $task) {
             if ($task->getDeadline()) {
-                $jDate = JalaliDate::toJalali($task->getDeadline(), 'Y/m/d');
-                $jDate = JalaliDate::toEnglishNumbers($jDate);
-                list($jy, $jm, $jd) = explode('/', $jDate);
+                $parts = $this->jalaliDateParts($task->getDeadline());
+                if ( ! $parts ) {
+                    continue;
+                }
+                list( $jy, $jm, $jd ) = $parts;
                 if ((int)$jm == $month && (int)$jy == $year) {
                     $dayIndex = (int)$jd;
                     $events[$dayIndex][] = [
@@ -116,26 +120,39 @@ class CalendarController {
 
         foreach ($letters as $letter) {
             if ($letter->getDeadline()) {
-                $jDate = JalaliDate::toJalali($letter->getDeadline(), 'Y/m/d');
-                $jDate = JalaliDate::toEnglishNumbers($jDate);
-                list($jy, $jm, $jd) = explode('/', $jDate);
+                $parts = $this->jalaliDateParts($letter->getDeadline());
+                if ( ! $parts ) {
+                    continue;
+                }
+                list( $jy, $jm, $jd ) = $parts;
                 if ((int)$jm == $month && (int)$jy == $year) {
                     $dayIndex = (int)$jd;
+                    $letterType = $letter->getType();
+                    if ( $letterType === 'outgoing' ) {
+                        $letterUrl = admin_url( 'admin.php?page=persian-oa-outgoing&action=view&id=' . $letter->getId() );
+                    } elseif ( $letterType === 'internal' ) {
+                        $letterUrl = admin_url( 'admin.php?page=persian-oa-internal&action=view&id=' . $letter->getId() );
+                    } else {
+                        $letterUrl = admin_url( 'admin.php?page=persian-oa-incoming-letters&action=view&id=' . $letter->getId() );
+                    }
                     $events[$dayIndex][] = [
                         'id' => $letter->getId(),
                         'title' => 'مهلت نامه: ' . $letter->getSubject(),
                         'time' => '23:59', // Usually end of day
                         'type' => 'letter',
                         'color' => '#ef4444', // Red
-                        'url' => admin_url('admin.php?page=persian-oa-incoming-letters&action=view&id=' . $letter->getId())
+                        'url' => $letterUrl,
                     ];
                 }
             }
         }
 
         foreach ($dailyNotes as $dailyNote) {
-            $jDate = JalaliDate::toEnglishNumbers( JalaliDate::toJalali( $dailyNote->getNoteDate(), 'Y/m/d' ) );
-            list( $jy, $jm, $jd ) = explode( '/', $jDate );
+            $parts = $this->jalaliDateParts( $dailyNote->getNoteDate() );
+            if ( ! $parts ) {
+                continue;
+            }
+            list( $jy, $jm, $jd ) = $parts;
             if ( (int) $jm === $month && (int) $jy === $year ) {
                 $dayIndex = (int) $jd;
                 $noteTitle = $dailyNote->getTitle() ? $dailyNote->getTitle() : wp_trim_words( wp_strip_all_tags( $dailyNote->getContent() ), 6, '...' );
@@ -174,6 +191,21 @@ class CalendarController {
         // phpcs:enable WordPress.Security.NonceVerification.Recommended
         $calendar_view_mode = ( $view_mode_raw === 'agenda' ) ? 'agenda' : 'month';
 
-        require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/calendar.php';
+        require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/calendar.php';
+    }
+
+    /**
+     * Parse a stored date into Jalali [year, month, day] or null.
+     *
+     * @param mixed $date
+     * @return array{0:int,1:int,2:int}|null
+     */
+    private function jalaliDateParts( $date ) {
+        $jDate = JalaliDate::toEnglishNumbers( JalaliDate::toJalali( $date, 'Y/m/d' ) );
+        $parts = explode( '/', $jDate );
+        if ( count( $parts ) !== 3 ) {
+            return null;
+        }
+        return [ (int) $parts[0], (int) $parts[1], (int) $parts[2] ];
     }
 }

@@ -14,18 +14,33 @@ use PersianOfficeAutomation\Presentation\Controllers\CartableController;
 use PersianOfficeAutomation\Presentation\Controllers\IncomingLetterController;
 use PersianOfficeAutomation\Presentation\Controllers\OutgoingLetterController;
 use PersianOfficeAutomation\Presentation\Controllers\SettingsController;
+use PersianOfficeAutomation\Presentation\Controllers\TaskController;
+use PersianOfficeAutomation\Presentation\Controllers\MeetingController;
+use PersianOfficeAutomation\Presentation\Controllers\CalendarController;
+use PersianOfficeAutomation\Presentation\Controllers\InternalLetterController;
+use PersianOfficeAutomation\Presentation\Controllers\DailyNoteController;
 
 class ShortcodeManager {
     private $cartableController;
     private $incomingController;
     private $outgoingController;
     private $settingsController;
+    private $taskController;
+    private $meetingController;
+    private $calendarController;
+    private $internalController;
+    private $dailyNoteController;
 
     public function __construct() {
         $this->cartableController = new CartableController();
         $this->incomingController = new IncomingLetterController();
         $this->outgoingController = new OutgoingLetterController();
         $this->settingsController = new SettingsController();
+        $this->taskController     = new TaskController();
+        $this->meetingController  = new MeetingController();
+        $this->calendarController = new CalendarController();
+        $this->internalController = new InternalLetterController();
+        $this->dailyNoteController = new DailyNoteController();
 
         add_shortcode( PERSIAN_OA_SHORTCODE_TAG, [ $this, 'renderShortcode' ] );
         add_shortcode( PERSIAN_OA_SHORTCODE_LEGACY, [ $this, 'renderShortcode' ] );
@@ -179,6 +194,30 @@ class ShortcodeManager {
             case 'persian-oa-cartable-archive':
                 $this->cartableController->renderArchive();
                 break;
+
+            case 'persian-oa-cartable-replied':
+                $this->cartableController->renderReplied();
+                break;
+
+            case 'persian-oa-tasks':
+                $this->taskController->renderList();
+                break;
+
+            case 'persian-oa-meetings':
+                $this->meetingController->renderList();
+                break;
+
+            case 'persian-oa-calendar':
+                $this->calendarController->render();
+                break;
+
+            case 'persian-oa-internal':
+                $this->internalController->renderList();
+                break;
+
+            case 'persian-oa-daily-notes':
+                $this->dailyNoteController->render();
+                break;
                 
             case 'persian-oa-users':
                  if (current_user_can('manage_options')) {
@@ -215,7 +254,12 @@ class ShortcodeManager {
             'dashboard' => ['title' => 'داشبورد', 'icon' => '📊'],
             'persian-oa-incoming-letters' => ['title' => 'نامه‌های وارده', 'icon' => '📥'],
             'persian-oa-outgoing' => ['title' => 'نامه‌های صادره', 'icon' => '📤'],
+            'persian-oa-internal' => ['title' => 'داخلی', 'icon' => '📝'],
             'persian-oa-cartable-inbox' => ['title' => 'کارتابل', 'icon' => '💼'],
+            'persian-oa-tasks' => ['title' => 'وظایف', 'icon' => '☑️'],
+            'persian-oa-meetings' => ['title' => 'جلسات', 'icon' => '📅'],
+            'persian-oa-calendar' => ['title' => 'تقویم', 'icon' => '🗓️'],
+            'persian-oa-daily-notes' => ['title' => 'یادداشت', 'icon' => '📓'],
         ];
         
         if (current_user_can('manage_options')) {

@@ -158,6 +158,10 @@ $lh_toggle_btn_id = 'persian-oa-outgoing-lh-toggle';
             </div>
             <!-- Letterhead Footer rendered by partials/letterhead-header.php above -->
         </div>
+        <?php
+        $view_page = $view_page ?? 'persian-oa-outgoing';
+        require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/partials/letter-comments.php';
+        ?>
     </div>
 </div>
 <?php

@@ -1,96 +1,118 @@
 <?php
 /**
- * Users Management View - Modern Design
+ * Users Management View
  * phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
  */
-if ( ! defined( 'ABSPATH' ) ) { exit; }
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 use PersianOfficeAutomation\Common\UIHelper;
 
-$users = get_users(['number' => 50]);
+$search = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
+$paged  = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
+$args   = [
+	'number'  => 30,
+	'offset'  => ( $paged - 1 ) * 30,
+	'orderby' => 'display_name',
+	'order'   => 'ASC',
+];
+if ( $search !== '' ) {
+	$args['search']         = '*' . $search . '*';
+	$args['search_columns'] = [ 'user_login', 'user_email', 'display_name' ];
+}
+$user_query = new WP_User_Query( $args );
+$users      = $user_query->get_results();
+$total      = (int) $user_query->get_total();
+$total_pages = max( 1, (int) ceil( $total / 30 ) );
 $total_users = count_users();
+
+$plugin_roles = [
+	'administrator'      => 'مدیر وردپرس',
+	'persian_oa_manager' => 'مدیر دبیرخانه',
+	'persian_oa_staff'   => 'کارشناس دبیرخانه',
+	'persian_oa_user'    => 'کاربر دبیرخانه',
+	'editor'             => 'ویرایشگر',
+	'author'             => 'نویسنده',
+	'subscriber'         => 'مشترک',
+];
 ?>
 
 <div class="persian-oa-wrap">
-    <div class="persian-oa-header">
-        <div class="persian-oa-header-content">
-            <div>
-                <h1 class="persian-oa-title">
-                    <span class="persian-oa-title-icon"><?php echo wp_kses_post( UIHelper::getTitleIcon( '👥' ) ); ?></span>
-                    مدیریت کاربران
-                </h1>
-                <p class="persian-oa-subtitle">
-                    مجموع <?php echo esc_html( number_format( $total_users['total_users'] ) ); ?> کاربر در سیستم
-                </p>
-            </div>
-            <button class="persian-oa-btn persian-oa-btn-primary" onclick="location.href='<?php echo esc_js( esc_url( admin_url( 'user-new.php' ) ) ); ?>'">
-                ➕ کاربر جدید
-            </button>
-        </div>
-    </div>
+	<div class="persian-oa-header">
+		<div class="persian-oa-header-content">
+			<div>
+				<h1 class="persian-oa-title">
+					<span class="persian-oa-title-icon"><?php echo wp_kses_post( UIHelper::getTitleIcon( '👥' ) ); ?></span>
+					مدیریت کاربران
+				</h1>
+				<p class="persian-oa-subtitle">
+					مجموع <?php echo esc_html( number_format_i18n( $total_users['total_users'] ) ); ?> کاربر —
+					تخصیص نقش دبیرخانه و جستجو
+				</p>
+			</div>
+			<button class="persian-oa-btn persian-oa-btn-primary" onclick="location.href='<?php echo esc_js( esc_url( admin_url( 'user-new.php' ) ) ); ?>'">
+				➕ کاربر جدید
+			</button>
+		</div>
+	</div>
 
-    <!-- Stats -->
-    <div class="persian-oa-stats-grid">
-        <?php foreach ($total_users['avail_roles'] as $role => $count) { 
-            $roleNames = [
-                'administrator' => ['name' => 'مدیران', 'icon' => '👑', 'gradient' => 'linear-gradient(135deg, #ef4444, #dc2626)'],
-                'editor' => ['name' => 'ویرایشگران', 'icon' => '✍️', 'gradient' => 'linear-gradient(135deg, #6366f1, #4f46e5)'],
-                'author' => ['name' => 'نویسندگان', 'icon' => '📝', 'gradient' => 'linear-gradient(135deg, #10b981, #059669)'],
-                'subscriber' => ['name' => 'کاربران', 'icon' => '👤', 'gradient' => 'linear-gradient(135deg, #f59e0b, #d97706)']
-            ];
-            $roleConfig = $roleNames[$role] ?? ['name' => $role, 'icon' => '👥', 'gradient' => 'linear-gradient(135deg, #6b7280, #4b5563)'];
-        ?>
-            <div class="persian-oa-stat-card" style="--stat-gradient: <?php echo esc_attr( $roleConfig['gradient'] ); ?>">
-                <div class="persian-oa-stat-icon"><?php echo esc_html( $roleConfig['icon'] ); ?></div>
-                <div class="persian-oa-stat-label"><?php echo esc_html( $roleConfig['name'] ); ?></div>
-                <div class="persian-oa-stat-value"><?php echo esc_html( number_format( $count ) ); ?></div>
-            </div>
-        <?php } ?>
-    </div>
+	<?php if ( ! empty( $_GET['message'] ) && sanitize_text_field( wp_unslash( $_GET['message'] ) ) === 'saved' ) : ?>
+		<div class="persian-oa-card" style="background:#d4edda;border-right:4px solid #28a745;margin-bottom:16px;padding:16px;">
+			<strong>نقش کاربران ذخیره شد.</strong>
+		</div>
+	<?php endif; ?>
 
-    <!-- Users Grid -->
-    <div style="display: grid; gap: 16px;">
-        <?php foreach ($users as $user) { ?>
-            <div class="persian-oa-card" style="transition: var(--persian-oa-transition);">
-                <div style="padding: 24px; display: flex; align-items: center; gap: 20px;">
-                    <div style="width: 64px; height: 64px; border-radius: 50%; background: linear-gradient(135deg, var(--persian-oa-primary), var(--persian-oa-primary-dark)); color: white; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; box-shadow: var(--persian-oa-shadow-lg);">
-                        <?php echo esc_html( mb_substr( $user->display_name, 0, 1 ) ); ?>
-                    </div>
-                    
-                    <div style="flex: 1;">
-                        <h3 style="margin: 0 0 8px 0; font-size: 18px; font-weight: 700; color: var(--persian-oa-gray-900);">
-                            <?php echo esc_html($user->display_name); ?>
-                        </h3>
-                        <div style="font-size: 14px; color: var(--persian-oa-gray-600);">
-                            📧 <?php echo esc_html($user->user_email); ?> • 
-                            👤 <?php echo esc_html($user->user_login); ?>
-                        </div>
-                    </div>
-                    
-                    <div style="display: flex; align-items: center; gap: 12px;">
-                        <?php
-                        $roles = $user->roles;
-                        if (!empty($roles)) {
-                            $role = $roles[0];
-                            $roleLabels = [
-                                'administrator' => ['label' => 'مدیر', 'class' => 'danger'],
-                                'editor' => ['label' => 'ویرایشگر', 'class' => 'primary'],
-                                'author' => ['label' => 'نویسنده', 'class' => 'success'],
-                                'subscriber' => ['label' => 'کاربر', 'class' => 'warning']
-                            ];
-                            $roleConfig = $roleLabels[$role] ?? ['label' => $role, 'class' => 'primary'];
-                        ?>
-                            <span class="persian-oa-badge persian-oa-badge-<?php echo esc_attr( $roleConfig['class'] ); ?>">
-                                <?php echo esc_html( $roleConfig['label'] ); ?>
-                            </span>
-                        <?php } ?>
-                        
-                        <a href="<?php echo esc_url( get_edit_user_link( $user->ID ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="padding: 8px 16px; font-size: 13px;">
-                            ✏️ ویرایش
-                        </a>
-                    </div>
-                </div>
-            </div>
-        <?php } ?>
-    </div>
+	<form method="get" style="margin-bottom:16px;display:flex;gap:8px;">
+		<input type="hidden" name="page" value="persian-oa-users">
+		<input type="search" name="s" class="persian-oa-input" value="<?php echo esc_attr( $search ); ?>" placeholder="جستجوی نام یا ایمیل...">
+		<button class="persian-oa-btn persian-oa-btn-outline" type="submit">جستجو</button>
+	</form>
+
+	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+		<input type="hidden" name="action" value="persian_oa_save_user_roles">
+		<?php wp_nonce_field( 'persian_oa_save_user_roles', 'persian_oa_users_nonce' ); ?>
+
+		<div style="display: grid; gap: 16px;">
+			<?php foreach ( $users as $user ) : ?>
+				<?php $current_role = ! empty( $user->roles ) ? $user->roles[0] : 'subscriber'; ?>
+				<div class="persian-oa-card">
+					<div style="padding: 20px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap;">
+						<div style="width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(135deg, var(--persian-oa-primary), var(--persian-oa-primary-dark)); color: white; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700;">
+							<?php echo esc_html( mb_substr( $user->display_name, 0, 1 ) ); ?>
+						</div>
+						<div style="flex: 1;">
+							<h3 style="margin: 0 0 6px;"><?php echo esc_html( $user->display_name ); ?></h3>
+							<div style="font-size: 14px; color: var(--persian-oa-gray-600);">
+								<?php echo esc_html( $user->user_email ); ?> • <?php echo esc_html( $user->user_login ); ?>
+							</div>
+						</div>
+						<select name="user_role[<?php echo esc_attr( (string) $user->ID ); ?>]" class="persian-oa-select" style="min-width:200px;">
+							<?php foreach ( $plugin_roles as $slug => $label ) : ?>
+								<option value="<?php echo esc_attr( $slug ); ?>" <?php selected( $current_role, $slug ); ?>><?php echo esc_html( $label ); ?></option>
+							<?php endforeach; ?>
+							<?php if ( ! isset( $plugin_roles[ $current_role ] ) ) : ?>
+								<option value="<?php echo esc_attr( $current_role ); ?>" selected><?php echo esc_html( $current_role ); ?></option>
+							<?php endif; ?>
+						</select>
+						<a href="<?php echo esc_url( get_edit_user_link( $user->ID ) ); ?>" class="persian-oa-btn persian-oa-btn-outline">ویرایش پروفایل</a>
+					</div>
+				</div>
+			<?php endforeach; ?>
+		</div>
+
+		<button type="submit" class="persian-oa-btn persian-oa-btn-primary persian-oa-mt-4">💾 ذخیره نقش‌ها</button>
+	</form>
+
+	<?php if ( $total_pages > 1 ) : ?>
+		<div style="margin-top:16px;display:flex;gap:8px;">
+			<?php if ( $paged > 1 ) : ?>
+				<a class="persian-oa-btn persian-oa-btn-outline" href="<?php echo esc_url( add_query_arg( [ 'page' => 'persian-oa-users', 's' => $search, 'paged' => $paged - 1 ] ) ); ?>">قبلی</a>
+			<?php endif; ?>
+			<span>صفحه <?php echo esc_html( (string) $paged ); ?> از <?php echo esc_html( (string) $total_pages ); ?></span>
+			<?php if ( $paged < $total_pages ) : ?>
+				<a class="persian-oa-btn persian-oa-btn-outline" href="<?php echo esc_url( add_query_arg( [ 'page' => 'persian-oa-users', 's' => $search, 'paged' => $paged + 1 ] ) ); ?>">بعدی</a>
+			<?php endif; ?>
+		</div>
+	<?php endif; ?>
 </div>
-

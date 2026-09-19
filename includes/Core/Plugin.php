@@ -7,6 +7,7 @@
 
 namespace PersianOfficeAutomation\Core;
 
+use PersianOfficeAutomation\Application\Services\CronService;
 use PersianOfficeAutomation\Application\Services\ProtectedUploadService;
 use PersianOfficeAutomation\Presentation\Admin\AdminMenu;
 use PersianOfficeAutomation\Presentation\Admin\AdminBarNotifications;
@@ -50,6 +51,7 @@ class Plugin {
      */
     private function initHooks() {
         ProtectedUploadService::register_hooks();
+        CronService::register();
         new FileDownloadController();
         new AdminBarNotifications();
 

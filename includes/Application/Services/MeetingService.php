@@ -68,6 +68,15 @@ class MeetingService {
             if (!empty($dto->participants)) {
                 foreach ($dto->participants as $userId) {
                     $this->repository->addParticipant($id, $userId);
+                    if ( (int) $userId !== get_current_user_id() ) {
+                        NotificationService::create(
+                            (int) $userId,
+                            NotificationService::TYPE_MEETING,
+                            'دعوت به جلسه',
+                            'به جلسه «' . $meeting->getTitle() . '» دعوت شده‌اید.',
+                            'admin.php?page=persian-oa-meetings&action=view&id=' . (int) $id
+                        );
+                    }
                 }
             }
             
@@ -93,12 +102,12 @@ class MeetingService {
         $page = max(1, (int) $page);
         $perPage = max(1, min(100, (int) $perPage));
 
-        $total = $this->repository->countByOrganizer($userId);
+        $total = $this->repository->countByUser($userId);
         $totalPages = $total > 0 ? (int) ceil($total / $perPage) : 1;
         $page = min($page, $totalPages);
         $offset = ($page - 1) * $perPage;
 
-        $meetings = $this->repository->findByOrganizerPaginated($userId, $perPage, $offset);
+        $meetings = $this->repository->findByUserPaginated($userId, $perPage, $offset);
 
         return [
             'meetings'      => $meetings,
@@ -114,8 +123,12 @@ class MeetingService {
         if (!$meeting) {
             return null;
         }
-        if ($organizerId !== null && (int) $meeting->getOrganizerId() !== (int) $organizerId) {
-            return null;
+        if ( $organizerId !== null ) {
+            $is_owner       = (int) $meeting->getOrganizerId() === (int) $organizerId;
+            $is_participant = $this->repository->isParticipant( (int) $meeting->getId(), (int) $organizerId );
+            if ( ! $is_owner && ! $is_participant && ! current_user_can( 'manage_options' ) ) {
+                return null;
+            }
         }
         return $meeting;
     }
@@ -155,6 +168,8 @@ class MeetingService {
         $meeting->setStatus($dto->status);
         $meeting->setRecurrence($dto->recurrence);
         $meeting->setColor($dto->color);
+        $meeting->setMinutes($dto->minutes);
+        $meeting->setDecisions($dto->decisions);
         if (!empty($dto->endDate)) {
             $meeting->setEndDate($dto->endDate);
         }
@@ -183,6 +198,23 @@ class MeetingService {
             return false;
         }
         return $this->repository->delete($id);
+    }
+
+    public function saveMinutes( $id, $userId, $minutes, $decisions ) {
+        $meeting = $this->repository->findById( $id );
+        if ( ! $meeting || ( (int) $meeting->getOrganizerId() !== (int) $userId && ! current_user_can( 'manage_options' ) ) ) {
+            return false;
+        }
+        $meeting->setMinutes( wp_kses_post( $minutes ) );
+        $meeting->setDecisions( wp_kses_post( $decisions ) );
+        return $this->repository->update( $meeting );
+    }
+
+    public function updateAttendance( $id, $userId, $attendance ) {
+        if ( ! $this->repository->isParticipant( $id, $userId ) ) {
+            return false;
+        }
+        return $this->repository->updateAttendance( $id, $userId, $attendance );
     }
 
     /**

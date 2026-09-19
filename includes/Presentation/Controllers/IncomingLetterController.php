@@ -121,7 +121,7 @@ class IncomingLetterController {
         }
 
         // Check permissions
-        if (!current_user_can('persian_oa_manage_all_letters') && !current_user_can('manage_options')) {
+        if (!current_user_can('persian_oa_manage_all_letters') && !current_user_can('persian_oa_edit_letter') && !current_user_can('manage_options')) {
             wp_die('شما مجوز ارجاع نامه ندارید.');
         }
 
@@ -148,6 +148,16 @@ class IncomingLetterController {
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
         if ($result) {
+            $letter = $this->service->getIncomingLetter( $correspondence_id );
+            if ( $letter ) {
+                \PersianOfficeAutomation\Application\Services\NotificationService::create(
+                    $to_user,
+                    \PersianOfficeAutomation\Application\Services\NotificationService::TYPE_REFERRAL,
+                    'ارجاع نامه',
+                    'نامه «' . $letter->getSubject() . '» به شما ارجاع شد.',
+                    \PersianOfficeAutomation\Application\Services\CorrespondenceService::adminViewUrl( $letter )
+                );
+            }
             $redirect_url = add_query_arg([
                 'page'                  => 'persian-oa-incoming-letters',
                 'action'                => 'view',
@@ -304,6 +314,10 @@ class IncomingLetterController {
                 if ( $isRecipient ) {
                     CartableService::markAsRead( $letter_id, $currentUserId );
                 }
+                $letter_comments  = $this->service->getLetterComments( $letter_id );
+                $letter_audit     = $this->service->getAuditLog( $letter_id );
+                $pending_referral = $this->service->getPendingReferralForUser( $letter_id, $currentUserId );
+                $view_page        = 'persian-oa-incoming-letters';
             }
             require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/incoming-view.php';
             return;
@@ -426,6 +440,47 @@ class IncomingLetterController {
         ));
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
         return is_array($results) ? $results : [];
+    }
+
+    public function handleLetterComment() {
+        if ( ! isset( $_POST['persian_oa_letter_comment_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['persian_oa_letter_comment_nonce'] ) ), 'persian_oa_letter_comment' ) ) {
+            wp_die( 'امنیت فرم تایید نشد.' );
+        }
+        if ( ! is_user_logged_in() ) {
+            wp_die( 'لطفاً وارد شوید.' );
+        }
+        $id      = isset( $_POST['correspondence_id'] ) ? absint( $_POST['correspondence_id'] ) : 0;
+        $comment = isset( $_POST['comment'] ) ? sanitize_textarea_field( wp_unslash( $_POST['comment'] ) ) : '';
+        $page    = isset( $_POST['view_page'] ) ? sanitize_key( wp_unslash( $_POST['view_page'] ) ) : 'persian-oa-incoming-letters';
+        if ( $id && $comment !== '' ) {
+            $this->service->addLetterComment( $id, get_current_user_id(), $comment );
+        }
+        $url = add_query_arg( [ 'page' => $page, 'action' => 'view', 'id' => $id ], admin_url( 'admin.php' ) );
+        if ( $page === 'persian-oa-internal' ) {
+            $url = wp_nonce_url( $url, 'persian_oa_internal_view' );
+        }
+        wp_safe_redirect( $url );
+        exit;
+    }
+
+    public function handleReferralResponse() {
+        if ( ! isset( $_POST['persian_oa_referral_response_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['persian_oa_referral_response_nonce'] ) ), 'persian_oa_referral_response' ) ) {
+            wp_die( 'امنیت فرم تایید نشد.' );
+        }
+        if ( ! is_user_logged_in() ) {
+            wp_die( 'لطفاً وارد شوید.' );
+        }
+        $referral_id = isset( $_POST['referral_id'] ) ? absint( $_POST['referral_id'] ) : 0;
+        $letter_id   = isset( $_POST['correspondence_id'] ) ? absint( $_POST['correspondence_id'] ) : 0;
+        $text        = isset( $_POST['response_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['response_text'] ) ) : '';
+        $page        = isset( $_POST['view_page'] ) ? sanitize_key( wp_unslash( $_POST['view_page'] ) ) : 'persian-oa-incoming-letters';
+        $this->service->respondToReferral( $referral_id, get_current_user_id(), $text );
+        $url = add_query_arg( [ 'page' => $page, 'action' => 'view', 'id' => $letter_id ], admin_url( 'admin.php' ) );
+        if ( $page === 'persian-oa-internal' ) {
+            $url = wp_nonce_url( $url, 'persian_oa_internal_view' );
+        }
+        wp_safe_redirect( $url );
+        exit;
     }
 }
 

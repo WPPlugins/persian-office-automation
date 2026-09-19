@@ -191,6 +191,15 @@ $meetingId = $meeting->getId();
             </div>
 
             <div class="persian-oa-form-group persian-oa-mt-4">
+                <label class="persian-oa-label">صورتجلسه</label>
+                <textarea name="minutes" class="persian-oa-textarea" rows="4"><?php echo esc_textarea( (string) $meeting->getMinutes() ); ?></textarea>
+            </div>
+            <div class="persian-oa-form-group persian-oa-mt-4">
+                <label class="persian-oa-label">مصوبات</label>
+                <textarea name="decisions" class="persian-oa-textarea" rows="3"><?php echo esc_textarea( (string) $meeting->getDecisions() ); ?></textarea>
+            </div>
+
+            <div class="persian-oa-form-group persian-oa-mt-4">
                 <label class="persian-oa-label">توضیحات / دستور جلسه</label>
                 <div class="persian-oa-description-toolbar">
                     <button type="button" class="persian-oa-toolbar-btn persian-oa-btn-numbered" id="persian-oa-add-numbered-item" title="افزودن مورد شماره‌دار">

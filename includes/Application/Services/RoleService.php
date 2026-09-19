@@ -26,6 +26,7 @@ class RoleService {
             'persian_oa_edit_letter' => true,
             'persian_oa_delete_letter' => true,
             'persian_oa_view_letter' => true,
+            'persian_oa_create_referral' => true,
             'persian_oa_manage_settings' => true,
             'persian_oa_manage_users' => true,
         ]);
@@ -39,6 +40,7 @@ class RoleService {
                 $manager->add_cap('persian_oa_edit_letter');
                 $manager->add_cap('persian_oa_delete_letter');
                 $manager->add_cap('persian_oa_view_letter');
+                $manager->add_cap('persian_oa_create_referral');
                 $manager->add_cap('persian_oa_manage_settings');
                 $manager->add_cap('persian_oa_manage_users');
             }
@@ -52,6 +54,7 @@ class RoleService {
             'persian_oa_create_letter' => true,
             'persian_oa_edit_letter' => true,
             'persian_oa_view_letter' => true,
+            'persian_oa_create_referral' => true,
         ]);
         
         // If role already exists, update capabilities
@@ -61,6 +64,7 @@ class RoleService {
                 $staff->add_cap('persian_oa_create_letter');
                 $staff->add_cap('persian_oa_edit_letter');
                 $staff->add_cap('persian_oa_view_letter');
+                $staff->add_cap('persian_oa_create_referral');
             }
         }
         
@@ -88,6 +92,7 @@ class RoleService {
             $admin->add_cap('persian_oa_edit_letter');
             $admin->add_cap('persian_oa_delete_letter');
             $admin->add_cap('persian_oa_view_letter');
+            $admin->add_cap('persian_oa_create_referral');
             $admin->add_cap('persian_oa_manage_settings');
             $admin->add_cap('persian_oa_manage_users');
         }

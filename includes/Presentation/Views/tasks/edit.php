@@ -140,6 +140,35 @@ $allTasks = $taskRepo->findAll(100);
                     </div>
                 </div>
 
+                <div class="persian-oa-form-group">
+                    <label class="persian-oa-label">نامه مرتبط</label>
+                    <select name="correspondence_id" class="persian-oa-select">
+                        <option value="">بدون نامه</option>
+                        <?php
+                        global $wpdb;
+                        $recent_letters = $wpdb->get_results( "SELECT id, number, subject FROM {$wpdb->prefix}persian_oa_correspondence ORDER BY id DESC LIMIT 80" );
+                        foreach ( $recent_letters as $letter_row ) :
+                        ?>
+                            <option value="<?php echo esc_attr( (string) $letter_row->id ); ?>" <?php selected( (int) $task->getCorrespondenceId(), (int) $letter_row->id ); ?>>
+                                <?php echo esc_html( $letter_row->number . ' — ' . $letter_row->subject ); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="persian-oa-form-group">
+                    <label class="persian-oa-label">تکرارشونده</label>
+                    <label class="persian-oa-checkbox-label">
+                        <input type="checkbox" name="is_recurring" value="1" <?php checked( ! empty( $task->getIsRecurring() ) ); ?>>
+                        این وظیفه تکرار شونده است
+                    </label>
+                    <select name="recurrence_pattern" class="persian-oa-select" style="margin-top:10px;">
+                        <option value="daily" <?php selected( $task->getRecurrencePattern(), 'daily' ); ?>>روزانه</option>
+                        <option value="weekly" <?php selected( $task->getRecurrencePattern(), 'weekly' ); ?>>هفتگی</option>
+                        <option value="monthly" <?php selected( $task->getRecurrencePattern(), 'monthly' ); ?>>ماهانه</option>
+                    </select>
+                </div>
+
                 <!-- وضعیت -->
                 <div class="persian-oa-form-group">
                     <label class="persian-oa-label">وضعیت</label>
@@ -156,6 +185,22 @@ $allTasks = $taskRepo->findAll(100);
             <div class="persian-oa-form-group persian-oa-mt-4">
                 <label class="persian-oa-label">توضیحات تکمیلی</label>
                 <textarea name="description" class="persian-oa-textarea" rows="5"><?php echo esc_textarea($task->getDescription()); ?></textarea>
+            </div>
+
+            <div class="persian-oa-form-group persian-oa-mt-4">
+                <label class="persian-oa-label">وابسته به وظایف (باید قبل از تکمیل این کار انجام شوند)</label>
+                <select name="dependencies[]" class="persian-oa-select" multiple size="6">
+                    <?php
+                    $deps = $taskRepo->getDependencies( $task->getId() );
+                    $dep_ids = array_map( static function ( $d ) { return (int) $d['dependency_id']; }, $deps );
+                    foreach ( $allTasks as $t ) :
+                        if ( (int) $t->getId() === (int) $task->getId() ) { continue; }
+                    ?>
+                        <option value="<?php echo esc_attr( (string) $t->getId() ); ?>" <?php selected( in_array( (int) $t->getId(), $dep_ids, true ) ); ?>>
+                            <?php echo esc_html( $t->getTitle() ); ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
             </div>
 
             <!-- Action Buttons -->

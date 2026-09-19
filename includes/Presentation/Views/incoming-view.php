@@ -50,7 +50,7 @@ $referrals = $wpdb->get_results( $wpdb->prepare(
     "FROM {$referrals_table} r " .
     "LEFT JOIN {$users_table} u_from ON r.from_user = u_from.ID " .
     "LEFT JOIN {$users_table} u_to ON r.to_user = u_to.ID " .
-    "WHERE r.correspondence_id = %d ORDER BY r.created_at ASC",
+    "WHERE r.correspondence_id = %d ORDER BY r.referred_at ASC",
     $letter->getId()
 ) );
 // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
@@ -104,7 +104,7 @@ if ( ! function_exists( 'persian_oa_get_user_name' ) ) {
                 <button class="persian-oa-btn persian-oa-btn-outline" onclick="window.print()">
                     🖨️ چاپ
                 </button>
-                <?php if (current_user_can('persian_oa_create_referral')): ?>
+                <?php if ( current_user_can( 'persian_oa_manage_all_letters' ) || current_user_can( 'persian_oa_edit_letter' ) || current_user_can( 'manage_options' ) ) : ?>
                 <button class="persian-oa-btn persian-oa-btn-primary" onclick="showReferralModal()">
                     ↪️ ارجاع نامه
                 </button>
@@ -226,7 +226,7 @@ if ( ! function_exists( 'persian_oa_get_user_name' ) ) {
                             <div class="persian-oa-timeline-content">
                                 <div class="persian-oa-timeline-header">
                                     <strong>ارجاع به <?php echo esc_html($referral->to_name); ?></strong>
-                                    <span class="persian-oa-timeline-date"><?php echo esc_html( JalaliDate::format( $referral->created_at, 'datetime' ) ); ?></span>
+                                    <span class="persian-oa-timeline-date"><?php echo esc_html( JalaliDate::format( $referral->referred_at, 'datetime' ) ); ?></span>
                                 </div>
                                 <div class="persian-oa-timeline-user">
                                     از طرف: <?php echo esc_html( $referral->from_name ); ?>
@@ -234,6 +234,11 @@ if ( ! function_exists( 'persian_oa_get_user_name' ) ) {
                                 <?php if ($referral->comments): ?>
                                     <div class="persian-oa-timeline-message">
                                         "<?php echo esc_html($referral->comments); ?>"
+                                    </div>
+                                <?php endif; ?>
+                                <?php if ( ! empty( $referral->responded_at ) ) : ?>
+                                    <div class="persian-oa-timeline-message">
+                                        پاسخ: <?php echo esc_html( $referral->response_text ); ?>
                                     </div>
                                 <?php endif; ?>
                             </div>
@@ -258,7 +263,38 @@ if ( ! function_exists( 'persian_oa_get_user_name' ) ) {
                 </div>
             </div>
             <?php endif; ?>
+
+            <?php
+            $view_page = $view_page ?? 'persian-oa-incoming-letters';
+            require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/partials/letter-comments.php';
+            ?>
         </div>
+    </div>
+</div>
+
+<div id="referral-modal" class="persian-oa-modal">
+    <div class="persian-oa-modal-content">
+        <span class="persian-oa-close" onclick="closeReferralModal()">&times;</span>
+        <h3 style="margin-top:0;">ارجاع نامه</h3>
+        <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+            <input type="hidden" name="action" value="persian_oa_save_referral">
+            <input type="hidden" name="correspondence_id" value="<?php echo esc_attr( (string) $letter->getId() ); ?>">
+            <?php wp_nonce_field( 'persian_oa_save_referral', 'persian_oa_referral_nonce' ); ?>
+            <div class="persian-oa-form-group">
+                <label class="persian-oa-label">ارجاع به</label>
+                <select name="to_user" class="persian-oa-select" required>
+                    <option value="">انتخاب کاربر</option>
+                    <?php foreach ( get_users() as $u ) : ?>
+                        <option value="<?php echo esc_attr( (string) $u->ID ); ?>"><?php echo esc_html( $u->display_name ); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="persian-oa-form-group">
+                <label class="persian-oa-label">توضیح</label>
+                <textarea name="message" class="persian-oa-textarea" rows="4"></textarea>
+            </div>
+            <button type="submit" class="persian-oa-btn persian-oa-btn-primary">ثبت ارجاع</button>
+        </form>
     </div>
 </div>
 

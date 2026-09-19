@@ -431,11 +431,11 @@ class JalaliDate {
      */
     public static function getFirstDayOfWeek($y, $m) {
         list($gy, $gm, $gd) = self::jalaliToGregorian($y, $m, 1);
-        $timestamp = strtotime("$gy-$gm-$gd");
+        // Noon UTC keeps the civil weekday stable across site/PHP timezones.
+        $timestamp = gmmktime( 12, 0, 0, (int) $gm, (int) $gd, (int) $gy );
         $w = (int) gmdate( 'w', $timestamp ); // 0=Sun, 6=Sat
         // Map to 0=Sat, 1=Sun, ..., 6=Fri
-        // Sat(6)->0, Sun(0)->1, Mon(1)->2, ... Fri(5)->6
-        return ($w + 1) % 7;
+        return ( $w + 1 ) % 7;
     }
 }
 

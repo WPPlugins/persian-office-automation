@@ -21,6 +21,7 @@ use PersianOfficeAutomation\Presentation\Controllers\CartableController;
 use PersianOfficeAutomation\Presentation\Controllers\SettingsController;
 use PersianOfficeAutomation\Presentation\Controllers\LetterheadController;
 use PersianOfficeAutomation\Presentation\Controllers\DailyNoteController;
+use PersianOfficeAutomation\Presentation\Controllers\RequestController;
 use PersianOfficeAutomation\Common\BusinessProcessHelper;
 
 class AdminMenu {
@@ -37,6 +38,7 @@ class AdminMenu {
     private $settingsController;
     private $letterheadController;
     private $dailyNoteController;
+    private $requestController;
     
     public function __construct() {
         $this->incomingController = new IncomingLetterController();
@@ -51,6 +53,7 @@ class AdminMenu {
         $this->settingsController    = new SettingsController();
         $this->letterheadController = new LetterheadController();
         $this->dailyNoteController  = new DailyNoteController();
+        $this->requestController    = new RequestController();
         
         add_action('admin_menu', [$this, 'registerMenus']);
         add_action('admin_post_persian_oa_save_incoming_letter', [$this->incomingController, 'handleSubmit']);
@@ -67,6 +70,16 @@ class AdminMenu {
         add_action('admin_post_persian_oa_save_workflow_settings', [$this->settingsController, 'handleWorkflowSettings']);
         add_action('admin_post_persian_oa_save_business_process_settings', [$this->settingsController, 'handleBusinessProcessSettings']);
         add_action('admin_post_persian_oa_save_category_settings', [$this->settingsController, 'handleCategorySettings']);
+        add_action('admin_post_persian_oa_save_numbering_settings', [$this->settingsController, 'handleNumberingSettings']);
+        add_action('admin_post_persian_oa_save_advanced_settings', [$this->settingsController, 'handleAdvancedSettings']);
+        add_action('admin_post_persian_oa_save_org_chart', [$this->orgChartController, 'handleSave']);
+        add_action('admin_post_persian_oa_create_request', [$this->requestController, 'handleCreate']);
+        add_action('admin_post_persian_oa_decide_request', [$this->requestController, 'handleDecide']);
+        add_action('admin_post_persian_oa_letter_comment', [$this->incomingController, 'handleLetterComment']);
+        add_action('admin_post_persian_oa_referral_response', [$this->incomingController, 'handleReferralResponse']);
+        add_action('admin_post_persian_oa_save_minutes', [$this->meetingController, 'handleSaveMinutes']);
+        add_action('admin_post_persian_oa_meeting_attendance', [$this->meetingController, 'handleAttendance']);
+        add_action('admin_post_persian_oa_save_user_roles', [$this, 'handleSaveUserRoles']);
         add_action('admin_post_persian_oa_create_internal_letter', [$this->internalController, 'handleCreate']);
         add_action('admin_post_persian_oa_save_letterhead', [$this->letterheadController, 'handleSave']);
         add_action('admin_post_persian_oa_delete_letterhead', [$this->letterheadController, 'handleDelete']);
@@ -123,6 +136,7 @@ class AdminMenu {
         if ( BusinessProcessHelper::isEnabled() ) {
             add_submenu_page( 'office-automation', 'مدیریت فرآیندهای کسب و کار', '🔄 فرآیندهای کسب و کار', 'manage_options', 'persian-oa-business-process', [ $this, 'renderBusinessProcessHub' ] );
             add_submenu_page( 'office-automation', 'چارت سازمانی', '🌳 چارت سازمانی', 'manage_options', 'persian-oa-org-chart', [ $this->orgChartController, 'render' ] );
+            add_submenu_page( 'office-automation', 'درخواست‌های فرآیندی', '📋 درخواست‌ها', 'read', 'persian-oa-requests', [ $this->requestController, 'render' ] );
         }
 
         // Secondary Cartable Items
@@ -130,6 +144,7 @@ class AdminMenu {
         add_submenu_page('office-automation', 'در انتظار', '⏳ در انتظار', 'read', 'persian-oa-cartable-pending', [$this, 'renderCartablePending']);
         add_submenu_page('office-automation', 'ستاره‌دار', '⭐ ستاره‌دار', 'read', 'persian-oa-cartable-starred', [$this, 'renderCartableStarred']);
         add_submenu_page('office-automation', 'آرشیو', '🗄️ آرشیو', 'read', 'persian-oa-cartable-archive', [$this, 'renderCartableArchive']);
+        add_submenu_page('office-automation', 'پاسخ داده شده', '✅ پاسخ داده شده', 'read', 'persian-oa-cartable-replied', [$this, 'renderCartableReplied']);
         
         add_submenu_page('office-automation', 'سربرگ نامه‌ها', '🖋️ سربرگ‌ها', 'manage_options', 'persian-oa-letterheads', [$this->letterheadController, 'render']);
         add_submenu_page('office-automation', 'مدیریت کاربران', '👥 کاربران', 'manage_options', 'persian-oa-users', [$this, 'renderUsers']);
@@ -202,6 +217,8 @@ class AdminMenu {
             $this->meetingController->renderCreate();
         } elseif ( $action === 'edit' && $get_id ) {
             $this->meetingController->renderEdit();
+        } elseif ( $action === 'view' && $get_id ) {
+            $this->meetingController->renderView();
         } else {
             $this->meetingController->renderList();
         }
@@ -241,6 +258,43 @@ class AdminMenu {
     
     public function renderCartableArchive() {
         $this->cartableController->renderArchive();
+    }
+
+    public function renderCartableReplied() {
+        $this->cartableController->renderReplied();
+    }
+
+    public function handleSaveUserRoles() {
+        if ( ! isset( $_POST['persian_oa_users_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['persian_oa_users_nonce'] ) ), 'persian_oa_save_user_roles' ) ) {
+            wp_die( 'امنیت فرم تایید نشد.' );
+        }
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( 'شما مجوز مدیریت کاربران را ندارید.' );
+        }
+
+        $allowed = [ 'administrator', 'persian_oa_manager', 'persian_oa_staff', 'persian_oa_user', 'editor', 'author', 'subscriber' ];
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Values sanitized below.
+        $roles = isset( $_POST['user_role'] ) ? wp_unslash( $_POST['user_role'] ) : [];
+        if ( is_array( $roles ) ) {
+            foreach ( $roles as $user_id => $role ) {
+                $user_id = (int) $user_id;
+                $role    = sanitize_key( (string) $role );
+                if ( $user_id <= 0 || ! in_array( $role, $allowed, true ) ) {
+                    continue;
+                }
+                $user = get_userdata( $user_id );
+                if ( ! $user ) {
+                    continue;
+                }
+                if ( (int) $user_id === get_current_user_id() && user_can( $user, 'manage_options' ) && $role !== 'administrator' ) {
+                    continue;
+                }
+                $user->set_role( $role );
+            }
+        }
+
+        wp_safe_redirect( add_query_arg( [ 'page' => 'persian-oa-users', 'message' => 'saved' ], admin_url( 'admin.php' ) ) );
+        exit;
     }
 }
 

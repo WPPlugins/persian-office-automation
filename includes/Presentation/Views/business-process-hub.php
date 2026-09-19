@@ -22,6 +22,7 @@ $workflow_url = add_query_arg(
     admin_url( 'admin.php' )
 );
 $org_chart_url = add_query_arg( 'page', 'persian-oa-org-chart', admin_url( 'admin.php' ) );
+$requests_url  = add_query_arg( 'page', 'persian-oa-requests', admin_url( 'admin.php' ) );
 ?>
 
 <div class="persian-oa-wrap">
@@ -56,6 +57,16 @@ $org_chart_url = add_query_arg( 'page', 'persian-oa-org-chart', admin_url( 'admi
                 <h3 style="margin: 0 0 8px; font-size: 18px; font-weight: 700;">چارت سازمانی</h3>
                 <p style="margin: 0; font-size: 14px; color: var(--persian-oa-gray-600); line-height: 1.6;">
                     ساختار سازمانی برای ارجاع به مدیر مستقیم در مراحل فرآیند
+                </p>
+            </div>
+        </a>
+
+        <a href="<?php echo esc_url( $requests_url ); ?>" class="persian-oa-card" style="text-decoration: none; color: inherit; display: block; transition: box-shadow 0.2s;">
+            <div style="padding: 28px;">
+                <div style="font-size: 36px; margin-bottom: 12px;">📋</div>
+                <h3 style="margin: 0 0 8px; font-size: 18px; font-weight: 700;">درخواست‌ها و تأییدها</h3>
+                <p style="margin: 0; font-size: 14px; color: var(--persian-oa-gray-600); line-height: 1.6;">
+                    اجرای واقعی گردش کار: ثبت درخواست، تأیید مرحله‌ای و اعلان تأییدکننده
                 </p>
             </div>
         </a>

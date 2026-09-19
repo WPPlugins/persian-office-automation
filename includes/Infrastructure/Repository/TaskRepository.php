@@ -136,7 +136,7 @@ class TaskRepository implements TaskRepositoryInterface {
             "SELECT * FROM {$wpdb->prefix}persian_oa_tasks WHERE assigned_to = %d AND deadline >= %s AND deadline <= %s ORDER BY deadline ASC", 
             $userId, $start, $end
         ), ARRAY_A);
-        return array_map([Task::class, 'fromArray'], $results);
+        return array_map([Task::class, 'fromArray'], $results ?: []);
     }
 
     public function findSubtasks($parentId) {

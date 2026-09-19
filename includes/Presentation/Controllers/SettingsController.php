@@ -9,6 +9,8 @@ namespace PersianOfficeAutomation\Presentation\Controllers;
 
 use PersianOfficeAutomation\Application\Services\ProtectedUploadService;
 use PersianOfficeAutomation\Common\BusinessProcessHelper;
+use PersianOfficeAutomation\Common\NumberingHelper;
+use PersianOfficeAutomation\Common\SettingsHelper;
 
 class SettingsController {
 
@@ -118,8 +120,50 @@ class SettingsController {
                 }
                 } // end is_uploaded_file
         } // end $_FILES check
+
+        SettingsHelper::saveGeneral(
+            [
+                'org_name'            => isset( $_POST['persian_oa_org_name'] ) ? sanitize_text_field( wp_unslash( $_POST['persian_oa_org_name'] ) ) : '',
+                'ui_language'         => isset( $_POST['persian_oa_ui_language'] ) ? sanitize_text_field( wp_unslash( $_POST['persian_oa_ui_language'] ) ) : 'fa',
+                'email_notifications' => isset( $_POST['persian_oa_email_notifications'] ) ? 1 : 0,
+            ]
+        );
         
         $this->redirect_settings_success( 'general' );
+    }
+
+    public function handleNumberingSettings() {
+        if ( ! isset( $_POST['persian_oa_numbering_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['persian_oa_numbering_nonce'] ) ), 'persian_oa_numbering_settings' ) ) {
+            wp_die( 'امنیت فرم تایید نشد.' );
+        }
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( 'شما مجوز تغییر تنظیمات ندارید.' );
+        }
+        NumberingHelper::saveFormats(
+            [
+                'incoming' => isset( $_POST['persian_oa_numbering_incoming'] ) ? sanitize_text_field( wp_unslash( $_POST['persian_oa_numbering_incoming'] ) ) : '',
+                'outgoing' => isset( $_POST['persian_oa_numbering_outgoing'] ) ? sanitize_text_field( wp_unslash( $_POST['persian_oa_numbering_outgoing'] ) ) : '',
+                'internal' => isset( $_POST['persian_oa_numbering_internal'] ) ? sanitize_text_field( wp_unslash( $_POST['persian_oa_numbering_internal'] ) ) : '',
+            ]
+        );
+        $this->redirect_settings_success( 'numbering' );
+    }
+
+    public function handleAdvancedSettings() {
+        if ( ! isset( $_POST['persian_oa_advanced_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['persian_oa_advanced_nonce'] ) ), 'persian_oa_advanced_settings' ) ) {
+            wp_die( 'امنیت فرم تایید نشد.' );
+        }
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( 'شما مجوز تغییر تنظیمات ندارید.' );
+        }
+        SettingsHelper::saveAdvanced(
+            [
+                'notification_retention_days' => isset( $_POST['persian_oa_notification_retention_days'] ) ? absint( $_POST['persian_oa_notification_retention_days'] ) : 30,
+                'allow_letter_comments'       => isset( $_POST['persian_oa_allow_letter_comments'] ) ? 1 : 0,
+                'enable_recurrence'           => isset( $_POST['persian_oa_enable_recurrence'] ) ? 1 : 0,
+            ]
+        );
+        $this->redirect_settings_success( 'advanced' );
     }
     
     /**

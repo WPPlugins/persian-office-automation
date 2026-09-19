@@ -184,6 +184,10 @@ class OutgoingLetterController {
         
         // View-only mode
         if ( $get_action === 'view' && $letter ) {
+            $letter_comments  = $this->service->getLetterComments( $letter_id );
+            $letter_audit     = $this->service->getAuditLog( $letter_id );
+            $pending_referral = $this->service->getPendingReferralForUser( $letter_id, get_current_user_id() );
+            $view_page        = 'persian-oa-outgoing';
             require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/outgoing-view.php';
             return;
         }

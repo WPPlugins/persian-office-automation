@@ -150,6 +150,56 @@ class MeetingController {
         require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/meetings/edit.php';
     }
 
+    public function renderView() {
+        $id = isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0;
+        if ( ! $id ) {
+            wp_safe_redirect( admin_url( 'admin.php?page=persian-oa-meetings' ) );
+            exit;
+        }
+        $meeting = $this->service->getMeetingById( $id, get_current_user_id() );
+        if ( ! $meeting ) {
+            wp_die( 'جلسه یافت نشد یا شما مجوز مشاهده آن را ندارید.' );
+        }
+        $repository   = new MeetingRepository();
+        $participants = $repository->getParticipants( $id );
+        require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/meetings/view.php';
+    }
+
+    public function handleSaveMinutes() {
+        if ( ! isset( $_POST['persian_oa_minutes_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['persian_oa_minutes_nonce'] ) ), 'persian_oa_save_minutes' ) ) {
+            wp_die( 'امنیت فرم تایید نشد.' );
+        }
+        $id = isset( $_POST['meeting_id'] ) ? absint( $_POST['meeting_id'] ) : 0;
+        $ok = $this->service->saveMinutes(
+            $id,
+            get_current_user_id(),
+            isset( $_POST['minutes'] ) ? wp_kses_post( wp_unslash( $_POST['minutes'] ) ) : '',
+            isset( $_POST['decisions'] ) ? wp_kses_post( wp_unslash( $_POST['decisions'] ) ) : ''
+        );
+        if ( ! $ok ) {
+            wp_die( 'امکان ذخیره صورتجلسه نیست.' );
+        }
+        wp_safe_redirect( admin_url( 'admin.php?page=persian-oa-meetings&action=view&id=' . $id ) );
+        exit;
+    }
+
+    public function handleAttendance() {
+        if ( ! isset( $_POST['persian_oa_attendance_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['persian_oa_attendance_nonce'] ) ), 'persian_oa_meeting_attendance' ) ) {
+            wp_die( 'امنیت فرم تایید نشد.' );
+        }
+        $id = isset( $_POST['meeting_id'] ) ? absint( $_POST['meeting_id'] ) : 0;
+        $ok = $this->service->updateAttendance(
+            $id,
+            get_current_user_id(),
+            isset( $_POST['attendance'] ) ? sanitize_key( wp_unslash( $_POST['attendance'] ) ) : 'pending'
+        );
+        if ( ! $ok ) {
+            wp_die( 'امکان ثبت حضور نیست.' );
+        }
+        wp_safe_redirect( admin_url( 'admin.php?page=persian-oa-meetings&action=view&id=' . $id ) );
+        exit;
+    }
+
     /**
      * Handle update meeting form submission
      */
@@ -172,7 +222,9 @@ class MeetingController {
             'participants' => isset($_POST['participants']) && is_array($_POST['participants']) ? array_map('sanitize_text_field', wp_unslash($_POST['participants'])) : [],
             'status' => isset($_POST['status']) ? sanitize_text_field(wp_unslash($_POST['status'])) : 'scheduled',
             'recurrence' => isset($_POST['recurrence']) ? sanitize_text_field(wp_unslash($_POST['recurrence'])) : 'none',
-            'color' => isset($_POST['color']) ? sanitize_text_field(wp_unslash($_POST['color'])) : '#3b82f6'
+            'color' => isset($_POST['color']) ? sanitize_text_field(wp_unslash($_POST['color'])) : '#3b82f6',
+            'minutes' => isset($_POST['minutes']) ? wp_kses_post(wp_unslash($_POST['minutes'])) : '',
+            'decisions' => isset($_POST['decisions']) ? wp_kses_post(wp_unslash($_POST['decisions'])) : '',
         ];
         $dto = MeetingDTO::fromRequest($data);
         $result = $this->service->updateMeeting($dto);

@@ -66,7 +66,15 @@ class TaskService {
             // Log creation
             $this->repository->addLog($id, get_current_user_id(), 'create', 'وظیفه ایجاد شد');
             
-            // Send notification to assignee (TODO: NotificationService)
+            if ( (int) $task->getAssignedTo() !== get_current_user_id() ) {
+                NotificationService::create(
+                    (int) $task->getAssignedTo(),
+                    NotificationService::TYPE_TASK_ASSIGNED,
+                    'وظیفه جدید',
+                    'وظیفه «' . $task->getTitle() . '» به شما اختصاص داده شد.',
+                    'admin.php?page=persian-oa-tasks&action=view&id=' . (int) $id
+                );
+            }
             return ['success' => true, 'id' => $id, 'message' => 'وظیفه با موفقیت ایجاد شد.'];
         }
         
@@ -94,6 +102,13 @@ class TaskService {
         $task->setAssignedTo($dto->assignedTo);
         $task->setCategory($dto->category);
         $task->setEstimatedTime($dto->estimatedTime);
+        $task->setParentId($dto->parentId);
+        $task->setCorrespondenceId($dto->correspondenceId);
+        $task->setIsRecurring($dto->isRecurring ? 1 : 0);
+        $task->setRecurrencePattern($dto->recurrencePattern);
+        if ( ! empty( $dto->status ) ) {
+            $task->setStatus( $dto->status );
+        }
         
         // Date handling
         if (!empty($dto->deadlineGregorian)) {
@@ -141,6 +156,13 @@ class TaskService {
         
         $oldStatus = $task->getStatus();
         if ($oldStatus !== $status) {
+            if ( in_array( $status, [ 'completed', 'review' ], true ) ) {
+                foreach ( $this->repository->getDependencies( $id ) as $dep ) {
+                    if ( ( $dep['dependency_status'] ?? '' ) !== 'completed' && ( $dep['dependency_status'] ?? '' ) !== 'done' ) {
+                        return [ 'success' => false, 'message' => 'ابتدا وظایف وابسته باید تکمیل شوند: ' . ( $dep['dependency_title'] ?? '' ) ];
+                    }
+                }
+            }
             $task->setStatus($status);
             $this->repository->addLog($id, get_current_user_id(), 'status_change', "تغییر وضعیت از $oldStatus به $status");
         }
@@ -156,8 +178,32 @@ class TaskService {
         }
         
         $this->repository->update($task);
+
+        if ( $status === 'completed' && (int) $task->getAssignedBy() && (int) $task->getAssignedBy() !== get_current_user_id() ) {
+            NotificationService::create(
+                (int) $task->getAssignedBy(),
+                NotificationService::TYPE_TASK_COMPLETED,
+                'وظیفه تکمیل شد',
+                'وظیفه «' . $task->getTitle() . '» تکمیل شد.',
+                'admin.php?page=persian-oa-tasks&action=view&id=' . (int) $id
+            );
+        }
         
         return ['success' => true, 'message' => 'وضعیت وظیفه بروز شد.'];
+    }
+
+    public function addDependency( $taskId, $dependencyId ) {
+        $taskId       = (int) $taskId;
+        $dependencyId = (int) $dependencyId;
+        if ( $taskId <= 0 || $dependencyId <= 0 || $taskId === $dependencyId ) {
+            return [ 'success' => false, 'message' => 'وابستگی نامعتبر است.' ];
+        }
+        $ok = $this->repository->addDependency( $taskId, $dependencyId );
+        return $ok ? [ 'success' => true ] : [ 'success' => false, 'message' => 'خطا در ثبت وابستگی.' ];
+    }
+
+    public function getDependencies( $taskId ) {
+        return $this->repository->getDependencies( $taskId );
     }
 
     /**

@@ -218,7 +218,7 @@ class CorrespondenceRepository implements CorrespondenceRepositoryInterface {
         $results = $this->wpdb->get_results($this->wpdb->prepare($sql, $start, $end), ARRAY_A);
         
         $entities = [];
-        foreach ($results as $result) {
+        foreach ( $results ?: [] as $result ) {
             $entities[] = Correspondence::fromArray($result);
         }
         return $entities;

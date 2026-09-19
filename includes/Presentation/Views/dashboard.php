@@ -7,6 +7,7 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 use PersianOfficeAutomation\Common\JalaliDate;
 use PersianOfficeAutomation\Common\UIHelper;
+use PersianOfficeAutomation\Common\SettingsHelper;
 use PersianOfficeAutomation\Infrastructure\Repository\CorrespondenceRepository;
 
 $repo = new CorrespondenceRepository();
@@ -84,6 +85,7 @@ $urlPending  = admin_url( 'admin.php?page=persian-oa-cartable-pending' );
                     داشبورد مدیریتی
                 </h1>
                 <p class="persian-oa-subtitle">
+                    <?php echo esc_html( SettingsHelper::getOrgName() ); ?> •
                     خوش آمدید، <?php echo esc_html(wp_get_current_user()->display_name); ?> 👋 • 
                     امروز: <?php echo esc_html(JalaliDate::format(current_time('timestamp'), 'full')); ?>
                 </p>

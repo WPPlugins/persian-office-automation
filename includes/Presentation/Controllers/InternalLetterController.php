@@ -221,6 +221,11 @@ class InternalLetterController {
             $reply_letter = $this->service->findLetterByNumber( $letter->getReplyNumber() );
         }
 
+        $letter_comments  = $letter ? $this->service->getLetterComments( $id ) : [];
+        $letter_audit     = $letter ? $this->service->getAuditLog( $id ) : [];
+        $pending_referral = $letter ? $this->service->getPendingReferralForUser( $id, get_current_user_id() ) : null;
+        $view_page        = 'persian-oa-internal';
+
         require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/internal/view.php';
     }
 

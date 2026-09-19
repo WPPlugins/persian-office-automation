@@ -238,6 +238,10 @@ $lh_toggle_btn_id = 'persian-oa-internal-lh-toggle';
                     </div>
                 </div>
             </div>
+            <?php
+            $view_page = $view_page ?? 'persian-oa-internal';
+            require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/partials/letter-comments.php';
+            ?>
         </div>
     </div>
 </div>
