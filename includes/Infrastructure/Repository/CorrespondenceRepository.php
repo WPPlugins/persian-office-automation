@@ -154,12 +154,11 @@ class CorrespondenceRepository implements CorrespondenceRepositoryInterface {
      * Delete correspondence
      */
     public function delete($id) {
-        // Also delete related records
-        $this->wpdb->delete($this->wpdb->prefix . 'persian_oa_attachments', ['correspondence_id' => $id]);
-        $this->wpdb->delete($this->wpdb->prefix . 'persian_oa_referrals', ['correspondence_id' => $id]);
-        $this->wpdb->delete($this->wpdb->prefix . 'persian_oa_cc_recipients', ['correspondence_id' => $id]);
-        $this->wpdb->delete($this->wpdb->prefix . 'persian_oa_audit_log', ['correspondence_id' => $id]);
-        
+        // Related rows are removed; the audit log is kept as the permanent record of the deletion.
+        foreach ( [ 'attachments', 'referrals', 'cc_recipients', 'comments', 'starred', 'read_receipts' ] as $related ) {
+            $this->wpdb->delete( $this->wpdb->prefix . 'persian_oa_' . $related, [ 'correspondence_id' => $id ] );
+        }
+
         $result = $this->wpdb->delete($this->table, ['id' => $id]);
         
         return $result !== false;
@@ -267,6 +266,202 @@ class CorrespondenceRepository implements CorrespondenceRepositoryInterface {
     public function getRecent($limit = 10) {
         $sql = "SELECT * FROM {$this->wpdb->prefix}persian_oa_correspondence ORDER BY created_at DESC LIMIT %d";
         return $this->wpdb->get_results($this->wpdb->prepare($sql, $limit), OBJECT);
+    }
+
+    /**
+     * WHERE clause for register lists (incoming / outgoing).
+     *
+     * @param array<string, string> $filters status, priority, search.
+     */
+    private function buildTypeWhere( string $type, array $filters ): string {
+        $where = $this->wpdb->prepare( 'WHERE type = %s', $type );
+        if ( ! empty( $filters['status'] ) ) {
+            $where .= $this->wpdb->prepare( ' AND status = %s', $filters['status'] );
+        }
+        if ( ! empty( $filters['priority'] ) ) {
+            $where .= $this->wpdb->prepare( ' AND priority = %s', $filters['priority'] );
+        }
+        if ( ! empty( $filters['search'] ) ) {
+            $like   = '%' . $this->wpdb->esc_like( $filters['search'] ) . '%';
+            $where .= $this->wpdb->prepare(
+                ' AND (subject LIKE %s OR number LIKE %s OR sender LIKE %s OR recipient LIKE %s OR reference_number LIKE %s OR tags LIKE %s OR keywords LIKE %s)',
+                $like, $like, $like, $like, $like, $like, $like
+            );
+        }
+        if ( ! empty( $filters['exclude_confidential_for'] ) ) {
+            $uid    = (int) $filters['exclude_confidential_for'];
+            $where .= $this->wpdb->prepare(
+                " AND ( confidentiality NOT IN ('confidential','highly_confidential') OR confidentiality IS NULL OR created_by = %d OR primary_recipient = %d
+                    OR id IN (SELECT correspondence_id FROM {$this->wpdb->prefix}persian_oa_cc_recipients WHERE user_id = %d)
+                    OR id IN (SELECT correspondence_id FROM {$this->wpdb->prefix}persian_oa_referrals WHERE to_user = %d OR from_user = %d) )",
+                $uid, $uid, $uid, $uid, $uid
+            );
+        }
+        return $where;
+    }
+
+    /**
+     * @param array<string, string> $filters See buildTypeWhere().
+     * @return array<int, object> Raw rows.
+     */
+    public function paginateByType( string $type, array $filters, int $limit, int $offset ): array {
+        $where = $this->buildTypeWhere( $type, $filters );
+        $rows  = $this->wpdb->get_results(
+            $this->wpdb->prepare( "SELECT * FROM {$this->table} {$where} ORDER BY created_at DESC LIMIT %d OFFSET %d", $limit, $offset )
+        );
+        return is_array( $rows ) ? $rows : [];
+    }
+
+    /**
+     * @param array<string, string> $filters See buildTypeWhere().
+     */
+    public function countByTypeFiltered( string $type, array $filters ): int {
+        $where = $this->buildTypeWhere( $type, $filters );
+        return (int) $this->wpdb->get_var( "SELECT COUNT(*) FROM {$this->table} {$where}" );
+    }
+
+    /**
+     * WHERE clause for the internal-letters screen.
+     * Inbox never shows drafts; the sent tab shows the user's own letters including drafts.
+     */
+    private function buildInternalWhere( int $userId, string $tab, string $search ): string {
+        $cc    = $this->wpdb->prefix . 'persian_oa_cc_recipients';
+        $where = "WHERE type = 'internal'";
+        if ( $tab === 'sent' ) {
+            $where .= $this->wpdb->prepare( ' AND created_by = %d', $userId );
+        } elseif ( $tab === 'drafts' ) {
+            $where .= $this->wpdb->prepare( " AND created_by = %d AND status = 'draft'", $userId );
+        } else {
+            $where .= $this->wpdb->prepare(
+                " AND status <> 'draft' AND (primary_recipient = %d OR id IN (SELECT correspondence_id FROM {$cc} WHERE user_id = %d))",
+                $userId,
+                $userId
+            );
+        }
+        if ( $search !== '' ) {
+            $like   = '%' . $this->wpdb->esc_like( $search ) . '%';
+            $where .= $this->wpdb->prepare( ' AND (subject LIKE %s OR content LIKE %s OR number LIKE %s)', $like, $like, $like );
+        }
+        return $where;
+    }
+
+    /**
+     * @return Correspondence[]
+     */
+    public function paginateInternal( int $userId, string $tab, string $search, int $limit, int $offset ): array {
+        $where = $this->buildInternalWhere( $userId, $tab, $search );
+        $rows  = $this->wpdb->get_results(
+            $this->wpdb->prepare( "SELECT * FROM {$this->table} {$where} ORDER BY created_at DESC LIMIT %d OFFSET %d", $limit, $offset ),
+            ARRAY_A
+        );
+        return array_map( [ Correspondence::class, 'fromArray' ], $rows ?: [] );
+    }
+
+    public function countInternal( int $userId, string $tab, string $search ): int {
+        return (int) $this->wpdb->get_var( "SELECT COUNT(*) FROM {$this->table} " . $this->buildInternalWhere( $userId, $tab, $search ) );
+    }
+
+    /**
+     * True when the user is a CC recipient or a referral party of the letter.
+     */
+    public function isParticipant( int $letterId, int $userId ): bool {
+        $cc  = $this->wpdb->prefix . 'persian_oa_cc_recipients';
+        $ref = $this->wpdb->prefix . 'persian_oa_referrals';
+        return (bool) $this->wpdb->get_var(
+            $this->wpdb->prepare(
+                "SELECT 1 FROM {$cc} WHERE correspondence_id = %d AND user_id = %d
+                 UNION SELECT 1 FROM {$ref} WHERE correspondence_id = %d AND (to_user = %d OR from_user = %d) LIMIT 1",
+                $letterId, $userId, $letterId, $userId, $userId
+            )
+        );
+    }
+
+    /**
+     * @return int[]
+     */
+    public function getCcRecipientIds( int $letterId ): array {
+        $ids = $this->wpdb->get_col(
+            $this->wpdb->prepare( "SELECT user_id FROM {$this->wpdb->prefix}persian_oa_cc_recipients WHERE correspondence_id = %d", $letterId )
+        );
+        return array_map( 'intval', is_array( $ids ) ? $ids : [] );
+    }
+
+    /**
+     * @return int[]
+     */
+    public function getReferralRecipientIds( int $letterId ): array {
+        $ids = $this->wpdb->get_col(
+            $this->wpdb->prepare( "SELECT to_user FROM {$this->wpdb->prefix}persian_oa_referrals WHERE correspondence_id = %d", $letterId )
+        );
+        return array_map( 'intval', is_array( $ids ) ? $ids : [] );
+    }
+
+    /**
+     * @return array<int, object> Referral rows with from_name / to_name.
+     */
+    public function getReferrals( int $letterId ): array {
+        $ref   = $this->wpdb->prefix . 'persian_oa_referrals';
+        $users = $this->wpdb->users;
+        $rows  = $this->wpdb->get_results(
+            $this->wpdb->prepare(
+                "SELECT r.*, uf.display_name AS from_name, ut.display_name AS to_name
+                 FROM {$ref} r
+                 LEFT JOIN {$users} uf ON uf.ID = r.from_user
+                 LEFT JOIN {$users} ut ON ut.ID = r.to_user
+                 WHERE r.correspondence_id = %d ORDER BY r.referred_at ASC, r.id ASC",
+                $letterId
+            )
+        );
+        return is_array( $rows ) ? $rows : [];
+    }
+
+    /**
+     * @param array<string, mixed> $data Referral columns.
+     */
+    public function addReferral( array $data ): int {
+        $ok = $this->wpdb->insert( $this->wpdb->prefix . 'persian_oa_referrals', $data );
+        return $ok ? (int) $this->wpdb->insert_id : 0;
+    }
+
+    /**
+     * @return array<int, object>
+     */
+    public function getAttachments( int $letterId ): array {
+        $rows = $this->wpdb->get_results(
+            $this->wpdb->prepare( "SELECT * FROM {$this->wpdb->prefix}persian_oa_attachments WHERE correspondence_id = %d ORDER BY id ASC", $letterId )
+        );
+        return is_array( $rows ) ? $rows : [];
+    }
+
+    /**
+     * @return object|null
+     */
+    public function findAttachment( int $attachmentId ) {
+        return $this->wpdb->get_row(
+            $this->wpdb->prepare( "SELECT * FROM {$this->wpdb->prefix}persian_oa_attachments WHERE id = %d", $attachmentId )
+        );
+    }
+
+    public function deleteAttachment( int $attachmentId ): bool {
+        return (bool) $this->wpdb->delete( $this->wpdb->prefix . 'persian_oa_attachments', [ 'id' => $attachmentId ] );
+    }
+
+    /**
+     * User IDs that should hear about activity on a letter.
+     *
+     * @return int[]
+     */
+    public function getStakeholderIds( int $letterId ): array {
+        $letter = $this->findById( $letterId );
+        if ( ! $letter ) {
+            return [];
+        }
+        $ids = array_merge(
+            [ (int) $letter->getCreatedBy(), (int) $letter->getPrimaryRecipient() ],
+            $this->getCcRecipientIds( $letterId ),
+            $this->getReferralRecipientIds( $letterId )
+        );
+        return array_values( array_unique( array_filter( $ids ) ) );
     }
 }
 

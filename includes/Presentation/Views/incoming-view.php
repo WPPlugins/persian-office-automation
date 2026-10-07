@@ -1,8 +1,8 @@
 <?php
 /**
  * Incoming Letter Read-Only View
- * phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound, PluginCheck.Security.DirectDB.UnescapedDBParameter
- * phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only view; GET params sanitized in controller.
+ * Variables from IncomingLetterController::renderView().
+ * phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
  * @package OfficeAutomation
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
@@ -10,17 +10,17 @@ use PersianOfficeAutomation\Common\JalaliDate;
 use PersianOfficeAutomation\Common\UIHelper;
 use PersianOfficeAutomation\Common\Constants;
 use PersianOfficeAutomation\Common\ProtectedFileHelper;
+use PersianOfficeAutomation\Common\UserDirectory;
+use PersianOfficeAutomation\Presentation\Controllers\LetterActionController;
 
-// Ensure we have a letter object
 if (!isset($letter) || !$letter) {
     wp_die('نامه مورد نظر یافت نشد.');
 }
 
-// Get helper data
 $categories = get_option('persian_oa_incoming_categories', Constants::LETTER_TYPES);
 $catLabel = $categories[$letter->getCategory()] ?? $letter->getCategory();
+$referral_actions = Constants::REFERRAL_ACTIONS;
 
-// Status labels
 $statusColors = [
     'pending' => 'warning',
     'approved' => 'success',
@@ -35,49 +35,45 @@ $statusLabels = [
     'draft' => 'پیش‌نویس',
     'archived' => 'بایگانی شده'
 ];
-
 $statusClass = $statusColors[$letter->getStatus()] ?? 'primary';
 $statusLabel = $statusLabels[$letter->getStatus()] ?? 'نامشخص';
 
-// Fetch workflow history (referrals)
-global $wpdb;
-$referrals_table = $wpdb->prefix . 'persian_oa_referrals';
-$users_table = $wpdb->users;
+$view_messages = [
+    'referred'       => 'ارجاع با موفقیت ثبت شد.',
+    'replied'        => 'پاسخ نامه ثبت شد.',
+    'status_changed' => 'وضعیت نامه به‌روزرسانی شد.',
+];
 
-// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table names from $wpdb->prefix.
-$referrals = $wpdb->get_results( $wpdb->prepare(
-    "SELECT r.*, u_from.display_name as from_name, u_to.display_name as to_name " .
-    "FROM {$referrals_table} r " .
-    "LEFT JOIN {$users_table} u_from ON r.from_user = u_from.ID " .
-    "LEFT JOIN {$users_table} u_to ON r.to_user = u_to.ID " .
-    "WHERE r.correspondence_id = %d ORDER BY r.referred_at ASC",
-    $letter->getId()
-) );
-// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
-
-// Helper function to get user display name safely
-if ( ! function_exists( 'persian_oa_get_user_name' ) ) {
-    function persian_oa_get_user_name( $user_id ) {
-        $user = get_userdata($user_id);
-        return $user ? $user->display_name : 'کاربر حذف شده';
-    }
+$letterDate = $letter->getLetterDate();
+if (empty($letterDate) || $letterDate === '0000-00-00' || $letterDate === '0000-00-00 00:00:00') {
+    $letterDate = $letter->getCreatedAt();
 }
-    // Fallback for letter date if invalid
-    $letterDate = $letter->getLetterDate();
-    if (empty($letterDate) || $letterDate === '0000-00-00' || $letterDate === '0000-00-00 00:00:00') {
-        $letterDate = $letter->getCreatedAt();
-    }
-    
-    // Data for letterhead partial
-    $lh_letter      = $letter;
-    $lh_attachments = $attachments ?? [];
-    $lh_letter_date = JalaliDate::format( $letterDate, 'date' );
-    $lh_letter_type = 'incoming';
-    $lh_paper_id    = 'persian-oa-paper-content';
-    $lh_toggle_btn_id = 'persian-oa-letterhead-toggle';
+
+// Data for letterhead partial
+$lh_letter      = $letter;
+$lh_attachments = $attachments ?? [];
+$lh_letter_date = JalaliDate::format( $letterDate, 'date' );
+$lh_letter_type = 'incoming';
+$lh_paper_id    = 'persian-oa-paper-content';
+$lh_toggle_btn_id = 'persian-oa-letterhead-toggle';
+
+$detail_rows = array_filter( [
+    'دسته‌بندی'         => $catLabel,
+    'تاریخ دریافت'      => $letter->getReceivedAt() ? JalaliDate::format( $letter->getReceivedAt(), 'date' ) : '',
+    'مهلت پاسخ'         => $letter->getDeadline() ? JalaliDate::format( $letter->getDeadline(), 'date' ) : '',
+    'گیرنده اصلی'       => $letter->getPrimaryRecipient() ? UserDirectory::displayName( (int) $letter->getPrimaryRecipient() ) : '',
+    'واحد فرستنده'      => $letter->getSenderDepartment(),
+    'کد بایگانی'        => $letter->getArchiveCode(),
+    'محل نگهداری'       => trim( $letter->getPhysicalLocation() . ' ' . $letter->getShelfFolder() ),
+    'برچسب‌ها'          => $letter->getTags(),
+] );
 ?>
 
 <div class="persian-oa-wrap">
+    <?php if ( isset( $view_messages[ $view_message ?? '' ] ) ) : ?>
+        <div class="persian-oa-alert persian-oa-alert-success" style="margin-bottom:16px;"><?php echo esc_html( $view_messages[ $view_message ] ); ?></div>
+    <?php endif; ?>
+
     <!-- Header Actions -->
     <div class="persian-oa-header">
         <div class="persian-oa-header-content">
@@ -94,20 +90,24 @@ if ( ! function_exists( 'persian_oa_get_user_name' ) ) {
                     تاریخ: <?php echo esc_html( JalaliDate::format( $letterDate, 'date' ) ); ?>
                 </p>
             </div>
-            <div style="display: flex; gap: 12px;">
+            <div style="display: flex; gap: 12px; flex-wrap: wrap;">
                 <button class="persian-oa-btn persian-oa-btn-outline" id="persian-oa-letterhead-toggle" onclick="toggleLetterheadMode('persian-oa-paper-content','persian-oa-letterhead-toggle')">
                     📝 سربرگ
                 </button>
-                <a href="javascript:history.back()" class="persian-oa-btn persian-oa-btn-outline">
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-incoming-letters' ) ); ?>" class="persian-oa-btn persian-oa-btn-outline">
                     ← بازگشت
                 </a>
                 <button class="persian-oa-btn persian-oa-btn-outline" onclick="window.print()">
                     🖨️ چاپ
                 </button>
-                <?php if ( current_user_can( 'persian_oa_manage_all_letters' ) || current_user_can( 'persian_oa_edit_letter' ) || current_user_can( 'manage_options' ) ) : ?>
-                <button class="persian-oa-btn persian-oa-btn-primary" onclick="showReferralModal()">
-                    ↪️ ارجاع نامه
-                </button>
+                <?php if ( $can_edit ) : ?>
+                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-incoming-letters&action=edit&id=' . (int) $letter->getId() ) ); ?>" class="persian-oa-btn persian-oa-btn-outline">✏️ ویرایش</a>
+                <?php endif; ?>
+                <?php if ( $can_refer ) : ?>
+                    <button class="persian-oa-btn persian-oa-btn-primary" onclick="persianOaOpenReferral()">↪️ ارجاع نامه</button>
+                <?php endif; ?>
+                <?php if ( $can_delete ) : ?>
+                    <a href="<?php echo esc_url( LetterActionController::deleteUrl( (int) $letter->getId() ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="color:#dc2626;border-color:#dc2626;" onclick="return confirm('آیا از حذف این نامه اطمینان دارید؟');">🗑️ حذف</a>
                 <?php endif; ?>
             </div>
         </div>
@@ -118,7 +118,6 @@ if ( ! function_exists( 'persian_oa_get_user_name' ) ) {
         <div class="persian-oa-paper" id="persian-oa-paper-content">
             <?php require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/partials/letterhead-header.php'; ?>
 
-            <!-- Paper Header -->
             <div class="persian-oa-paper-header">
                 <div class="persian-oa-paper-meta-row">
                     <div class="persian-oa-paper-meta-item">
@@ -154,19 +153,14 @@ if ( ! function_exists( 'persian_oa_get_user_name' ) ) {
                 </div>
             </div>
 
-            <!-- Paper Body -->
             <div class="persian-oa-paper-body">
                 <?php echo wp_kses_post(wpautop($letter->getContent() ?: $letter->getDescription())); ?>
             </div>
 
-            <!-- Paper Footer (Signatures/Info) -->
             <div class="persian-oa-paper-footer">
                 <div class="persian-oa-info-row">
                     <strong>اولویت:</strong>
-                    <?php
-                        $priorities = array( 'low' => 'عادی', 'medium' => 'متوسط', 'high' => 'زیاد', 'urgent' => 'فوری' );
-                        echo esc_html( $priorities[ $letter->getPriority() ] ?? 'عادی' );
-                    ?>
+                    <?php echo esc_html( UIHelper::priorityLabel( $letter->getPriority() ) ); ?>
                 </div>
                 <div class="persian-oa-info-row">
                     <strong>محرمانگی:</strong>
@@ -177,9 +171,6 @@ if ( ! function_exists( 'persian_oa_get_user_name' ) ) {
                 </div>
             </div>
 
-            <!-- Letterhead Footer rendered by partials/letterhead-header.php above -->
-
-            <!-- Attachments Section -->
             <?php if (!empty($attachments)): ?>
             <div class="persian-oa-attachments-section">
                 <h3>📎 پیوست‌ها</h3>
@@ -196,15 +187,83 @@ if ( ! function_exists( 'persian_oa_get_user_name' ) ) {
             <?php endif; ?>
         </div>
 
-        <!-- Sidebar / Workflow Info -->
+        <!-- Sidebar -->
         <div class="persian-oa-sidebar">
-            <!-- Workflow Timeline -->
+            <?php if ( ! empty( $detail_rows ) || $letter->getInstruction() ) : ?>
             <div class="persian-oa-card">
+                <div class="persian-oa-card-header"><h3>📋 مشخصات نامه</h3></div>
+                <div class="persian-oa-card-body">
+                    <?php foreach ( $detail_rows as $label => $value ) : ?>
+                        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:13px;">
+                            <span style="color:#64748b;"><?php echo esc_html( $label ); ?></span>
+                            <strong><?php echo esc_html( (string) $value ); ?></strong>
+                        </div>
+                    <?php endforeach; ?>
+                    <?php if ( $letter->getInstruction() ) : ?>
+                        <div style="margin-top:12px;padding:10px;background:#fffbeb;border-right:3px solid #f59e0b;border-radius:6px;font-size:13px;">
+                            <strong>دستورالعمل:</strong>
+                            <div><?php echo nl2br( esc_html( (string) $letter->getInstruction() ) ); ?></div>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <?php endif; ?>
+
+            <!-- Reply -->
+            <div class="persian-oa-card persian-oa-mt-4">
+                <div class="persian-oa-card-header"><h3>✉️ پاسخ نامه</h3></div>
+                <div class="persian-oa-card-body">
+                    <?php if ( $letter->getRepliedAt() ) : ?>
+                        <p style="margin:0 0 6px;color:#166534;"><strong>✅ پاسخ ثبت شده</strong> — <?php echo esc_html( JalaliDate::format( $letter->getRepliedAt(), 'datetime' ) ); ?></p>
+                        <?php if ( $letter->getReplyNumber() ) : ?>
+                            <p style="margin:0 0 6px;">شماره نامه پاسخ: <?php echo esc_html( JalaliDate::convertNumbers( (string) $letter->getReplyNumber() ) ); ?></p>
+                        <?php endif; ?>
+                        <?php if ( $letter->getReplyContent() ) : ?>
+                            <div style="font-size:13px;"><?php echo wp_kses_post( wpautop( (string) $letter->getReplyContent() ) ); ?></div>
+                        <?php endif; ?>
+                    <?php elseif ( $can_reply ) : ?>
+                        <?php if ( current_user_can( 'persian_oa_create_letter' ) || current_user_can( 'manage_options' ) ) : ?>
+                            <a class="persian-oa-btn persian-oa-btn-primary" style="width:100%;justify-content:center;margin-bottom:12px;"
+                               href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-outgoing&action=new&reply_to=' . (int) $letter->getId() ) ); ?>">📤 پاسخ با نامه صادره</a>
+                        <?php endif; ?>
+                        <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+                            <input type="hidden" name="action" value="persian_oa_record_letter_reply">
+                            <input type="hidden" name="letter_id" value="<?php echo esc_attr( (string) $letter->getId() ); ?>">
+                            <?php wp_nonce_field( 'persian_oa_record_reply' ); ?>
+                            <textarea name="reply_text" class="persian-oa-textarea" rows="3" required placeholder="شرح پاسخ یا اقدام انجام‌شده (بدون نامه صادره)..."></textarea>
+                            <button type="submit" class="persian-oa-btn persian-oa-btn-outline" style="margin-top:8px;">ثبت پاسخ / اقدام</button>
+                        </form>
+                    <?php else : ?>
+                        <p style="color:#64748b;margin:0;">هنوز پاسخی ثبت نشده است.</p>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <?php if ( $can_edit ) : ?>
+            <div class="persian-oa-card persian-oa-mt-4">
+                <div class="persian-oa-card-header"><h3>🔁 تغییر وضعیت</h3></div>
+                <div class="persian-oa-card-body">
+                    <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:flex;gap:8px;">
+                        <input type="hidden" name="action" value="persian_oa_letter_status">
+                        <input type="hidden" name="letter_id" value="<?php echo esc_attr( (string) $letter->getId() ); ?>">
+                        <?php wp_nonce_field( 'persian_oa_letter_status' ); ?>
+                        <select name="status" class="persian-oa-select">
+                            <?php foreach ( [ 'pending', 'approved', 'rejected', 'archived' ] as $status_key ) : ?>
+                                <option value="<?php echo esc_attr( $status_key ); ?>" <?php selected( $letter->getStatus(), $status_key ); ?>><?php echo esc_html( $statusLabels[ $status_key ] ); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <button type="submit" class="persian-oa-btn persian-oa-btn-outline">ثبت</button>
+                    </form>
+                </div>
+            </div>
+            <?php endif; ?>
+
+            <!-- Workflow Timeline -->
+            <div class="persian-oa-card persian-oa-mt-4">
                 <div class="persian-oa-card-header">
                     <h3>🔄 گردش کار</h3>
                 </div>
                 <div class="persian-oa-workflow-timeline">
-                    <!-- Initial Creation -->
                     <div class="persian-oa-timeline-item">
                         <div class="persian-oa-timeline-marker start"></div>
                         <div class="persian-oa-timeline-content">
@@ -213,42 +272,38 @@ if ( ! function_exists( 'persian_oa_get_user_name' ) ) {
                                 <span class="persian-oa-timeline-date"><?php echo esc_html( JalaliDate::format( $letter->getCreatedAt(), 'datetime' ) ); ?></span>
                             </div>
                             <div class="persian-oa-timeline-user">
-                                توسط: <?php echo esc_html( persian_oa_get_user_name( $letter->getCreatedBy() ) ); ?>
+                                توسط: <?php echo esc_html( UserDirectory::displayName( (int) $letter->getCreatedBy() ) ); ?>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Referrals -->
-                    <?php if (!empty($referrals)): ?>
-                        <?php foreach ($referrals as $referral): ?>
-                        <div class="persian-oa-timeline-item">
-                            <div class="persian-oa-timeline-marker"></div>
-                            <div class="persian-oa-timeline-content">
-                                <div class="persian-oa-timeline-header">
-                                    <strong>ارجاع به <?php echo esc_html($referral->to_name); ?></strong>
-                                    <span class="persian-oa-timeline-date"><?php echo esc_html( JalaliDate::format( $referral->referred_at, 'datetime' ) ); ?></span>
-                                </div>
-                                <div class="persian-oa-timeline-user">
-                                    از طرف: <?php echo esc_html( $referral->from_name ); ?>
-                                </div>
-                                <?php if ($referral->comments): ?>
-                                    <div class="persian-oa-timeline-message">
-                                        "<?php echo esc_html($referral->comments); ?>"
-                                    </div>
-                                <?php endif; ?>
-                                <?php if ( ! empty( $referral->responded_at ) ) : ?>
-                                    <div class="persian-oa-timeline-message">
-                                        پاسخ: <?php echo esc_html( $referral->response_text ); ?>
-                                    </div>
+                    <?php foreach ( $referrals ?? [] as $referral ) : ?>
+                    <div class="persian-oa-timeline-item">
+                        <div class="persian-oa-timeline-marker"></div>
+                        <div class="persian-oa-timeline-content">
+                            <div class="persian-oa-timeline-header">
+                                <strong>ارجاع به <?php echo esc_html( (string) $referral->to_name ); ?></strong>
+                                <span class="persian-oa-timeline-date"><?php echo esc_html( JalaliDate::format( $referral->referred_at, 'datetime' ) ); ?></span>
+                            </div>
+                            <div class="persian-oa-timeline-user">
+                                از طرف: <?php echo esc_html( (string) $referral->from_name ); ?>
+                                • <?php echo esc_html( $referral_actions[ $referral->referral_type ] ?? 'ارجاع' ); ?>
+                                <?php if ( ! empty( $referral->deadline ) ) : ?>
+                                    • مهلت: <?php echo esc_html( JalaliDate::format( $referral->deadline, 'date' ) ); ?>
                                 <?php endif; ?>
                             </div>
+                            <?php if ($referral->comments): ?>
+                                <div class="persian-oa-timeline-message">"<?php echo esc_html($referral->comments); ?>"</div>
+                            <?php endif; ?>
+                            <?php if ( ! empty( $referral->responded_at ) ) : ?>
+                                <div class="persian-oa-timeline-message">پاسخ: <?php echo esc_html( $referral->response_text ); ?></div>
+                            <?php endif; ?>
                         </div>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
+                    </div>
+                    <?php endforeach; ?>
                 </div>
             </div>
 
-            <!-- CC Recipients -->
             <?php if (!empty($cc_recipients)): ?>
             <div class="persian-oa-card persian-oa-mt-4">
                 <div class="persian-oa-card-header">
@@ -257,7 +312,7 @@ if ( ! function_exists( 'persian_oa_get_user_name' ) ) {
                 <div class="persian-oa-card-body">
                     <ul class="persian-oa-list">
                         <?php foreach ($cc_recipients as $uid): ?>
-                            <li><?php echo esc_html( persian_oa_get_user_name( $uid ) ); ?></li>
+                            <li><?php echo esc_html( UserDirectory::displayName( (int) $uid ) ); ?></li>
                         <?php endforeach; ?>
                     </ul>
                 </div>
@@ -267,43 +322,17 @@ if ( ! function_exists( 'persian_oa_get_user_name' ) ) {
             <?php
             $view_page = $view_page ?? 'persian-oa-incoming-letters';
             require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/partials/letter-comments.php';
+            $referral_show_history = false;
+            require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/partials/referral-panel.php';
             ?>
         </div>
     </div>
 </div>
 
-<div id="referral-modal" class="persian-oa-modal">
-    <div class="persian-oa-modal-content">
-        <span class="persian-oa-close" onclick="closeReferralModal()">&times;</span>
-        <h3 style="margin-top:0;">ارجاع نامه</h3>
-        <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-            <input type="hidden" name="action" value="persian_oa_save_referral">
-            <input type="hidden" name="correspondence_id" value="<?php echo esc_attr( (string) $letter->getId() ); ?>">
-            <?php wp_nonce_field( 'persian_oa_save_referral', 'persian_oa_referral_nonce' ); ?>
-            <div class="persian-oa-form-group">
-                <label class="persian-oa-label">ارجاع به</label>
-                <select name="to_user" class="persian-oa-select" required>
-                    <option value="">انتخاب کاربر</option>
-                    <?php foreach ( get_users() as $u ) : ?>
-                        <option value="<?php echo esc_attr( (string) $u->ID ); ?>"><?php echo esc_html( $u->display_name ); ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div class="persian-oa-form-group">
-                <label class="persian-oa-label">توضیح</label>
-                <textarea name="message" class="persian-oa-textarea" rows="4"></textarea>
-            </div>
-            <button type="submit" class="persian-oa-btn persian-oa-btn-primary">ثبت ارجاع</button>
-        </form>
-    </div>
-</div>
-
 <?php
 wp_add_inline_style('persian-oa-admin', '
-/* View Specific Styles */
 .persian-oa-view-container { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; margin-top: 24px; }
 @media (max-width: 1000px) { .persian-oa-view-container { grid-template-columns: 1fr; } }
-/* Paper Style */
 .persian-oa-paper { background: #fff; padding: 60px; border-radius: 2px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); min-height: 800px; position: relative; }
 .persian-oa-paper-header { border-bottom: 2px solid #000; padding-bottom: 20px; margin-bottom: 40px; }
 .persian-oa-paper-meta-row { display: flex; justify-content: space-between; font-size: 14px; }
@@ -312,11 +341,9 @@ wp_add_inline_style('persian-oa-admin', '
 .persian-oa-paper-subject { margin-top: 20px; font-size: 16px; }
 .persian-oa-paper-body { font-size: 16px; line-height: 2; text-align: justify; margin-bottom: 60px; white-space: pre-wrap; }
 .persian-oa-paper-footer { border-top: 1px solid #eee; padding-top: 20px; margin-top: auto; display: flex; gap: 24px; font-size: 13px; color: #666; }
-/* Attachments */
 .persian-oa-attachments-section { margin-top: 40px; padding-top: 20px; border-top: 1px dashed #ccc; }
 .persian-oa-attachment-item { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 6px; margin-right: 8px; margin-bottom: 8px; text-decoration: none; color: #333; transition: all 0.2s; }
 .persian-oa-attachment-item:hover { background: #e9ecef; transform: translateY(-2px); }
-/* Timeline */
 .persian-oa-workflow-timeline { position: relative; padding: 20px 0; }
 .persian-oa-workflow-timeline::before { content: ""; position: absolute; right: 20px; top: 0; bottom: 0; width: 2px; background: #e9ecef; }
 .persian-oa-timeline-item { position: relative; padding-right: 40px; margin-bottom: 24px; }
@@ -327,7 +354,6 @@ wp_add_inline_style('persian-oa-admin', '
 .persian-oa-timeline-date { font-size: 11px; color: #999; }
 .persian-oa-timeline-user { font-size: 12px; color: #666; }
 .persian-oa-timeline-message { margin-top: 8px; font-size: 13px; font-style: italic; color: #555; background: #fff; padding: 8px; border-radius: 4px; border-right: 3px solid var(--persian-oa-primary); }
-/* Print Styles */
 @media print {
     .persian-oa-header, .persian-oa-sidebar, #adminmenuback, #adminmenuwrap, #wpadminbar, #wpfooter { display: none !important; }
     #wpcontent, #wpbody-content { margin-left: 0 !important; padding: 0 !important; }
@@ -335,8 +361,6 @@ wp_add_inline_style('persian-oa-admin', '
     .persian-oa-view-container { display: block !important; }
     .persian-oa-paper { box-shadow: none !important; padding: 0 !important; border: none !important; }
 }
-
-/* Letterhead Mode Styles */
 .persian-oa-letterhead-mode { padding-top: 40px !important; }
 .persian-oa-letterhead-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 40px; padding-bottom: 20px; border-bottom: 2px solid #000; }
 .persian-oa-lh-right { display: flex; flex-direction: column; align-items: center; width: 200px; }
@@ -350,26 +374,5 @@ wp_add_inline_style('persian-oa-admin', '
 .persian-oa-letterhead-mode .persian-oa-paper-header { border-bottom: none; margin-bottom: 20px; padding-bottom: 0; }
 .persian-oa-letterhead-mode .persian-oa-paper-meta-row:first-child { display: none; }
 .persian-oa-letterhead-mode .persian-oa-paper-footer { display: none; }
-
-/* Simple Modal Styles */
-.persian-oa-modal { display: none; position: fixed; z-index: 9999; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.5); backdrop-filter: blur(4px); }
-.persian-oa-modal-content { background-color: #fefefe; margin: 10% auto; padding: 30px; border: 1px solid #888; width: 500px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
-.persian-oa-close { color: #aaa; float: left; font-size: 28px; font-weight: bold; cursor: pointer; }
-.persian-oa-close:hover, .persian-oa-close:focus { color: black; text-decoration: none; cursor: pointer; }
 ');
-
-wp_add_inline_script('persian-oa-admin', "
-function showReferralModal() {
-    document.getElementById('referral-modal').style.display = 'block';
-}
-function closeReferralModal() {
-    document.getElementById('referral-modal').style.display = 'none';
-}
-window.onclick = function(event) {
-    if (event.target == document.getElementById('referral-modal')) {
-        closeReferralModal();
-    }
-}
-");
 ?>
-

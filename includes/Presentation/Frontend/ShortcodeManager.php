@@ -115,6 +115,7 @@ class ShortcodeManager {
         wp_localize_script('persian-oa-admin', 'persianOaData', [
             'ajaxUrl' => admin_url('admin-ajax.php'),
             'nonce' => wp_create_nonce('persian_oa_nonce'),
+            'cartable_nonce' => wp_create_nonce('persian_oa_cartable_nonce'),
         ]);
     }
 

@@ -8,7 +8,9 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 use PersianOfficeAutomation\Common\JalaliDate;
 use PersianOfficeAutomation\Common\UIHelper;
 use PersianOfficeAutomation\Common\ProtectedFileHelper;
-use PersianOfficeAutomation\Infrastructure\Repository\LetterheadRepository;
+use PersianOfficeAutomation\Application\DTO\OutgoingLetterDTO;
+use PersianOfficeAutomation\Common\UserDirectory;
+use PersianOfficeAutomation\Presentation\Controllers\LetterActionController;
 
 if (!isset($letter) || !$letter) {
     wp_die('نامه مورد نظر یافت نشد.');
@@ -18,14 +20,26 @@ $statusColors = [
     'draft' => 'primary',
     'pending' => 'warning',
     'approved' => 'success',
-    'rejected' => 'danger'
+    'rejected' => 'danger',
+    'archived' => 'secondary'
 ];
 $statusLabels = [
     'draft' => 'پیش‌نویس',
     'pending' => 'در انتظار تایید',
     'approved' => 'ارسال شده',
-    'rejected' => 'رد شده'
+    'rejected' => 'رد شده',
+    'archived' => 'بایگانی شده'
 ];
+$view_messages = [
+    'approved'       => 'نامه تأیید و ارسال شد.',
+    'rejected'       => 'نامه رد شد و به ثبت‌کننده اطلاع داده شد.',
+    'referred'       => 'ارجاع با موفقیت ثبت شد.',
+    'status_changed' => 'نامه بایگانی شد.',
+];
+$delivery_label = OutgoingLetterDTO::DELIVERY_METHODS[ (string) $letter->getDeliveryMethod() ] ?? '';
+$cc_names = array_map( static function ( $uid ) {
+    return UserDirectory::displayName( (int) $uid );
+}, $cc_recipients ?? [] );
 $statusClass = $statusColors[$letter->getStatus()] ?? 'primary';
 $statusLabel = $statusLabels[$letter->getStatus()] ?? 'نامشخص';
 
@@ -40,8 +54,7 @@ if ($letter->getPrimaryRecipient()) {
     $signer_name = $signer ? $signer->display_name : 'نامشخص';
 }
 
-$priorities = ['low' => 'عادی', 'normal' => 'عادی', 'medium' => 'متوسط', 'high' => 'فوری', 'urgent' => 'بسیار فوری'];
-$priorityLabel = $priorities[$letter->getPriority()] ?? 'عادی';
+$priorityLabel = UIHelper::priorityLabel( $letter->getPriority() );
 
 // Data for letterhead partial
 $lh_letter        = $letter;
@@ -53,6 +66,9 @@ $lh_toggle_btn_id = 'persian-oa-outgoing-lh-toggle';
 ?>
 
 <div class="persian-oa-wrap">
+    <?php if ( isset( $view_messages[ $view_message ?? '' ] ) ) : ?>
+        <div class="persian-oa-alert persian-oa-alert-success" style="margin-bottom:16px;"><?php echo esc_html( $view_messages[ $view_message ] ); ?></div>
+    <?php endif; ?>
     <div class="persian-oa-header">
         <div class="persian-oa-header-content">
             <div>
@@ -69,11 +85,26 @@ $lh_toggle_btn_id = 'persian-oa-outgoing-lh-toggle';
                     گیرنده: <?php echo esc_html($letter->getRecipient() ?: '—'); ?>
                 </p>
             </div>
-            <div style="display: flex; gap: 12px;">
-                <?php if (($letter->getStatus() === 'draft' || $letter->getStatus() === 'rejected') && (current_user_can('persian_oa_edit_letter') || current_user_can('manage_options'))) { ?>
+            <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                <?php if ( $can_edit ) { ?>
                 <a href="<?php echo esc_url(admin_url('admin.php?page=persian-oa-outgoing&action=edit&id=' . $letter->getId())); ?>" class="persian-oa-btn persian-oa-btn-primary">
                     ✏️ ویرایش
                 </a>
+                <?php } ?>
+                <?php if ( $can_refer ) { ?>
+                <button class="persian-oa-btn persian-oa-btn-outline" onclick="persianOaOpenReferral()">↪️ ارجاع</button>
+                <?php } ?>
+                <?php if ( $can_archive ) { ?>
+                <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:0;">
+                    <input type="hidden" name="action" value="persian_oa_letter_status">
+                    <input type="hidden" name="letter_id" value="<?php echo esc_attr( (string) $letter->getId() ); ?>">
+                    <input type="hidden" name="status" value="archived">
+                    <?php wp_nonce_field( 'persian_oa_letter_status' ); ?>
+                    <button type="submit" class="persian-oa-btn persian-oa-btn-outline">🗄️ بایگانی</button>
+                </form>
+                <?php } ?>
+                <?php if ( $can_delete ) { ?>
+                <a href="<?php echo esc_url( LetterActionController::deleteUrl( (int) $letter->getId() ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="color:#dc2626;border-color:#dc2626;" onclick="return confirm('آیا از حذف این نامه اطمینان دارید؟');">🗑️ حذف</a>
                 <?php } ?>
                 <button class="persian-oa-btn persian-oa-btn-outline" id="persian-oa-outgoing-lh-toggle"
                         onclick="toggleLetterheadMode('persian-oa-outgoing-paper','persian-oa-outgoing-lh-toggle')">
@@ -114,7 +145,47 @@ $lh_toggle_btn_id = 'persian-oa-outgoing-lh-toggle';
                         <div style="font-size: 12px; color: var(--persian-oa-gray-500); margin-bottom: 4px;">اولویت</div>
                         <strong><?php echo esc_html($priorityLabel); ?></strong>
                     </div>
+                    <?php if ( $letter->getReferenceNumber() ) : ?>
+                    <div>
+                        <div style="font-size: 12px; color: var(--persian-oa-gray-500); margin-bottom: 4px;">عطف به</div>
+                        <strong><?php echo esc_html( JalaliDate::convertNumbers( (string) $letter->getReferenceNumber() ) ); ?></strong>
+                    </div>
+                    <?php endif; ?>
+                    <?php if ( $delivery_label ) : ?>
+                    <div>
+                        <div style="font-size: 12px; color: var(--persian-oa-gray-500); margin-bottom: 4px;">روش ارسال</div>
+                        <strong><?php echo esc_html( $delivery_label ); ?></strong>
+                    </div>
+                    <?php endif; ?>
+                    <?php if ( $letter->getSentAt() ) : ?>
+                    <div>
+                        <div style="font-size: 12px; color: var(--persian-oa-gray-500); margin-bottom: 4px;">تاریخ ارسال</div>
+                        <strong><?php echo esc_html( JalaliDate::format( $letter->getSentAt(), 'date' ) ); ?></strong>
+                    </div>
+                    <?php endif; ?>
+                    <?php if ( ! empty( $cc_names ) ) : ?>
+                    <div>
+                        <div style="font-size: 12px; color: var(--persian-oa-gray-500); margin-bottom: 4px;">رونوشت</div>
+                        <strong><?php echo esc_html( implode( '، ', $cc_names ) ); ?></strong>
+                    </div>
+                    <?php endif; ?>
                 </div>
+
+                <?php if ( $can_approve ) : ?>
+                <div style="margin-bottom:24px;padding:20px;border:2px solid #f59e0b;border-radius:12px;background:#fffbeb;">
+                    <h3 style="margin:0 0 12px;">✍️ تأیید و امضای نامه</h3>
+                    <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+                        <input type="hidden" name="action" value="persian_oa_outgoing_decision">
+                        <input type="hidden" name="letter_id" value="<?php echo esc_attr( (string) $letter->getId() ); ?>">
+                        <?php wp_nonce_field( 'persian_oa_outgoing_decision' ); ?>
+                        <textarea name="comment" class="persian-oa-textarea" rows="2" placeholder="توضیح (برای رد کردن الزامی است)"></textarea>
+                        <div style="display:flex;gap:12px;margin-top:10px;">
+                            <button type="submit" name="decision" value="approved" class="persian-oa-btn persian-oa-btn-success">✅ تأیید و ارسال</button>
+                            <button type="submit" name="decision" value="rejected" class="persian-oa-btn persian-oa-btn-outline" style="color:#b91c1c;border-color:#fecaca;">❌ رد و بازگشت به ثبت‌کننده</button>
+                        </div>
+                    </form>
+                </div>
+                <?php endif; ?>
 
                 <div style="margin-bottom: 24px;">
                     <div style="font-size: 12px; color: var(--persian-oa-gray-500); margin-bottom: 8px;">موضوع</div>
@@ -161,6 +232,7 @@ $lh_toggle_btn_id = 'persian-oa-outgoing-lh-toggle';
         <?php
         $view_page = $view_page ?? 'persian-oa-outgoing';
         require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/partials/letter-comments.php';
+        require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/partials/referral-panel.php';
         ?>
     </div>
 </div>

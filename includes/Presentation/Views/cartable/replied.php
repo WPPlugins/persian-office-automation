@@ -52,20 +52,14 @@ use PersianOfficeAutomation\Common\UIHelper;
                                     <td><?php echo esc_html( JalaliDate::format( $item->replied_at, 'datetime' ) ); ?></td>
                                     <td><strong style="color: var(--persian-oa-success);">#<?php echo esc_html( $item->reply_number ?: '-' ); ?></strong></td>
                                     <td>
-                                        <?php
-                                        $viewPage = ( ! empty( $item->type ) && $item->type === 'outgoing' ) ? 'persian-oa-outgoing' : ( ( ! empty( $item->type ) && $item->type === 'internal' ) ? 'persian-oa-internal' : 'persian-oa-incoming-letters' );
-                                        $viewUrl = admin_url( 'admin.php?page=' . $viewPage . '&action=view&id=' . absint( $item->id ) );
-                                        if ( 'persian-oa-internal' === $viewPage ) {
-                                            $viewUrl = wp_nonce_url( $viewUrl, 'persian_oa_internal_view' );
-                                        }
-                                        ?>
-                                        <a href="<?php echo esc_url( $viewUrl ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="padding: 6px 12px; font-size: 13px;">👁️ مشاهده</a>
+                                        <a href="<?php echo esc_url( UIHelper::letterViewUrl( (string) $item->type, (int) $item->id ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="padding: 6px 12px; font-size: 13px;">👁️ مشاهده</a>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
+                <?php UIHelper::renderPagination( (int) $pagination['page'], (int) $pagination['total_pages'], $page_args ); ?>
             <?php endif; ?>
         </div>
     </div>

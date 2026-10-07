@@ -53,14 +53,7 @@ use PersianOfficeAutomation\Common\UIHelper;
                                     <td><?php echo esc_html( JalaliDate::format( $item->starred_at, 'datetime' ) ); ?></td>
                                     <td><?php echo $item->note ? esc_html( $item->note ) : esc_html( '-' ); ?></td>
                                     <td>
-                                        <?php
-                                        $viewPage = ( ! empty( $item->type ) && $item->type === 'outgoing' ) ? 'persian-oa-outgoing' : ( ( ! empty( $item->type ) && $item->type === 'internal' ) ? 'persian-oa-internal' : 'persian-oa-incoming-letters' );
-                                        $viewUrl = admin_url( 'admin.php?page=' . $viewPage . '&action=view&id=' . absint( $item->id ) );
-                                        if ( 'persian-oa-internal' === $viewPage ) {
-                                            $viewUrl = wp_nonce_url( $viewUrl, 'persian_oa_internal_view' );
-                                        }
-                                        ?>
-                                        <a href="<?php echo esc_url( $viewUrl ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="padding: 6px 12px; font-size: 13px;">👁️ مشاهده</a>
+                                        <a href="<?php echo esc_url( UIHelper::letterViewUrl( (string) $item->type, (int) $item->id ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="padding: 6px 12px; font-size: 13px;">👁️ مشاهده</a>
                                         <button class="persian-oa-btn persian-oa-btn-danger" style="padding: 6px 12px; font-size: 13px;"
                                                 onclick="removeStar(<?php echo esc_attr( (string) absint( $item->id ) ); ?>)">
                                             ❌ حذف ستاره
@@ -71,6 +64,7 @@ use PersianOfficeAutomation\Common\UIHelper;
                         </tbody>
                     </table>
                 </div>
+                <?php UIHelper::renderPagination( (int) $pagination['page'], (int) $pagination['total_pages'], $page_args ); ?>
             <?php endif; ?>
         </div>
     </div>
@@ -81,7 +75,7 @@ wp_add_inline_script('persian-oa-admin', "
 function removeStar(id) {
     if (!confirm('آیا مطمئن هستید؟')) return;
     
-    jQuery.post(ajaxurl, {
+    jQuery.post((window.persianOaData && persianOaData.ajaxUrl) || window.ajaxurl, {
         action: 'persian_oa_toggle_star',
         nonce: '" . esc_js( wp_create_nonce( 'persian_oa_cartable_nonce' ) ) . "',
         correspondence_id: id

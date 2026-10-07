@@ -84,32 +84,7 @@ class FileAccessService {
 	 * @param object $letter Correspondence entity.
 	 */
 	public function user_can_access_letter( $letter, int $user_id ): bool {
-		if ( ! $letter || $user_id <= 0 ) {
-			return false;
-		}
-
-		if ( user_can( $user_id, 'manage_options' ) || user_can( $user_id, 'persian_oa_manage_all_letters' ) ) {
-			return true;
-		}
-
-		if ( (int) $letter->getCreatedBy() === $user_id ) {
-			return true;
-		}
-
-		if ( (int) $letter->getPrimaryRecipient() === $user_id ) {
-			return true;
-		}
-
-		if ( $this->user_is_letter_participant( (int) $letter->getId(), $user_id ) ) {
-			return true;
-		}
-
-		$type = $letter->getType();
-		if ( in_array( $type, [ 'incoming', 'outgoing' ], true ) && user_can( $user_id, 'persian_oa_view_letter' ) ) {
-			return true;
-		}
-
-		return false;
+		return LetterAccessService::canView( $letter, $user_id );
 	}
 
 	/**
@@ -117,16 +92,7 @@ class FileAccessService {
 	 * @param int    $user_id Current user.
 	 */
 	public function user_can_access_task( $task, int $user_id ): bool {
-		if ( ! $task || $user_id <= 0 ) {
-			return false;
-		}
-
-		if ( user_can( $user_id, 'manage_options' ) ) {
-			return true;
-		}
-
-		return (int) $task->getAssignedTo() === $user_id
-			|| (int) $task->getAssignedBy() === $user_id;
+		return TaskAccessService::canView( $task, $user_id );
 	}
 
 	/**
@@ -267,44 +233,6 @@ class FileAccessService {
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
 		return $found === 1;
-	}
-
-	/**
-	 * @param int $letter_id Correspondence ID.
-	 * @param int $user_id Current user.
-	 */
-	private function user_is_letter_participant( int $letter_id, int $user_id ): bool {
-		global $wpdb;
-
-		$cc_table = $wpdb->prefix . 'persian_oa_cc_recipients';
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
-		$is_cc = (int) $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT 1 FROM {$cc_table} WHERE correspondence_id = %d AND user_id = %d LIMIT 1",
-				$letter_id,
-				$user_id
-			)
-		);
-		if ( $is_cc ) {
-			return true;
-		}
-
-		$ref_table = $wpdb->prefix . 'persian_oa_referrals';
-		if ( ! $this->table_exists( $ref_table ) ) {
-			return false;
-		}
-
-		$is_ref = (int) $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT 1 FROM {$ref_table} WHERE correspondence_id = %d AND (to_user = %d OR from_user = %d) LIMIT 1",
-				$letter_id,
-				$user_id,
-				$user_id
-			)
-		);
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
-
-		return $is_ref === 1;
 	}
 
 	/**

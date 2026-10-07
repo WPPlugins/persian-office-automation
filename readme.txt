@@ -4,7 +4,7 @@ Tags: automation, office, correspondence, dabirkhane, letter-management
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 3.0.20
+Stable tag: 3.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -38,9 +38,20 @@ License URI: https://www.gnu.org/licenses/gpl-2.0.html
 * **گزارش‌ها:** گزارش‌های آماری برای مدیران جهت نظارت بر حجم مکاتبات و وضعیت کارها (با محدودیت نقش مناسب).
 * **نقش‌ها و دسترسی دقیق:** قابلیت‌های سفارشی مانند ایجاد/مشاهدهٔ نامه (`persian_oa_create_letter`، `persian_oa_view_letter` و …) برای تفکیک دسترسی کارکنان.
 * **تنظیمات واحد:** تنظیمات عمومی، آپلود، شماره‌گذاری، دسته‌بندی‌ها و فرآیندهای کسب‌وکار برای هماهنگی با رویهٔ سازمان شما.
-* **اعلان‌ها:** نمایش در نوار مدیریت برای اطلاع‌رسانی سریع (بر اساس امکانات نسخهٔ فعلی).
+* **اعلان‌ها:** صفحهٔ اعلان‌ها، نشان زنده در منو و نوار مدیریت، علامت‌گذاری خوانده‌شده، ترجیح ایمیل هر کاربر و یادآوری مهلت.
 * **آمادهٔ چندزبانگی:** بستهٔ ترجمه و Text Domain استاندارد برای توسعهٔ آینده.
 * **حفاظت از فایل‌های آپلودشده:** پیوست نامه‌ها، فایل وظایف، لوگو و آیکون در پوشهٔ خصوصی ذخیره می‌شوند و فقط کاربر لاگین‌شده با مجوز مجاز می‌تواند آن‌ها را دانلود کند.
+
+**امکانات اضافه‌شده در نسخه ۳.۱.۰**
+
+* **نامه صادره:** گردش تأیید یا رد توسط امضاکننده، شماره مرجع (پاسخ)، رونوشت داخلی، روش ارسال، تاریخ ارسال و چند پیوست.
+* **نامه وارده:** باز کردن نامه برای گیرنده و افراد ارجاع بدون حق ویرایش؛ پاسخ با نامه صادره یا ثبت اقدام؛ تغییر وضعیت، بایگانی و حذف؛ حفظ رونوشت و ذخیرهٔ پیوست هنگام ویرایش.
+* **ارجاع:** ارجاع همزمان به چند نفر، همراه هامش (پاراف) و مهلت، روی نامه وارده، صادره و داخلی.
+* **مکاتبات داخلی:** تب پیش‌نویس، ویرایش و ارسال بعدی. پیش‌نویس برای گیرنده نمایش داده نمی‌شود و اعلان نمی‌سازد.
+* **کارتابل:** صفحه‌بندی همهٔ تب‌ها، فیلتر تاریخ شمسی در آرشیو، و قرار گرفتن نامه‌های منتظر امضا در «در انتظار».
+* **نظر روی نامه:** اعلان برای افراد مرتبط هنگام ثبت نظر روی نامه.
+* **وظایف:** کنترل دسترسی در همهٔ صفحه‌ها و عملیات، آپلود محافظت‌شده در نظرات، ثبت زمان با تاریخ شمسی، نمای تیمی و همهٔ وظایف، کانبان امن‌تر، پاکسازی کامل هنگام حذف. برآورد زمان از این نسخه بر حسب دقیقه ذخیره می‌شود.
+* **یادآوری روزانه:** پاکسازی اعلان‌های قدیمی و یادآوری مهلت نامه، ارجاع و وظیفه.
 
 معماری افزونه بر پایهٔ لایه‌بندی تمیز (دامنه، سرویس‌ها، زیرساخت و نمایش) است تا نگهداری و توسعه برای تیم فنی ساده‌تر باشد. برای **سئو و دیده‌شدن موضوعی**، این افزونه در حوزه‌های کلیدی واژگانی مانند *اتوماسیون اداری وردپرس*، *دبیرخانه دیجیتال*، *مدیریت مکاتبات*، *کارتابل نامه*، *تقویم شمسی در وردپرس* و *مدیریت وظایف سازمانی* طراحی شده است تا در جستجوهای مرتبط مخاطب مناسب را پیدا کند.
 
@@ -72,9 +83,20 @@ License URI: https://www.gnu.org/licenses/gpl-2.0.html
 * **Reports (admin):** Statistics for oversight (appropriate capability gating).
 * **Fine-grained capabilities:** Custom caps such as `persian_oa_create_letter` and `persian_oa_view_letter` for least-privilege setups.
 * **Settings:** General, uploads, numbering, categories and optional business-process options to match your organization’s policy.
-* **Admin bar notifications** where applicable in the current release.
+* **Notifications:** A notifications page, a live menu badge, mark-as-read, a per-user e-mail preference and deadline reminders.
 * **Translation-ready:** Text domain and languages folder for i18n.
 * **Protected uploads:** Letter attachments, task files, letterhead logos and title icons are stored privately and downloaded only by logged-in users with permission.
+
+**Added in version 3.1.0**
+
+* **Outgoing letters:** Signer approval or rejection, a reference (reply) number, internal CC, delivery method, dispatch date and multiple attachments.
+* **Incoming letters:** Recipients and referral parties can open a letter without edit rights; reply with an outgoing letter or by recording the action; change status, archive or delete; edits keep CC recipients and save new attachments.
+* **Referrals:** Send one letter to several people at once, with a paraph and a deadline, on incoming, outgoing and internal letters.
+* **Internal letters:** A drafts tab with edit and send later. Drafts are hidden from recipients and do not create notifications.
+* **Cartable:** Pagination on every tab, a working Jalali date filter in the archive, and outgoing letters waiting for the signer listed under pending.
+* **Letter comments:** People involved are notified when a comment is added.
+* **Tasks:** Access control on every page and action, protected comment uploads, Jalali time logs, team and all-tasks views, safer kanban drag-and-drop and full cleanup on delete. Time estimates are stored in minutes.
+* **Daily maintenance:** Old notifications are cleaned up, and letter, referral and task deadlines are reminded.
 
 The codebase follows a **clean, layered architecture** (domain, application, infrastructure, presentation) for maintainability. For **topic SEO**, positioning keywords include *WordPress office automation*, *digital mailroom*, *correspondence management*, *Persian Jalali calendar*, *task & workflow for SMEs*—so the right teams discover the plugin when they search for those problems.
 
@@ -130,6 +152,22 @@ No. Since 3.0.19, plugin uploads are stored in a private folder (`wp-content/upl
 2. **ثبت نامه / Letter registration:** رابط کاربری برای ثبت نامه وارده یا صادره با فیلدهای استاندارد دبیرخانه / Standard mailroom fields for incoming or outgoing letters.
 
 == Changelog ==
+
+= 3.1.0 =
+* Outgoing letters: signer approval or rejection, reference (reply) number, internal CC, delivery method, dispatch date and multiple attachments.
+* نامه صادره: گردش تأیید یا رد امضاکننده، شماره مرجع، رونوشت داخلی، روش و تاریخ ارسال، و چند پیوست.
+* Incoming letters: read-only recipients and referral parties can open their letters; reply by outgoing letter or by recording the action; status change, archive and delete; edits keep CC and save new attachments.
+* نامه وارده: مشاهده بدون حق ویرایش، پاسخ با نامه صادره یا ثبت اقدام، تغییر وضعیت، بایگانی و حذف، حفظ رونوشت و پیوست هنگام ویرایش.
+* Referrals to several people at once, with a paraph and a deadline, on incoming, outgoing and internal letters. Letter comments notify the people involved.
+* ارجاع چندنفره با هامش و مهلت روی هر سه نوع نامه، و اعلان هنگام ثبت نظر روی نامه.
+* Internal letters: drafts tab, edit and send later. Drafts stay hidden from recipients and do not notify them. Notification and calendar links open the letter directly.
+* مکاتبات داخلی: تب پیش‌نویس با ویرایش و ارسال بعدی؛ پیش‌نویس برای گیرنده نمایش داده نمی‌شود و اعلان نمی‌سازد.
+* Cartable: pagination on every tab, a working Jalali date filter in the archive, and outgoing letters awaiting the signer listed under pending.
+* کارتابل: صفحه‌بندی همه تب‌ها، فیلتر تاریخ شمسی در آرشیو، و نمایش نامه‌های منتظر امضا در «در انتظار».
+* Notifications: a full notifications page, mark-as-read on open, a live badge, a per-user e-mail preference, and a daily job that cleans old notifications and reminds deadlines.
+* اعلان‌ها: صفحه اعلان‌ها، خوانده‌شدن با باز کردن، نشان زنده، ترجیح ایمیل هر کاربر، پاکسازی اعلان‌های قدیمی و یادآوری مهلت.
+* Tasks: access checks on every page and action, protected comment uploads, Jalali time logs, team and all-tasks views, safer kanban and full cleanup on delete. Existing hour estimates are converted to minutes on update.
+* وظایف: کنترل دسترسی، آپلود محافظت‌شده در نظرات، ثبت زمان شمسی، نمای تیمی، کانبان امن‌تر و پاکسازی هنگام حذف. برآوردهای قبلی (ساعت) هنگام به‌روزرسانی به دقیقه تبدیل می‌شوند.
 
 = 3.0.20 =
 * Fixed Jalali work calendar layout so the month grid renders in seven columns.
@@ -201,6 +239,10 @@ No. Since 3.0.19, plugin uploads are stored in a private folder (`wp-content/upl
 *   Fixed Jalali date picker issues.
 
 == Upgrade Notice ==
+
+= 3.1.0 =
+Signer approval, multi-recipient referrals, a notifications page, deadline reminders and task access control. Task estimates are converted from hours to minutes on update. Back up the site before updating on production.
+گردش تأیید نامه، ارجاع چندنفره، صفحه اعلان‌ها، یادآوری مهلت و کنترل دسترسی وظایف. برآورد زمان وظایف از ساعت به دقیقه تبدیل می‌شود. پیش از به‌روزرسانی روی سایت اصلی پشتیبان بگیرید.
 
 = 3.0.20 =
 Fixes the Jalali work calendar month grid and weekday alignment.

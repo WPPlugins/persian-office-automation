@@ -89,4 +89,75 @@ class UIHelper {
         
         return isset($statuses[$status]) ? $statuses[$status] : $status;
     }
+
+    /**
+     * Label for any letter/task priority key used across modules.
+     */
+    public static function priorityLabel( $priority ): string {
+        $labels = [
+            'low'       => 'کم',
+            'normal'    => 'عادی',
+            'medium'    => 'متوسط',
+            'high'      => 'زیاد',
+            'urgent'    => 'فوری',
+            'immediate' => 'فوری',
+            'instant'   => 'آنی',
+        ];
+        return $labels[ (string) $priority ] ?? (string) $priority;
+    }
+
+    /**
+     * Admin view URL for a letter of any type.
+     */
+    public static function letterViewUrl( string $type, int $id ): string {
+        $pages = [
+            'incoming' => 'persian-oa-incoming-letters',
+            'outgoing' => 'persian-oa-outgoing',
+            'internal' => 'persian-oa-internal',
+        ];
+        $page = $pages[ $type ] ?? $pages['incoming'];
+        return admin_url( 'admin.php?page=' . $page . '&action=view&id=' . $id );
+    }
+
+    /**
+     * Previous / next pagination bar.
+     *
+     * @param array<string, mixed> $queryArgs Query args kept on every page link (must include 'page').
+     */
+    public static function renderPagination( int $currentPage, int $totalPages, array $queryArgs ): void {
+        if ( $totalPages <= 1 ) {
+            return;
+        }
+        $base = admin_url( 'admin.php' );
+        echo '<div class="persian-oa-pagination" style="padding:16px;display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;">';
+        if ( $currentPage > 1 ) {
+            printf(
+                '<a href="%s" class="persian-oa-btn persian-oa-btn-outline" style="padding:8px 16px;">قبلی</a>',
+                esc_url( add_query_arg( array_merge( $queryArgs, [ 'paged' => $currentPage - 1 ] ), $base ) )
+            );
+        }
+        printf(
+            '<span style="font-size:14px;color:var(--persian-oa-gray-600);padding:0 12px;">صفحه %s از %s</span>',
+            esc_html( JalaliDate::convertNumbers( (string) $currentPage ) ),
+            esc_html( JalaliDate::convertNumbers( (string) $totalPages ) )
+        );
+        if ( $currentPage < $totalPages ) {
+            printf(
+                '<a href="%s" class="persian-oa-btn persian-oa-btn-outline" style="padding:8px 16px;">بعدی</a>',
+                esc_url( add_query_arg( array_merge( $queryArgs, [ 'paged' => $currentPage + 1 ] ), $base ) )
+            );
+        }
+        echo '</div>';
+    }
+
+    /**
+     * Normalize page number and total pages.
+     *
+     * @return array{page: int, total_pages: int, offset: int}
+     */
+    public static function paginate( int $requestedPage, int $total, int $perPage ): array {
+        $totalPages = $total > 0 ? (int) ceil( $total / $perPage ) : 1;
+        $page       = min( max( 1, $requestedPage ), $totalPages );
+        return [ 'page' => $page, 'total_pages' => $totalPages, 'offset' => ( $page - 1 ) * $perPage ];
+    }
 }

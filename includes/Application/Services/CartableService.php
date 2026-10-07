@@ -16,20 +16,14 @@ namespace PersianOfficeAutomation\Application\Services;
 class CartableService {
     
     /**
-     * Get inbox items for user
+     * WHERE clause and params for the inbox (drafts are never delivered).
+     *
+     * @return array{0: string, 1: array<int, mixed>}
      */
-    public static function getInbox($userId, $filters = [], $page = 1, $perPage = 20) {
+    private static function buildInboxWhere($userId, $filters) {
         global $wpdb;
-        
-        $table_correspondence = $wpdb->prefix . 'persian_oa_correspondence';
-        $table_referrals = $wpdb->prefix . 'persian_oa_referrals';
-        $table_cc = $wpdb->prefix . 'persian_oa_cc_recipients';
-        $table_read = $wpdb->prefix . 'persian_oa_read_receipts';
-        
-        $offset = ($page - 1) * $perPage;
-        
-        // Build WHERE clause
-        $where = ["(ref.to_user = %d OR cc.user_id = %d OR c.primary_recipient = %d)"];
+
+        $where = ["(ref.to_user = %d OR cc.user_id = %d OR c.primary_recipient = %d)", "c.status <> 'draft'"];
         $params = [$userId, $userId, $userId];
         
         // Apply filters
@@ -60,8 +54,27 @@ class CartableService {
             $params[] = $search;
             $params[] = $search;
         }
-        
-        $where_clause = implode(' AND ', $where);
+
+        return [ implode(' AND ', $where), $params ];
+    }
+
+    private static function inboxJoins($userId) {
+        global $wpdb;
+        return $wpdb->prepare(
+            "LEFT JOIN {$wpdb->prefix}persian_oa_referrals ref ON c.id = ref.correspondence_id
+             LEFT JOIN {$wpdb->prefix}persian_oa_cc_recipients cc ON c.id = cc.correspondence_id
+             LEFT JOIN {$wpdb->prefix}persian_oa_read_receipts rr ON c.id = rr.correspondence_id AND rr.user_id = %d",
+            $userId
+        );
+    }
+
+    public static function getInbox($userId, $filters = [], $page = 1, $perPage = 20) {
+        global $wpdb;
+
+        $table_correspondence = $wpdb->prefix . 'persian_oa_correspondence';
+        $offset = (max(1, (int) $page) - 1) * $perPage;
+        list($where_clause, $params) = self::buildInboxWhere($userId, $filters);
+        $joins = self::inboxJoins($userId);
         
         // Main query
         $sql = "
@@ -70,47 +83,32 @@ class CartableService {
                    (SELECT COUNT(*) FROM {$wpdb->prefix}persian_oa_attachments WHERE correspondence_id = c.id) as attachment_count,
                    (SELECT COUNT(*) FROM {$wpdb->prefix}persian_oa_comments WHERE correspondence_id = c.id) as comment_count
             FROM $table_correspondence c
-            LEFT JOIN $table_referrals ref ON c.id = ref.correspondence_id
-            LEFT JOIN $table_cc cc ON c.id = cc.correspondence_id
-            LEFT JOIN $table_read rr ON c.id = rr.correspondence_id AND rr.user_id = %d
+            $joins
             WHERE $where_clause
             ORDER BY c.created_at DESC
             LIMIT %d OFFSET %d
         ";
         
-        $params[] = $userId;
         $params[] = $perPage;
         $params[] = $offset;
         return $wpdb->get_results($wpdb->prepare($sql, $params));
+    }
+
+    /**
+     * Inbox count honoring the same filters as getInbox().
+     */
+    public static function getInboxCountFiltered($userId, $filters = []) {
+        global $wpdb;
+        list($where_clause, $params) = self::buildInboxWhere($userId, $filters);
+        $sql = "SELECT COUNT(DISTINCT c.id) FROM {$wpdb->prefix}persian_oa_correspondence c " . self::inboxJoins($userId) . " WHERE $where_clause";
+        return (int) $wpdb->get_var($wpdb->prepare($sql, $params));
     }
     
     /**
      * Get inbox count
      */
     public static function getInboxCount($userId, $unreadOnly = false) {
-        global $wpdb;
-        
-        $table_correspondence = $wpdb->prefix . 'persian_oa_correspondence';
-        $table_referrals = $wpdb->prefix . 'persian_oa_referrals';
-        $table_cc = $wpdb->prefix . 'persian_oa_cc_recipients';
-        $table_read = $wpdb->prefix . 'persian_oa_read_receipts';
-        
-        $where = "(ref.to_user = %d OR cc.user_id = %d OR c.primary_recipient = %d)";
-        
-        if ($unreadOnly) {
-            $where .= " AND rr.id IS NULL";
-        }
-        
-        $sql = "
-            SELECT COUNT(DISTINCT c.id)
-            FROM $table_correspondence c
-            LEFT JOIN $table_referrals ref ON c.id = ref.correspondence_id
-            LEFT JOIN $table_cc cc ON c.id = cc.correspondence_id
-            LEFT JOIN $table_read rr ON c.id = rr.correspondence_id AND rr.user_id = %d
-            WHERE $where
-        ";
-        
-        return (int) $wpdb->get_var($wpdb->prepare($sql, $userId, $userId, $userId, $userId));
+        return self::getInboxCountFiltered($userId, $unreadOnly ? ['unread' => 1] : []);
     }
     
     /**
@@ -178,6 +176,27 @@ class CartableService {
         
         return $wpdb->get_results($wpdb->prepare($sql, $userId, $perPage, $offset));
     }
+
+    public static function getRepliedCount($userId) {
+        global $wpdb;
+        return (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM {$wpdb->prefix}persian_oa_correspondence WHERE primary_recipient = %d AND replied_at IS NOT NULL",
+            $userId
+        ));
+    }
+
+    /**
+     * Pending: unanswered incoming/internal letters and outgoing letters waiting for this signer.
+     */
+    private static function pendingCondition() {
+        return "c.primary_recipient = %d
+            AND c.replied_at IS NULL
+            AND (
+                (c.type = 'incoming' AND c.status = 'pending')
+                OR (c.type = 'internal' AND c.status IN ('sent', 'read'))
+                OR (c.type = 'outgoing' AND c.status = 'pending')
+            )";
+    }
     
     /**
      * Get pending items
@@ -195,12 +214,7 @@ class CartableService {
                    COALESCE(NULLIF(c.sender, ''), u.display_name) as sender
             FROM $table c
             LEFT JOIN $users_table u ON u.ID = c.created_by
-            WHERE c.primary_recipient = %d
-            AND c.replied_at IS NULL
-            AND (
-                (c.type = 'incoming' AND c.status = 'pending')
-                OR (c.type = 'internal' AND c.status IN ('sent', 'read'))
-            )
+            WHERE " . self::pendingCondition() . "
             ORDER BY CASE WHEN c.deadline IS NULL THEN 1 ELSE 0 END, c.deadline ASC, c.created_at DESC
             LIMIT %d OFFSET %d
         ";
@@ -293,15 +307,22 @@ class CartableService {
     /**
      * Get archive items
      */
-    public static function getArchiveItems($userId, $filters = [], $page = 1, $perPage = 20) {
+    /**
+     * Archive: approved/archived letters the user created, received, was CC'd on or referred.
+     * date_from / date_to must be Gregorian Y-m-d.
+     *
+     * @return array{0: string, 1: array<int, mixed>}
+     */
+    private static function buildArchiveWhere($userId, $filters) {
         global $wpdb;
-        
-        $table = $wpdb->prefix . 'persian_oa_correspondence';
-        $offset = ($page - 1) * $perPage;
-        
-        $where = ["(c.created_by = %d OR c.primary_recipient = %d)"];
-        $where[] = "c.status IN ('approved', 'archived')";
-        $params = [$userId, $userId];
+
+        $where = [
+            "(c.created_by = %d OR c.primary_recipient = %d
+              OR EXISTS (SELECT 1 FROM {$wpdb->prefix}persian_oa_cc_recipients cc WHERE cc.correspondence_id = c.id AND cc.user_id = %d)
+              OR EXISTS (SELECT 1 FROM {$wpdb->prefix}persian_oa_referrals r WHERE r.correspondence_id = c.id AND (r.to_user = %d OR r.from_user = %d)))",
+            "c.status IN ('approved', 'archived')",
+        ];
+        $params = [$userId, $userId, $userId, $userId, $userId];
         
         // Apply filters
         if (!empty($filters['date_from'])) {
@@ -327,20 +348,26 @@ class CartableService {
             $params[] = $search;
         }
         
-        $where_clause = implode(' AND ', $where);
-        
-        $sql = "
-            SELECT c.*
-            FROM $table c
-            WHERE $where_clause
-            ORDER BY c.letter_date DESC
-            LIMIT %d OFFSET %d
-        ";
-        
+        return [ implode(' AND ', $where), $params ];
+    }
+
+    public static function getArchiveItems($userId, $filters = [], $page = 1, $perPage = 20) {
+        global $wpdb;
+
+        $offset = (max(1, (int) $page) - 1) * $perPage;
+        list($where_clause, $params) = self::buildArchiveWhere($userId, $filters);
+
+        $sql = "SELECT c.* FROM {$wpdb->prefix}persian_oa_correspondence c WHERE $where_clause ORDER BY c.letter_date DESC, c.id DESC LIMIT %d OFFSET %d";
         $params[] = $perPage;
         $params[] = $offset;
         
         return $wpdb->get_results($wpdb->prepare($sql, $params));
+    }
+
+    public static function getArchiveCount($userId, $filters = []) {
+        global $wpdb;
+        list($where_clause, $params) = self::buildArchiveWhere($userId, $filters);
+        return (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}persian_oa_correspondence c WHERE $where_clause", $params));
     }
     
     /**
@@ -368,13 +395,7 @@ class CartableService {
         $table = $wpdb->prefix . 'persian_oa_correspondence';
         
         return (int) $wpdb->get_var($wpdb->prepare(
-            "SELECT COUNT(*) FROM $table
-             WHERE primary_recipient = %d
-               AND replied_at IS NULL
-               AND (
-                    (type = 'incoming' AND status = 'pending')
-                    OR (type = 'internal' AND status IN ('sent', 'read'))
-               )",
+            "SELECT COUNT(*) FROM $table c WHERE " . self::pendingCondition(),
             $userId
         ));
     }
@@ -382,7 +403,7 @@ class CartableService {
     /**
      * Get starred count
      */
-    private static function getStarredCount($userId) {
+    public static function getStarredCount($userId) {
         global $wpdb;
         
         $table = $wpdb->prefix . 'persian_oa_starred';
@@ -416,7 +437,7 @@ class CartableService {
         $table = $wpdb->prefix . 'persian_oa_correspondence';
         
         return (int) $wpdb->get_var($wpdb->prepare(
-            "SELECT COUNT(*) FROM $table WHERE primary_recipient = %d AND deadline < NOW() AND replied_at IS NULL",
+            "SELECT COUNT(*) FROM $table WHERE primary_recipient = %d AND deadline < NOW() AND replied_at IS NULL AND status NOT IN ('draft', 'archived', 'approved', 'rejected')",
             $userId
         ));
     }

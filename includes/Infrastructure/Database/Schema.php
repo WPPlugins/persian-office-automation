@@ -50,6 +50,8 @@ class Schema {
     replied_at datetime DEFAULT NULL,
     reply_content text DEFAULT NULL,
     action_type varchar(50) DEFAULT NULL,
+    delivery_method varchar(50) DEFAULT NULL,
+    sent_at datetime DEFAULT NULL,
     tags text DEFAULT NULL,
     keywords text DEFAULT NULL,
     notes text DEFAULT NULL,
@@ -98,6 +100,7 @@ class Schema {
     referral_type varchar(50) DEFAULT 'forward',
     comments text DEFAULT NULL,
     status varchar(20) DEFAULT 'pending',
+    deadline datetime DEFAULT NULL,
     referred_at datetime DEFAULT CURRENT_TIMESTAMP,
     responded_at datetime DEFAULT NULL,
     response_text text DEFAULT NULL,
@@ -467,8 +470,24 @@ class Schema {
 
         dbDelta($sql_daily_notes);
 
+        self::runDataMigrations();
+
         // Update version option
         update_option('persian_oa_db_version', PERSIAN_OA_VERSION);
+    }
+
+    /**
+     * One-time data fixes that cannot be expressed through dbDelta.
+     */
+    private static function runDataMigrations() {
+        global $wpdb;
+
+        // Task estimates were stored in hours; the column is documented and now used as minutes.
+        if ( get_option( 'persian_oa_task_estimate_minutes', '' ) !== '1' ) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table from prefix.
+            $wpdb->query( "UPDATE {$wpdb->prefix}persian_oa_tasks SET estimated_time = estimated_time * 60 WHERE estimated_time > 0" );
+            update_option( 'persian_oa_task_estimate_minutes', '1', false );
+        }
     }
     
     /**

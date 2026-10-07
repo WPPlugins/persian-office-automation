@@ -29,4 +29,7 @@ interface TaskRepositoryInterface {
     public function getTimeLogs($taskId);
     public function addDependency($taskId, $dependencyId, $type = 'finish_to_start');
     public function getDependencies($taskId);
+    public function removeDependencies($taskId);
+    public function getCommentAttachmentPaths($taskId);
+    public function findByAssignees(array $userIds);
 }

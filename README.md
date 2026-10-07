@@ -66,12 +66,23 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 - **جلسات:** ثبت جلسات، تاریخ و مکان، شرکت‌کنندگان و یادداشت.
 - **سربرگ سازمانی:** قالب سربرگ با لوگو، نام سازمان، بسمه‌تعالی و پاورقی برای چاپ نامه وارده، صادره و داخلی.
 - **یادداشت روزانه فردی:** دفترچه شخصی روی تقویم شمسی با حال‌وهوا، برچسب و پین؛ نمایش در تقویم کاری.
-- **فرآیندهای کسب‌وکار (اختیاری):** فعال‌سازی گردش کار و چارت سازمانی از تنظیمات، فقط وقتی سازمان به آن نیاز دارد.
+- **فرآیندهای کسب‌وکار (اختیاری):** چارت سازمانی (مدیر، واحد، سمت) و درخواست‌های تأیید چندمرحله‌ای؛ تا وقتی از تنظیمات روشن نشود منو شلوغ نمی‌شود.
 - **تقویم:** نمایش تقویم شمسی با رویدادهای نامه، جلسه، وظیفه و یادداشت روزانه.
 - **گزارشات:** گزارشات آماری برای مدیر (دسترسی با نقش مدیر).
-- **نقش‌ها و دسترسی:** قابلیت‌های سفارشی (مثل `persian_oa_create_letter`, `persian_oa_view_letter`) برای کنترل دسترسی دقیق.
+- **نقش‌ها و دسترسی:** قابلیت‌های سفارشی (مثل `persian_oa_create_letter`, `persian_oa_view_letter`) برای کنترل دسترسی دقیق نامه و وظیفه.
+- **اعلان‌ها:** صفحه اعلان‌ها، نشان زنده، ترجیح ایمیل هر کاربر و یادآوری مهلت.
 - **تاریخ شمسی (جلالی):** پشتیبانی کامل از تاریخ جلالی در فرم‌ها و لیست‌ها.
 - **رابط کاربری:** داشبورد و منوی فارسی با طراحی واکنش‌گرا.
+
+### امکانات اضافه‌شده در نسخه ۳.۱.۰
+
+- گردش تأیید یا رد نامه صادره، شماره مرجع، رونوشت داخلی، روش و تاریخ ارسال، و چند پیوست.
+- مشاهده نامه وارده بدون حق ویرایش، پاسخ با نامه صادره یا ثبت اقدام، و حفظ رونوشت و پیوست هنگام ویرایش.
+- ارجاع همزمان به چند نفر با هامش و مهلت، روی نامه وارده، صادره و داخلی؛ نظر روی نامه با اعلان.
+- پیش‌نویس مکاتبات داخلی (ویرایش و ارسال بعدی) بدون نمایش یا اعلان برای گیرنده.
+- صفحه‌بندی کارتابل، فیلتر تاریخ شمسی در آرشیو، و نامه‌های منتظر امضا در «در انتظار».
+- کنترل دسترسی وظایف، ثبت زمان شمسی، نمای تیمی و پاکسازی هنگام حذف. برآورد زمان بر حسب دقیقه ذخیره می‌شود و مقدارهای قبلی از ساعت تبدیل می‌شوند.
+- یادآوری مهلت نامه، ارجاع و وظیفه، و پاکسازی اعلان‌های قدیمی.
 
 ---
 
@@ -88,12 +99,23 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 - **Meetings:** Register meetings, date and location, attendees and notes.
 - **Letterheads:** Organizational templates (logo, name, basmala, footer) for viewing and printing incoming, outgoing and internal letters.
 - **Daily notes:** Personal Jalali journal with mood, tags, pinning and calendar visibility.
-- **Optional business processes:** Enable workflow and org-chart modules from settings when needed.
+- **Optional business processes:** Org chart (manager, department, job title) and multi-step approval requests, hidden until enabled in settings.
 - **Calendar:** Jalali calendar view with letter, meeting, task and daily-note events.
 - **Reports:** Statistical reports for administrators.
-- **Roles & capabilities:** Custom capabilities (e.g. `persian_oa_create_letter`, `persian_oa_view_letter`) for fine-grained access control.
+- **Roles & capabilities:** Custom capabilities (e.g. `persian_oa_create_letter`, `persian_oa_view_letter`) for fine-grained letter and task access.
+- **Notifications:** Notifications page, live badge, per-user e-mail preference and deadline reminders.
 - **Jalali date:** Full support for Persian (Jalali) dates in forms and lists.
 - **UI:** Persian dashboard and menu with a responsive layout.
+
+### Added in version 3.1.0
+
+- Outgoing signer approval or rejection, reference number, internal CC, delivery method, dispatch date and multiple attachments.
+- Incoming letters open for recipients without edit rights, with reply by outgoing letter or a recorded action; edits keep CC and new attachments.
+- Referrals to several people at once, with a paraph and a deadline, plus comments on incoming, outgoing and internal letters.
+- Internal drafts that can be edited and sent later, without showing or notifying recipients.
+- Cartable pagination, a Jalali archive date filter, and letters waiting for a signature under pending.
+- Task access control, Jalali time logs, a team view and full cleanup on delete. Estimates are stored in minutes; existing hour values are converted on update.
+- Deadline reminders for letters, referrals and tasks, plus cleanup of old notifications.
 
 ---
 
@@ -109,12 +131,15 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 | Meetings | ✅ | ✅ |
 | Letterhead templates (view / print) | ✅ | ✅ |
 | Daily notes (personal Jalali journal) | ✅ | ✅ |
-| Optional business process / org chart | ✅ | ✅ |
+| Optional business process / org chart / approval requests | ✅ | ✅ |
 | Jalali calendar | ✅ | ✅ |
 | Reports (admin) | ✅ | ✅ |
 | User & role management | ✅ | ✅ |
 | Settings (general, upload, numbering, workflow, categories) | ✅ | ✅ |
-| Notifications (admin bar) | ✅ | ✅ |
+| Notifications page, live badge, e-mail preference | ✅ | ✅ |
+| Signer approval on outgoing letters | ✅ | ✅ |
+| Multi-recipient referral with paraph and deadline | ✅ | ✅ |
+| Internal letter drafts | ✅ | ✅ |
 | Multi-language ready (text domain) | ✅ | ✅ |
 | Protected uploads (login + permission required) | ✅ | ✅ |
 
@@ -157,6 +182,17 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 ---
 
 ## Changelog
+
+### 3.1.0
+
+- Outgoing letters: signer approval or rejection, reference number, internal CC, delivery method, dispatch date and multiple attachments
+- Incoming letters: open without edit rights, reply by outgoing letter or recorded action, status/archive/delete, CC and attachments kept on edit
+- Referrals to several people with a paraph and deadline, plus comments on incoming, outgoing and internal letters
+- Internal drafts that stay hidden from recipients until they are sent
+- Cartable pagination, Jalali archive date filter, and letters waiting for a signature under pending
+- Notifications page, live badge, per-user e-mail preference, old-notification cleanup and deadline reminders
+- Tasks: access control, protected comment uploads, Jalali time logs, team view and cleanup on delete. Existing estimates are converted from hours to minutes
+- نامه صادره با گردش تأیید، پاسخ و مشاهده نامه وارده، ارجاع چندنفره با هامش و مهلت، پیش‌نویس داخلی، صفحه اعلان‌ها، یادآوری مهلت، و کنترل دسترسی وظایف با برآورد زمانی دقیقه‌ای
 
 ### 3.0.20
 

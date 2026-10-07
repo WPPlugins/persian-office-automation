@@ -229,15 +229,31 @@ jQuery(document).ready(function($) {
         });
     }
 
+    let timeDatePicker = null;
+
     function openManualTimeModal(durationSeconds = 0) {
         const now = new Date();
-        const endStr = toLocalISOString(now).slice(0, 16);
-        const startStr = toLocalISOString(new Date(now.getTime() - durationSeconds * 1000)).slice(0, 16);
-        
-        $('#persian-oa-time-start').val(startStr);
-        $('#persian-oa-time-end').val(endStr);
+        const start = new Date(now.getTime() - durationSeconds * 1000);
+        const startIso = toLocalISOString(start);
+
+        $('#persian-oa-time-date').val(startIso.slice(0, 10));
+        $('#persian-oa-time-start').val(startIso.slice(11, 16));
+        $('#persian-oa-time-end').val(toLocalISOString(now).slice(11, 16));
+
+        if (!timeDatePicker && typeof SimplePersianDatePicker !== 'undefined' && document.getElementById('persian-oa-time-date-jalali')) {
+            timeDatePicker = new SimplePersianDatePicker(
+                document.getElementById('persian-oa-time-date-jalali'),
+                document.getElementById('persian-oa-time-date'),
+                { defaultToday: true }
+            );
+        }
         $('#persian-oa-manual-time-modal').fadeIn();
     }
+
+    $('[onclick*="persian-oa-manual-time-modal"]').off('click').removeAttr('onclick').on('click', function(e) {
+        e.preventDefault();
+        openManualTimeModal(0);
+    });
 
     // --- Helper: Date Formatting ---
     function toLocalISOString(date) {
@@ -361,17 +377,20 @@ jQuery(document).ready(function($) {
 
     // Manual Time Log Submit
     $('#persian-oa-submit-time-manual').click(function() {
+        const date = $('#persian-oa-time-date').val();
         const start = $('#persian-oa-time-start').val();
         const end = $('#persian-oa-time-end').val();
         const desc = $('#persian-oa-time-desc').val();
         
-        if(!start || !end) return alert('زمان را وارد کنید');
+        if (!date || !start || !end) return alert('تاریخ و ساعت شروع و پایان را وارد کنید');
+        if (end <= start) return alert('ساعت پایان باید بعد از ساعت شروع باشد');
         
         $.post(ajaxUrl, {
             action: 'persian_oa_task_add_time_log',
             task_id: taskId,
-            start_time: start,
-            end_time: end,
+            date: date,
+            start: start,
+            end: end,
             description: desc,
             nonce: nonce
         }, function(res) {
@@ -397,50 +416,50 @@ jQuery(document).ready(function($) {
     // Comments & Uploads
     $('#persian-oa-upload-trigger').click(function(e) {
         e.preventDefault();
-        if (typeof wp === 'undefined' || !wp.media) return alert('آپلودر یافت نشد');
+        $('#persian-oa-comment-file').trigger('click');
+    });
 
-        var mediaUploader = wp.media({
-            title: 'انتخاب فایل پیوست',
-            button: { text: 'انتخاب فایل' },
-            multiple: false
-        });
-        mediaUploader.on('ready', function() {
-            if (mediaUploader.uploader && mediaUploader.uploader.uploader) {
-                var uploader = mediaUploader.uploader.uploader;
-                uploader.settings.multipart_params = uploader.settings.multipart_params || {};
-                uploader.settings.multipart_params.persian_oa_protected = 'tasks';
-            }
-        });
-        mediaUploader.on('select', function() {
-            var attachment = mediaUploader.state().get('selection').first().toJSON();
-            $('#persian-oa-comment-attachment-url').val(attachment.url);
-            $('#persian-oa-attachment-name').text(attachment.filename);
-        });
-        mediaUploader.open();
+    $('#persian-oa-comment-file').on('change', function() {
+        const file = this.files && this.files[0];
+        $('#persian-oa-attachment-name').text(file ? file.name : '');
     });
 
     $('#persian-oa-submit-comment').click(function(e) {
         e.preventDefault();
         const text = $('#persian-oa-new-comment').val();
-        const att = $('#persian-oa-comment-attachment-url').val();
+        const fileInput = document.getElementById('persian-oa-comment-file');
+        const file = fileInput && fileInput.files ? fileInput.files[0] : null;
         
-        if(!text && !att) return;
+        if (!text && !file) return;
         
         const $btn = $(this);
         $btn.prop('disabled', true).text('در حال ارسال...');
+
+        const data = new FormData();
+        data.append('action', 'persian_oa_task_add_comment');
+        data.append('task_id', taskId);
+        data.append('comment', text);
+        data.append('nonce', nonce);
+        if (file) {
+            data.append('attachment', file);
+        }
         
-        $.post(ajaxUrl, {
-            action: 'persian_oa_task_add_comment',
-            task_id: taskId,
-            comment: text,
-            attachment: att,
-            nonce: nonce
-        }, function(res) {
-             if (res.success) location.reload(); 
-             else {
-                 alert('خطا');
-                 $btn.prop('disabled', false).text('ارسال');
-             }
+        $.ajax({
+            url: ajaxUrl,
+            type: 'POST',
+            data: data,
+            processData: false,
+            contentType: false
+        }).done(function(res) {
+            if (res.success) {
+                location.reload();
+                return;
+            }
+            alert(res.message || 'خطا در ثبت نظر');
+            $btn.prop('disabled', false).text('ارسال');
+        }).fail(function() {
+            alert('خطا در ارتباط با سرور');
+            $btn.prop('disabled', false).text('ارسال');
         });
     });
 });

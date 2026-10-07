@@ -88,6 +88,32 @@ interface CorrespondenceRepositoryInterface {
      * @return int
      */
     public function countByStatus($type, $status);
+
+    public function paginateByType( string $type, array $filters, int $limit, int $offset ): array;
+
+    public function countByTypeFiltered( string $type, array $filters ): int;
+
+    public function paginateInternal( int $userId, string $tab, string $search, int $limit, int $offset ): array;
+
+    public function countInternal( int $userId, string $tab, string $search ): int;
+
+    public function isParticipant( int $letterId, int $userId ): bool;
+
+    public function getCcRecipientIds( int $letterId ): array;
+
+    public function getReferralRecipientIds( int $letterId ): array;
+
+    public function getReferrals( int $letterId ): array;
+
+    public function addReferral( array $data ): int;
+
+    public function getAttachments( int $letterId ): array;
+
+    public function findAttachment( int $attachmentId );
+
+    public function deleteAttachment( int $attachmentId ): bool;
+
+    public function getStakeholderIds( int $letterId ): array;
 }
 
 

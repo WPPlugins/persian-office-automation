@@ -28,6 +28,7 @@ delete_option('persian_oa_general_settings');
 delete_option('persian_oa_advanced_settings');
 delete_option('persian_oa_workflow_definitions');
 delete_option('persian_oa_workflow_general_settings');
+delete_option('persian_oa_task_estimate_minutes');
 
 // Delete user meta if any (optional, be careful)
 // delete_metadata('user', 0, 'persian_oa_some_meta_key', '', true);

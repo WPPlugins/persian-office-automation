@@ -96,10 +96,12 @@ class TaskService {
             return ['success' => false, 'errors' => $errors];
         }
         
+        $previousAssignee = (int) $task->getAssignedTo();
         $task->setTitle($dto->title);
         $task->setDescription($dto->description);
         $task->setPriority($dto->priority);
         $task->setAssignedTo($dto->assignedTo);
+        $task->setTags($dto->tags);
         $task->setCategory($dto->category);
         $task->setEstimatedTime($dto->estimatedTime);
         $task->setParentId($dto->parentId);
@@ -108,6 +110,12 @@ class TaskService {
         $task->setRecurrencePattern($dto->recurrencePattern);
         if ( ! empty( $dto->status ) ) {
             $task->setStatus( $dto->status );
+            if ( $dto->status === 'completed' && ! $task->getCompletedAt() ) {
+                $task->setCompletedAt( current_time( 'mysql' ) );
+                $task->setProgress( 100 );
+            } elseif ( $dto->status !== 'completed' ) {
+                $task->setCompletedAt( null );
+            }
         }
         
         // Date handling
@@ -127,6 +135,16 @@ class TaskService {
         
         if ($result) {
             $this->repository->addLog($id, get_current_user_id(), 'update', 'ویرایش اطلاعات وظیفه');
+            $newAssignee = (int) $task->getAssignedTo();
+            if ( $newAssignee !== $previousAssignee && $newAssignee !== get_current_user_id() ) {
+                NotificationService::create(
+                    $newAssignee,
+                    NotificationService::TYPE_TASK_ASSIGNED,
+                    'وظیفه جدید',
+                    'وظیفه «' . $task->getTitle() . '» به شما اختصاص داده شد.',
+                    'admin.php?page=persian-oa-tasks&action=view&id=' . (int) $id
+                );
+            }
             return ['success' => true, 'message' => 'وظیفه با موفقیت ویرایش شد.'];
         }
         
@@ -141,8 +159,15 @@ class TaskService {
         if (!$task) return ['success' => false];
 
         $task->setChecklist($checklist);
+        $items = json_decode( (string) $checklist, true );
+        if ( is_array( $items ) && count( $items ) > 0 && $task->getStatus() !== 'completed' ) {
+            $done = count( array_filter( $items, static function ( $item ) {
+                return ! empty( $item['checked'] );
+            } ) );
+            $task->setProgress( (int) round( $done / count( $items ) * 100 ) );
+        }
         $this->repository->update($task);
-        return ['success' => true];
+        return ['success' => true, 'progress' => (int) $task->getProgress()];
     }
     
     /**
@@ -209,18 +234,29 @@ class TaskService {
     /**
      * Add comment to task
      */
-    public function addComment($taskId, $comment, $attachment = null) {
-        if ( $attachment ) {
-            $uploads    = new ProtectedUploadService();
-            $attachment = $uploads->import_to_protected( (string) $attachment, ProtectedUploadService::CONTEXT_TASKS );
-            if ( $attachment === '' ) {
-                $attachment = null;
-            }
+    /**
+     * @param string|null $attachmentPath Absolute path of a file already stored in protected uploads.
+     */
+    public function addComment($taskId, $comment, $attachmentPath = null) {
+        $task = $this->repository->findById( $taskId );
+        if ( ! $task ) {
+            return [ 'success' => false, 'message' => 'وظیفه یافت نشد.' ];
         }
-        $result = $this->repository->addComment($taskId, get_current_user_id(), $comment, $attachment);
+        $result = $this->repository->addComment($taskId, get_current_user_id(), $comment, $attachmentPath ?: null);
         if ($result) {
-            // Log comment action
-            // $this->repository->addLog($taskId, get_current_user_id(), 'comment', 'نظر جدید ثبت شد');
+            $this->repository->addLog( $taskId, get_current_user_id(), 'comment', $attachmentPath ? 'نظر همراه با پیوست ثبت شد' : 'نظر جدید ثبت شد' );
+            $author = wp_get_current_user();
+            foreach ( array_unique( [ (int) $task->getAssignedTo(), (int) $task->getAssignedBy() ] ) as $uid ) {
+                if ( $uid > 0 && $uid !== get_current_user_id() ) {
+                    NotificationService::create(
+                        $uid,
+                        NotificationService::TYPE_COMMENT,
+                        'نظر جدید روی وظیفه',
+                        $author->display_name . ' روی وظیفه «' . $task->getTitle() . '» نظر داد.',
+                        'admin.php?page=persian-oa-tasks&action=view&id=' . (int) $taskId
+                    );
+                }
+            }
             return ['success' => true, 'message' => 'نظر ثبت شد.'];
         }
         return ['success' => false, 'message' => 'خطا در ثبت نظر.'];
@@ -236,10 +272,25 @@ class TaskService {
     /**
      * Add time log
      */
+    /**
+     * @param string $startTime Local datetime (Y-m-d H:i[:s]).
+     * @param string $endTime   Local datetime (Y-m-d H:i[:s]).
+     */
     public function addTimeLog($taskId, $startTime, $endTime, $description = null) {
         $start = strtotime($startTime);
         $end = strtotime($endTime);
-        $duration = round(abs($end - $start) / 60); // minutes
+        if ( ! $start || ! $end ) {
+            return [ 'success' => false, 'message' => 'تاریخ یا ساعت نامعتبر است.' ];
+        }
+        if ( $end <= $start ) {
+            return [ 'success' => false, 'message' => 'زمان پایان باید بعد از زمان شروع باشد.' ];
+        }
+        if ( $end - $start > DAY_IN_SECONDS ) {
+            return [ 'success' => false, 'message' => 'هر ثبت زمان حداکثر ۲۴ ساعت می‌تواند باشد.' ];
+        }
+        $duration = (int) round( ( $end - $start ) / 60 ); // minutes
+        $startTime = gmdate( 'Y-m-d H:i:s', $start );
+        $endTime   = gmdate( 'Y-m-d H:i:s', $end );
 
         $result = $this->repository->addTimeLog($taskId, get_current_user_id(), $startTime, $endTime, $duration, $description);
         
@@ -289,12 +340,37 @@ class TaskService {
      * Delete task
      */
     public function deleteTask($id) {
+        foreach ( $this->repository->getCommentAttachmentPaths( $id ) as $path ) {
+            AttachmentUploadService::deleteStoredFile( (string) $path );
+        }
         $result = $this->repository->delete($id);
         if ($result !== false) {
-             // We can't log to a deleted task, but we return success
             return ['success' => true, 'message' => 'وظیفه حذف شد.'];
         }
         return ['success' => false, 'message' => 'خطا در حذف وظیفه.'];
+    }
+
+    /**
+     * Replace the task's dependency list.
+     *
+     * @param int[] $dependencyIds
+     */
+    public function setDependencies( $taskId, array $dependencyIds ) {
+        $this->repository->removeDependencies( $taskId );
+        foreach ( array_unique( array_map( 'intval', $dependencyIds ) ) as $depId ) {
+            $this->addDependency( (int) $taskId, $depId );
+        }
+    }
+
+    /**
+     * Tasks assigned to the user's direct reports (org chart).
+     */
+    public function getTeamTasks( $managerId ) {
+        return $this->repository->findByAssignees( TaskAccessService::subordinateIds( (int) $managerId ) );
+    }
+
+    public function getAllTasks( $limit = 300 ) {
+        return $this->repository->findAll( $limit );
     }
 
     /**

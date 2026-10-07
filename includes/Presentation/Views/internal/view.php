@@ -8,7 +8,11 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 use PersianOfficeAutomation\Common\JalaliDate;
 use PersianOfficeAutomation\Common\UIHelper;
 use PersianOfficeAutomation\Common\ProtectedFileHelper;
-use PersianOfficeAutomation\Infrastructure\Repository\LetterheadRepository;
+use PersianOfficeAutomation\Presentation\Controllers\LetterActionController;
+
+$internal_messages = [
+    'referred' => 'ارجاع با موفقیت ثبت شد.',
+];
 
 if ( ! $letter ) {
     echo '<div class="persian-oa-wrap"><div class="persian-oa-alert persian-oa-alert-error">' . esc_html( 'نامه یافت نشد.' ) . '</div></div>';
@@ -60,6 +64,12 @@ $lh_toggle_btn_id = 'persian-oa-internal-lh-toggle';
 ?>
 
 <div class="persian-oa-wrap persian-oa-internal-view">
+    <?php if ( isset( $internal_messages[ $view_message ?? '' ] ) ) : ?>
+        <div class="persian-oa-alert persian-oa-alert-success" style="margin-bottom:16px;"><?php echo esc_html( $internal_messages[ $view_message ] ); ?></div>
+    <?php endif; ?>
+    <?php if ( $letter->getStatus() === 'draft' ) : ?>
+        <div class="persian-oa-alert persian-oa-alert-info" style="margin-bottom:16px;">این نامه پیش‌نویس است و هنوز برای گیرندگان ارسال نشده است.</div>
+    <?php endif; ?>
     <div class="persian-oa-header">
         <div class="persian-oa-header-content">
             <div>
@@ -79,6 +89,15 @@ $lh_toggle_btn_id = 'persian-oa-internal-lh-toggle';
                 </p>
             </div>
             <div class="persian-oa-header-actions">
+                <?php if ( ! empty( $can_edit_draft ) ) : ?>
+                    <a class="persian-oa-btn persian-oa-btn-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-internal&action=edit&id=' . $letter->getId() ) ); ?>">✏️ ویرایش و ارسال پیش‌نویس</a>
+                <?php endif; ?>
+                <?php if ( ! empty( $can_refer ) ) : ?>
+                    <button class="persian-oa-btn persian-oa-btn-outline" onclick="persianOaOpenReferral()">↪️ ارجاع</button>
+                <?php endif; ?>
+                <?php if ( ! empty( $can_delete ) ) : ?>
+                    <a class="persian-oa-btn persian-oa-btn-outline" style="color:#dc2626;border-color:#dc2626;" href="<?php echo esc_url( LetterActionController::deleteUrl( (int) $letter->getId() ) ); ?>" onclick="return confirm('آیا از حذف این نامه اطمینان دارید؟');">🗑️ حذف</a>
+                <?php endif; ?>
                 <button class="persian-oa-btn persian-oa-btn-outline" id="persian-oa-internal-lh-toggle"
                         onclick="toggleLetterheadMode('persian-oa-internal-paper','persian-oa-internal-lh-toggle')">
                     📝 سربرگ
@@ -159,7 +178,7 @@ $lh_toggle_btn_id = 'persian-oa-internal-lh-toggle';
                         <?php endif; ?>
                     </div>
                     <?php if ( $reply_letter ) : ?>
-                        <a class="persian-oa-btn persian-oa-btn-outline" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=persian-oa-internal&action=view&id=' . $reply_letter->getId() ), 'persian_oa_internal_view' ) ); ?>">
+                        <a class="persian-oa-btn persian-oa-btn-outline" href="<?php echo esc_url( UIHelper::letterViewUrl( 'internal', (int) $reply_letter->getId() ) ); ?>">
                             مشاهده نامه پاسخ
                         </a>
                     <?php endif; ?>
@@ -241,6 +260,7 @@ $lh_toggle_btn_id = 'persian-oa-internal-lh-toggle';
             <?php
             $view_page = $view_page ?? 'persian-oa-internal';
             require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/partials/letter-comments.php';
+            require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/partials/referral-panel.php';
             ?>
         </div>
     </div>

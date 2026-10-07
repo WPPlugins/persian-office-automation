@@ -8,11 +8,38 @@
 namespace PersianOfficeAutomation\Presentation\Controllers;
 
 use PersianOfficeAutomation\Application\Services\CartableService;
-use PersianOfficeAutomation\Application\Services\NotificationService;
 use PersianOfficeAutomation\Application\Services\CorrespondenceService;
+use PersianOfficeAutomation\Application\Services\LetterAccessService;
+use PersianOfficeAutomation\Application\Services\NotificationService;
+use PersianOfficeAutomation\Common\JalaliDate;
+use PersianOfficeAutomation\Common\UIHelper;
 use PersianOfficeAutomation\Infrastructure\Repository\CorrespondenceRepository;
 
 class CartableController {
+
+    const PER_PAGE = 20;
+
+    private static function requestedPage(): int {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- GET used for pagination; sanitized.
+        return isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
+    }
+
+    /**
+     * Normalize a Jalali (or Gregorian) filter date to Gregorian Y-m-d, or '' when invalid.
+     */
+    private static function filterDate( string $value ): string {
+        $value = trim( JalaliDate::toEnglishNumbers( $value ) );
+        if ( $value === '' ) {
+            return '';
+        }
+        if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $value ) && (int) substr( $value, 0, 4 ) > 1800 ) {
+            return $value;
+        }
+        if ( preg_match( '/^1[34]\d{2}[\/\-]\d{1,2}[\/\-]\d{1,2}$/', $value ) ) {
+            return JalaliDate::jalaliToGregorianString( $value );
+        }
+        return '';
+    }
     
     /**
      * Render inbox view
@@ -35,15 +62,24 @@ class CartableController {
             'starred'  => isset( $_GET['starred'] ) ? 1 : 0,
             'search'   => isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '',
         ];
-        $page = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
         // phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+        $filteredCount = CartableService::getInboxCountFiltered( $userId, $filters );
+        $pagination    = UIHelper::paginate( self::requestedPage(), $filteredCount, self::PER_PAGE );
+        $items         = CartableService::getInbox( $userId, $filters, $pagination['page'], self::PER_PAGE );
+        $totalCount    = CartableService::getInboxCount( $userId );
+        $unreadCount   = CartableService::getInboxCount( $userId, true );
+        $page_args     = [ 'page' => 'persian-oa-cartable-inbox' ];
+        if ( $has_filter ) {
+            $page_args = array_merge( $page_args, array_filter( [
+                'priority' => $filters['priority'],
+                'status'   => $filters['status'],
+                'unread'   => $filters['unread'] ? '1' : '',
+                'starred'  => $filters['starred'] ? '1' : '',
+                's'        => $filters['search'],
+            ] ), [ 'persian_oa_filter_nonce' => wp_create_nonce( 'persian_oa_filter_inbox' ) ] );
+        }
         
-        // Get inbox items
-        $items = CartableService::getInbox($userId, $filters, $page, 20);
-        $totalCount = CartableService::getInboxCount($userId);
-        $unreadCount = CartableService::getInboxCount($userId, true);
-        
-        // Load view
         include PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/cartable/inbox.php';
     }
     
@@ -53,8 +89,7 @@ class CartableController {
     public function renderSent() {
         $userId = get_current_user_id();
         $perPage = 15;
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- GET used for pagination; sanitized.
-        $page = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
+        $page = self::requestedPage();
         $totalCount = CartableService::getSentItemsCount($userId);
         $totalPages = $totalCount > 0 ? (int) ceil($totalCount / $perPage) : 1;
         $page = min($page, $totalPages);
@@ -74,10 +109,10 @@ class CartableController {
      * Render replied items view
      */
     public function renderReplied() {
-        $userId = get_current_user_id();
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- GET used for pagination; sanitized.
-        $page = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
-        $items = CartableService::getRepliedItems($userId, $page, 20);
+        $userId     = get_current_user_id();
+        $pagination = UIHelper::paginate( self::requestedPage(), CartableService::getRepliedCount( $userId ), self::PER_PAGE );
+        $items      = CartableService::getRepliedItems( $userId, $pagination['page'], self::PER_PAGE );
+        $page_args  = [ 'page' => 'persian-oa-cartable-replied' ];
         
         include PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/cartable/replied.php';
     }
@@ -88,11 +123,10 @@ class CartableController {
     public function renderPending() {
         $userId = get_current_user_id();
         $perPage = 20;
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- GET used for pagination; sanitized.
-        $page = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
         $totalCount = CartableService::getPendingCount($userId);
-        $items = CartableService::getPendingItems($userId, $page, $perPage);
         $totalPages = $totalCount > 0 ? (int) ceil($totalCount / $perPage) : 1;
+        $page = min( self::requestedPage(), $totalPages );
+        $items = CartableService::getPendingItems($userId, $page, $perPage);
         
         include PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/cartable/pending.php';
     }
@@ -101,10 +135,10 @@ class CartableController {
      * Render starred items view
      */
     public function renderStarred() {
-        $userId = get_current_user_id();
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- GET used for pagination; sanitized.
-        $page = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
-        $items = CartableService::getStarredItems($userId, $page, 20);
+        $userId     = get_current_user_id();
+        $pagination = UIHelper::paginate( self::requestedPage(), CartableService::getStarredCount( $userId ), self::PER_PAGE );
+        $items      = CartableService::getStarredItems( $userId, $pagination['page'], self::PER_PAGE );
+        $page_args  = [ 'page' => 'persian-oa-cartable-starred' ];
         
         include PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/cartable/starred.php';
     }
@@ -129,9 +163,24 @@ class CartableController {
             'category'  => isset( $_GET['category'] ) ? sanitize_text_field( wp_unslash( $_GET['category'] ) ) : '',
             'search'    => isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '',
         ];
-        $page = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
         // phpcs:enable WordPress.Security.NonceVerification.Recommended
-        $items = CartableService::getArchiveItems($userId, $filters, $page, 20);
+
+        $query_filters              = $filters;
+        $query_filters['date_from'] = self::filterDate( $filters['date_from'] );
+        $query_filters['date_to']   = self::filterDate( $filters['date_to'] );
+
+        $pagination = UIHelper::paginate( self::requestedPage(), CartableService::getArchiveCount( $userId, $query_filters ), self::PER_PAGE );
+        $items      = CartableService::getArchiveItems( $userId, $query_filters, $pagination['page'], self::PER_PAGE );
+        $page_args  = [ 'page' => 'persian-oa-cartable-archive' ];
+        if ( $has_filter ) {
+            $page_args = array_merge(
+                $page_args,
+                array_filter( [ 'date_from' => $query_filters['date_from'], 'date_to' => $query_filters['date_to'], 'category' => $filters['category'], 's' => $filters['search'] ] ),
+                [ 'persian_oa_filter_nonce' => wp_create_nonce( 'persian_oa_filter_archive' ) ]
+            );
+        }
+        $filters['date_from_gregorian'] = $query_filters['date_from'];
+        $filters['date_to_gregorian']   = $query_filters['date_to'];
         
         include PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/cartable/archive.php';
     }
@@ -144,8 +193,9 @@ class CartableController {
         
         $correspondenceId = isset($_POST['correspondence_id']) ? absint(wp_unslash($_POST['correspondence_id'])) : 0;
         $userId = get_current_user_id();
+        $letter = $correspondenceId ? ( new CorrespondenceRepository() )->findById( $correspondenceId ) : null;
         
-        if (!$correspondenceId || !$userId) {
+        if ( ! LetterAccessService::canView( $letter, $userId ) ) {
             wp_send_json_error(['message' => 'داده‌های نامعتبر']);
         }
         
@@ -166,8 +216,9 @@ class CartableController {
         
         $correspondenceId = isset($_POST['correspondence_id']) ? absint(wp_unslash($_POST['correspondence_id'])) : 0;
         $userId = get_current_user_id();
+        $letter = $correspondenceId ? ( new CorrespondenceRepository() )->findById( $correspondenceId ) : null;
         
-        if (!$correspondenceId || !$userId) {
+        if ( ! LetterAccessService::canView( $letter, $userId ) ) {
             wp_send_json_error(['message' => 'داده‌های نامعتبر']);
         }
         
@@ -184,11 +235,10 @@ class CartableController {
      * Handle AJAX - Get unread count
      */
     public function ajaxGetUnreadCount() {
-        $userId = get_current_user_id();
-        
-        $count = CartableService::getInboxCount($userId, true);
-        
-        wp_send_json_success(['count' => $count]);
+        wp_send_json_success([
+            'count'               => CartableService::getInboxCount( get_current_user_id(), true ),
+            'notifications_count' => NotificationService::getUnreadCount( get_current_user_id() ),
+        ]);
     }
     
     /**
@@ -198,11 +248,13 @@ class CartableController {
         $userId = get_current_user_id();
         
         $notifications = NotificationService::getUnread($userId, 10);
-        $count = NotificationService::getUnreadCount($userId);
+        foreach ( $notifications as $notification ) {
+            $notification->open_url = NotificationService::openUrl( (int) $notification->id );
+        }
         
         wp_send_json_success([
             'notifications' => $notifications,
-            'count' => $count
+            'count' => NotificationService::getUnreadCount($userId),
         ]);
     }
     
@@ -222,7 +274,7 @@ class CartableController {
         $result = NotificationService::markAsRead($notificationId, $userId);
         
         if ($result !== false) {
-            wp_send_json_success(['message' => 'با موفقیت انجام شد']);
+            wp_send_json_success(['message' => 'با موفقیت انجام شد', 'count' => NotificationService::getUnreadCount( $userId )]);
         } else {
             wp_send_json_error(['message' => 'خطا در انجام عملیات']);
         }
@@ -255,18 +307,14 @@ class CartableController {
         check_ajax_referer('persian_oa_cartable_nonce', 'nonce');
         
         $correspondenceId = isset($_POST['correspondence_id']) ? absint(wp_unslash($_POST['correspondence_id'])) : 0;
+        $repository       = new CorrespondenceRepository();
+        $letter           = $correspondenceId ? $repository->findById( $correspondenceId ) : null;
         
-        if (!$correspondenceId) {
-            wp_send_json_error(['message' => 'شناسه نامه نامعتبر است']);
+        if ( ! LetterAccessService::canView( $letter, get_current_user_id() ) ) {
+            wp_send_json_error(['message' => 'شما مجوز مشاهده این نامه را ندارید.']);
         }
         
-        // Initialize service
-        $repository = new CorrespondenceRepository();
         $service = new CorrespondenceService($repository);
-        
-        $history = $service->getCirculationHistory($correspondenceId);
-        
-        wp_send_json_success(['history' => $history]);
+        wp_send_json_success(['history' => $service->getCirculationHistory($correspondenceId)]);
     }
 }
-

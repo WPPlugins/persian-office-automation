@@ -1,19 +1,49 @@
 /**
  * Office Automation - Admin Bar Notifications
- * Optional enhancements for the notifications dropdown
+ * Keeps the unread badge in sync while the page stays open.
  */
 (function ($) {
     'use strict';
 
+    var POLL_MS = 60000;
+
     $(function () {
         var $bar = $('#wp-admin-bar-persian-oa-notifications');
-        if (!$bar.length) return;
+        if (!$bar.length || typeof persianOaAdminBar === 'undefined') {
+            return;
+        }
 
-        // Optional: add class when dropdown is hovered for extra styling
         $bar.on('mouseenter', function () {
             $(this).addClass('persian-oa-ab-open');
         }).on('mouseleave', function () {
             $(this).removeClass('persian-oa-ab-open');
         });
+
+        function renderBadge(count) {
+            var $title = $bar.children('.ab-item');
+            var $badge = $title.find('.persian-oa-ab-badge');
+            if (count > 0) {
+                if (!$badge.length) {
+                    $badge = $('<span class="persian-oa-ab-badge"></span>');
+                    $title.find('.persian-oa-ab-icon').after($badge);
+                }
+                $badge.text(Math.min(count, 99));
+            } else {
+                $badge.remove();
+            }
+        }
+
+        function poll() {
+            if (document.hidden) {
+                return;
+            }
+            $.post(persianOaAdminBar.ajaxUrl, { action: 'persian_oa_get_unread_count' }, function (response) {
+                if (response && response.success) {
+                    renderBadge(parseInt(response.data.notifications_count, 10) || 0);
+                }
+            });
+        }
+
+        setInterval(poll, POLL_MS);
     });
 })(jQuery);

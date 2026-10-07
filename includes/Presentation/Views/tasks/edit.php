@@ -11,8 +11,11 @@ use PersianOfficeAutomation\Infrastructure\Repository\TaskRepository;
 
 $taskRepo = new TaskRepository();
 $allTasks = $taskRepo->findAll(100);
+$users    = $users ?? [];
+$errors   = $errors ?? [];
+$estimate_hours = $task->getEstimatedTime() ? round( (int) $task->getEstimatedTime() / 60, 2 ) : '';
 
-// $task object is passed from Controller
+// $task, $users and $errors are passed from TaskController::renderEdit()
 ?>
 
 <div class="persian-oa-wrap">
@@ -30,6 +33,16 @@ $allTasks = $taskRepo->findAll(100);
             </a>
         </div>
     </div>
+
+    <?php if ( ! empty( $errors ) ) : ?>
+        <div class="persian-oa-card persian-oa-mb-4" style="background:#fee;border-right:4px solid #c33;">
+            <ul style="margin:0;padding:16px 36px 16px 16px;color:#c33;">
+                <?php foreach ( $errors as $error ) : ?>
+                    <li><?php echo esc_html( $error ); ?></li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    <?php endif; ?>
 
     <div class="persian-oa-card">
         <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="padding: 32px;">
@@ -49,10 +62,7 @@ $allTasks = $taskRepo->findAll(100);
                     <label class="persian-oa-label required">مسئول انجام</label>
                     <select name="assigned_to" class="persian-oa-select" required>
                         <option value="">انتخاب مسئول انجام...</option>
-                        <?php 
-                        $users = get_users();
-                        foreach ($users as $user): 
-                        ?>
+                        <?php foreach ($users as $user): ?>
                             <option value="<?php echo esc_attr( (string) $user->ID ); ?>" <?php selected( $user->ID, $task->getAssignedTo() ); ?>>
                                 <?php echo esc_html($user->display_name); ?>
                             </option>
@@ -101,7 +111,12 @@ $allTasks = $taskRepo->findAll(100);
                 <!-- تخمین زمان -->
                 <div class="persian-oa-form-group">
                     <label class="persian-oa-label">تخمین زمان (ساعت)</label>
-                    <input type="number" name="estimated_time" class="persian-oa-input" min="0" step="0.5" value="<?php echo esc_attr($task->getEstimatedTime()); ?>">
+                    <input type="number" name="estimated_time" class="persian-oa-input" min="0" step="0.25" value="<?php echo esc_attr( (string) $estimate_hours ); ?>">
+                </div>
+
+                <div class="persian-oa-form-group">
+                    <label class="persian-oa-label">برچسب‌ها</label>
+                    <input type="text" name="tags" class="persian-oa-input" value="<?php echo esc_attr( (string) $task->getTags() ); ?>" placeholder="با کاما جدا کنید">
                 </div>
 
                 <!-- دسته‌بندی -->
@@ -229,20 +244,4 @@ wp_add_inline_style('persian-oa-tasks', '
 .priority-option.urgent input:checked + .badge { background: #fef2f2; color: #ef4444; border-color: #fecaca; }
 ');
 
-wp_add_inline_script('persian-oa-tasks', '
-jQuery(document).ready(function($) {
-    if (typeof SimplePersianDatePicker !== "undefined") {
-        new SimplePersianDatePicker(
-            document.getElementById("deadline-jalali"),
-            document.getElementById("deadline-gregorian"),
-            { defaultToday: false }
-        );
-        new SimplePersianDatePicker(
-            document.getElementById("start-date-jalali"),
-            document.getElementById("start-date-gregorian"),
-            { defaultToday: false }
-        );
-    }
-});
-');
 ?>

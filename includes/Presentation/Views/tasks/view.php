@@ -4,8 +4,11 @@
  * phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
+use PersianOfficeAutomation\Application\Services\AttachmentUploadService;
 use PersianOfficeAutomation\Common\JalaliDate;
 use PersianOfficeAutomation\Common\ProtectedFileHelper;
+use PersianOfficeAutomation\Common\UIHelper;
+use PersianOfficeAutomation\Common\UserDirectory;
 
 // --- Helper Data & Configuration ---
 $statusColors = [
@@ -66,8 +69,21 @@ wp_add_inline_script('persian-oa-admin', "
         status: '" . esc_js( $task->getStatus() ) . "',
         ajaxUrl: '" . esc_js( esc_url( admin_url( 'admin-ajax.php' ) ) ) . "'
     };
-    console.log('OA View: Task Data Initialized', window.oaTaskData);
 ");
+
+$format_minutes = static function ( $minutes ) {
+    $minutes = (int) $minutes;
+    if ( $minutes <= 0 ) {
+        return '—';
+    }
+    $hours = intdiv( $minutes, 60 );
+    $rest  = $minutes % 60;
+    $text  = ( $hours ? $hours . ' ساعت' : '' ) . ( $hours && $rest ? ' و ' : '' ) . ( $rest ? $rest . ' دقیقه' : '' );
+    return JalaliDate::convertNumbers( $text );
+};
+$time_log_total = array_sum( array_map( static function ( $log ) {
+    return (int) $log['duration'];
+}, $timeLogs ?? [] ) );
 ?>
 
 <div class="wrap persian-oa-wrap">
@@ -106,13 +122,16 @@ wp_add_inline_script('persian-oa-admin', "
                         </button>
                     <?php endif; ?>
                     
-                    <a href="<?php echo esc_url( add_query_arg( [ 'action' => 'edit', 'id' => $task->getId() ], admin_url( 'admin.php?page=persian-oa-tasks' ) ) ); ?>" class="persian-oa-btn persian-oa-btn-outline">
+                    <?php if ( $can_edit ) : ?>
+                    <a href="<?php echo esc_url( add_query_arg( [ 'action' => 'edit', 'id' => $task->getId() ], admin_url( 'admin.php?page=persian-oa-tasks' ) ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" title="ویرایش">
                         <span class="dashicons dashicons-edit"></span>
                     </a>
-                    
-                    <button class="persian-oa-btn persian-oa-btn-danger-outline persian-oa-delete-btn">
+                    <?php endif; ?>
+                    <?php if ( $can_delete ) : ?>
+                    <button class="persian-oa-btn persian-oa-btn-danger-outline persian-oa-delete-btn" title="حذف">
                         <span class="dashicons dashicons-trash"></span>
                     </button>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
@@ -133,7 +152,7 @@ wp_add_inline_script('persian-oa-admin', "
                 <span>ایجاد: <?php echo esc_html( JalaliDate::toJalali( $task->getCreatedAt() ) ); ?></span>
             </div>
             
-            <div class="persian-oa-meta-item <?php echo esc_attr( ( strtotime( $task->getDeadline() ) < time() && $task->getStatus() !== 'completed' ) ? 'text-danger' : '' ); ?>">
+            <div class="persian-oa-meta-item <?php echo esc_attr( ( $task->getDeadline() && strtotime( $task->getDeadline() ) < time() && $task->getStatus() !== 'completed' ) ? 'text-danger' : '' ); ?>">
                 <span class="dashicons dashicons-clock"></span>
                 <span>مهلت: <?php echo esc_html( $task->getDeadline() ? JalaliDate::toJalali( $task->getDeadline() ) : 'بدون مهلت' ); ?></span>
             </div>
@@ -161,9 +180,11 @@ wp_add_inline_script('persian-oa-admin', "
             <div class="persian-oa-card">
                 <div class="persian-oa-card-header">
                     <h3><span class="dashicons dashicons-text-page"></span> توضیحات</h3>
+                    <?php if ( $can_edit ) : ?>
                     <button class="persian-oa-btn-icon persian-oa-btn-small" id="persian-oa-edit-desc-btn" title="ویرایش توضیحات">
                         <span class="dashicons dashicons-edit"></span>
                     </button>
+                    <?php endif; ?>
                 </div>
                 <div class="persian-oa-card-body persian-oa-prose" id="persian-oa-desc-content">
                     <?php echo wp_kses_post( wpautop( $task->getDescription() ) ); ?>
@@ -237,6 +258,7 @@ wp_add_inline_script('persian-oa-admin', "
                 <div class="persian-oa-tabs-header">
                     <button class="persian-oa-tab-btn active" data-tab="comments">نظرات (<?php echo esc_html( (string) count( $comments ) ); ?>)</button>
                     <button class="persian-oa-tab-btn" data-tab="attachments">فایل‌ها (<?php echo esc_html( (string) count( $attachments ) ); ?>)</button>
+                    <button class="persian-oa-tab-btn" data-tab="timelogs">زمان‌ها (<?php echo esc_html( (string) count( $timeLogs ?? [] ) ); ?>)</button>
                     <button class="persian-oa-tab-btn" data-tab="history">تاریخچه</button>
                 </div>
                 
@@ -276,7 +298,7 @@ wp_add_inline_script('persian-oa-admin', "
                                 <button type="button" id="persian-oa-upload-trigger" class="persian-oa-tool-btn" title="افزودن فایل">
                                     <span class="dashicons dashicons-paperclip"></span>
                                 </button>
-                                <input type="hidden" id="persian-oa-comment-attachment-url">
+                                <input type="file" id="persian-oa-comment-file" accept="<?php echo esc_attr( AttachmentUploadService::acceptAttribute() ); ?>" style="display:none;">
                                 <span id="persian-oa-attachment-name" style="font-size:12px; color:#666; margin-right:10px;"></span>
                                 <button type="button" id="persian-oa-submit-comment" class="persian-oa-btn persian-oa-btn-primary">ارسال</button>
                             </div>
@@ -307,6 +329,33 @@ wp_add_inline_script('persian-oa-admin', "
                                     </div>
                                 <?php endforeach; ?>
                             </div>
+                        <?php endif; ?>
+                    </div>
+
+                    <!-- Time Logs Tab -->
+                    <div id="tab-timelogs" class="persian-oa-tab-content">
+                        <?php if ( empty( $timeLogs ) ) : ?>
+                            <div class="persian-oa-empty-state">
+                                <span class="dashicons dashicons-clock"></span>
+                                <p>هنوز زمانی ثبت نشده است.</p>
+                            </div>
+                        <?php else : ?>
+                            <p style="margin-top:0;"><strong>مجموع:</strong> <?php echo esc_html( $format_minutes( $time_log_total ) ); ?></p>
+                            <table class="persian-oa-table">
+                                <thead><tr><th>کاربر</th><th>تاریخ</th><th>از</th><th>تا</th><th>مدت</th><th>توضیح</th></tr></thead>
+                                <tbody>
+                                    <?php foreach ( $timeLogs as $log ) : ?>
+                                        <tr>
+                                            <td><?php echo esc_html( UserDirectory::displayName( (int) $log['user_id'] ) ); ?></td>
+                                            <td><?php echo esc_html( JalaliDate::format( $log['start_time'], 'date' ) ); ?></td>
+                                            <td><?php echo esc_html( JalaliDate::convertNumbers( gmdate( 'H:i', strtotime( $log['start_time'] ) ) ) ); ?></td>
+                                            <td><?php echo esc_html( $log['end_time'] ? JalaliDate::convertNumbers( gmdate( 'H:i', strtotime( $log['end_time'] ) ) ) : '—' ); ?></td>
+                                            <td><?php echo esc_html( $format_minutes( (int) $log['duration'] ) ); ?></td>
+                                            <td><?php echo esc_html( (string) $log['description'] ); ?></td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
                         <?php endif; ?>
                     </div>
 
@@ -396,20 +445,22 @@ wp_add_inline_script('persian-oa-admin', "
                         </li>
                         <li>
                             <span class="label">تخمین زمان</span>
-                            <span class="value"><?php echo esc_html( (string) $task->getEstimatedTime() ); ?> ساعت</span>
+                            <span class="value"><?php echo esc_html( $format_minutes( (int) $task->getEstimatedTime() ) ); ?></span>
                         </li>
                         <li>
                             <span class="label">زمان صرف شده</span>
-                            <span class="value"><?php echo esc_html( (string) $task->getSpentTime() ); ?> دقیقه</span>
+                            <span class="value"><?php echo esc_html( $format_minutes( (int) $task->getSpentTime() ) ); ?></span>
                         </li>
                     </ul>
                     
-                    <?php if ($task->getCorrespondenceId()): ?>
+                    <?php if ( ! empty( $related_letter ) ) : ?>
                         <div class="persian-oa-linked-item">
                             <span class="dashicons dashicons-email-alt"></span>
                             <div>
                                 <small>نامه مرتبط</small>
-                                <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-incoming-letters&action=view&id=' . $task->getCorrespondenceId() ) ); ?>">مشاهده نامه</a>
+                                <a href="<?php echo esc_url( UIHelper::letterViewUrl( (string) $related_letter->getType(), (int) $related_letter->getId() ) ); ?>">
+                                    <?php echo esc_html( JalaliDate::convertNumbers( (string) $related_letter->getNumber() ) . ' — ' . $related_letter->getSubject() ); ?>
+                                </a>
                             </div>
                         </div>
                     <?php endif; ?>
@@ -457,12 +508,19 @@ wp_add_inline_script('persian-oa-admin', "
         </div>
         <div class="persian-oa-modal-body">
             <div class="persian-oa-form-group">
-                <label>زمان شروع</label>
-                <input type="datetime-local" id="persian-oa-time-start" class="persian-oa-input">
+                <label>تاریخ</label>
+                <input type="text" id="persian-oa-time-date-jalali" class="persian-oa-input" readonly style="cursor:pointer;background:#fff;">
+                <input type="hidden" id="persian-oa-time-date" value="<?php echo esc_attr( current_time( 'Y-m-d' ) ); ?>">
             </div>
-            <div class="persian-oa-form-group">
-                <label>زمان پایان</label>
-                <input type="datetime-local" id="persian-oa-time-end" class="persian-oa-input">
+            <div class="persian-oa-form-group" style="display:flex;gap:12px;">
+                <div style="flex:1;">
+                    <label>ساعت شروع</label>
+                    <input type="time" id="persian-oa-time-start" class="persian-oa-input">
+                </div>
+                <div style="flex:1;">
+                    <label>ساعت پایان</label>
+                    <input type="time" id="persian-oa-time-end" class="persian-oa-input">
+                </div>
             </div>
             <div class="persian-oa-form-group">
                 <label>توضیحات</label>

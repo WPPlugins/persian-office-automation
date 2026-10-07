@@ -226,6 +226,87 @@ class NotificationService {
     }
     
     /**
+     * Nonce-protected URL that marks the notification read and redirects to its target.
+     */
+    public static function openUrl( int $notificationId ): string {
+        return wp_nonce_url(
+            admin_url( 'admin-post.php?action=persian_oa_open_notification&id=' . $notificationId ),
+            'persian_oa_open_notification_' . $notificationId
+        );
+    }
+
+    /**
+     * @return object|null
+     */
+    public static function getForUser( int $notificationId, int $userId ) {
+        global $wpdb;
+        $table = $wpdb->prefix . 'persian_oa_notifications';
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from prefix.
+        return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d AND user_id = %d", $notificationId, $userId ) );
+    }
+
+    public static function countAll( int $userId ): int {
+        global $wpdb;
+        $table = $wpdb->prefix . 'persian_oa_notifications';
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from prefix.
+        return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE user_id = %d", $userId ) );
+    }
+
+    /**
+     * True when the same notification was already sent to the user within the window (reminder de-duplication).
+     */
+    public static function existsRecent( int $userId, string $type, string $link, int $hours ): bool {
+        global $wpdb;
+        $table = $wpdb->prefix . 'persian_oa_notifications';
+        return (bool) $wpdb->get_var(
+            $wpdb->prepare(
+                // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from prefix.
+                "SELECT 1 FROM {$table} WHERE user_id = %d AND type = %s AND link = %s AND created_at > DATE_SUB(%s, INTERVAL %d HOUR) LIMIT 1",
+                $userId,
+                $type,
+                $link,
+                current_time( 'mysql' ),
+                $hours
+            )
+        );
+    }
+
+    public static function userWantsEmail( int $userId ): bool {
+        $settings = self::getUserSettings( $userId );
+        return ! $settings || ! empty( $settings->notification_email );
+    }
+
+    public static function saveUserEmailPreference( int $userId, bool $enabled ): void {
+        global $wpdb;
+        $table = $wpdb->prefix . 'persian_oa_user_settings';
+        if ( self::getUserSettings( $userId ) ) {
+            $wpdb->update( $table, [ 'notification_email' => $enabled ? 1 : 0 ], [ 'user_id' => $userId ] );
+        } else {
+            $wpdb->insert( $table, [ 'user_id' => $userId, 'notification_email' => $enabled ? 1 : 0 ] );
+        }
+    }
+
+    /**
+     * Persian label for a notification type.
+     */
+    public static function typeLabel( string $type ): string {
+        $labels = [
+            self::TYPE_NEW_LETTER     => 'نامه',
+            self::TYPE_REFERRAL       => 'ارجاع',
+            self::TYPE_DEADLINE       => 'یادآوری مهلت',
+            self::TYPE_APPROVED       => 'تأیید',
+            self::TYPE_REJECTED       => 'رد',
+            self::TYPE_COMMENT        => 'نظر',
+            self::TYPE_ATTACHMENT     => 'پیوست',
+            self::TYPE_TASK_ASSIGNED  => 'وظیفه',
+            self::TYPE_TASK_COMPLETED => 'وظیفه تکمیل‌شده',
+            self::TYPE_MEETING        => 'جلسه',
+            self::TYPE_REQUEST        => 'درخواست',
+        ];
+        return $labels[ $type ] ?? $type;
+    }
+
+    /**
      * Notification type constants
      */
     const TYPE_NEW_LETTER = 'new_letter';

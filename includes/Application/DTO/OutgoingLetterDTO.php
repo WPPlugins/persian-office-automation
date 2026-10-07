@@ -10,6 +10,15 @@ namespace PersianOfficeAutomation\Application\DTO;
 use PersianOfficeAutomation\Common\JalaliDate;
 
 class OutgoingLetterDTO {
+
+    const DELIVERY_METHODS = [
+        'post'     => 'پست',
+        'courier'  => 'پیک',
+        'fax'      => 'فکس',
+        'email'    => 'ایمیل',
+        'in_person'=> 'تحویل حضوری',
+        'portal'   => 'سامانه الکترونیکی',
+    ];
     
     public $id;
     public $number;
@@ -22,6 +31,12 @@ class OutgoingLetterDTO {
     public $priority = 'normal';
     public $status = 'draft';
     public $notes;
+    public $referenceNumber = '';
+    /** @var int[] */
+    public $ccRecipients = [];
+    public $deliveryMethod = '';
+    public $sentAt = '';
+    public $sentAtGregorian = '';
     public $attachments = [];
     
     /**
@@ -29,11 +44,6 @@ class OutgoingLetterDTO {
      */
     public static function fromRequest($data) {
         $dto = new self();
-        
-        $whitelist = [
-            'id', 'letter_number', 'letter_date', 'letter_date_gregorian', 
-            'recipient', 'signer', 'subject', 'content', 'priority', 'notes', 'status'
-        ];
         
         $dto->id = isset($data['id']) ? intval($data['id']) : null;
         
@@ -48,8 +58,14 @@ class OutgoingLetterDTO {
         $dto->content = isset($data['content']) ? wp_kses_post($data['content']) : '';
         $dto->priority = isset($data['priority']) ? sanitize_text_field($data['priority']) : 'normal';
         $dto->notes = isset($data['notes']) ? sanitize_textarea_field($data['notes']) : '';
+        $dto->referenceNumber = isset( $data['reference_number'] ) ? sanitize_text_field( JalaliDate::toEnglishNumbers( (string) $data['reference_number'] ) ) : '';
+        $dto->ccRecipients = isset( $data['cc_recipients'] ) && is_array( $data['cc_recipients'] ) ? array_values( array_filter( array_map( 'intval', $data['cc_recipients'] ) ) ) : [];
+        $method = isset( $data['delivery_method'] ) ? sanitize_key( $data['delivery_method'] ) : '';
+        $dto->deliveryMethod = isset( self::DELIVERY_METHODS[ $method ] ) ? $method : '';
+        $dto->sentAt = isset( $data['sent_at'] ) ? sanitize_text_field( $data['sent_at'] ) : '';
+        $sentGregorian = isset( $data['sent_at_gregorian'] ) ? sanitize_text_field( $data['sent_at_gregorian'] ) : '';
+        $dto->sentAtGregorian = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $sentGregorian ) ? $sentGregorian : '';
         
-        // Status logic handled in controller usually, but can be set here if passed
         if (isset($data['status'])) {
             $dto->status = sanitize_text_field($data['status']);
         }
@@ -74,6 +90,10 @@ class OutgoingLetterDTO {
         if (empty($this->recipient)) {
             $errors['recipient'] = 'گیرنده نامه الزامی است.';
         }
+
+        if ( empty( $this->signer ) ) {
+            $errors['signer'] = 'امضاکننده نامه الزامی است.';
+        }
         
         if (empty($this->subject)) {
             $errors['subject'] = 'موضوع نامه الزامی است.';
@@ -86,4 +106,3 @@ class OutgoingLetterDTO {
         return $errors;
     }
 }
-

@@ -63,7 +63,7 @@ class AdminBarNotifications {
 		} else {
 			foreach ( $notifications as $n ) {
 				$itemTitle = $this->buildNotificationItemTitle( $n );
-				$href = ! empty( $n->link ) ? admin_url( $n->link ) : admin_url( 'admin.php?page=persian-oa-cartable-inbox' );
+				$href = NotificationService::openUrl( (int) $n->id );
 				$wp_admin_bar->add_node( [
 					'parent' => self::NODE_ID,
 					'id'     => 'persian-oa-notification-' . (int) $n->id,
@@ -79,7 +79,7 @@ class AdminBarNotifications {
 		}
 
 		// Footer: View all + Mark all read
-		$viewAllUrl = admin_url( 'admin.php?page=persian-oa-cartable-inbox' );
+		$viewAllUrl = admin_url( 'admin.php?page=persian-oa-notifications' );
 		$redirect = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : $viewAllUrl;
 		$markAllUrl = wp_nonce_url(
 			admin_url( 'admin-ajax.php?action=persian_oa_mark_all_notifications_read&redirect=' . rawurlencode( $redirect ) ),
@@ -90,7 +90,7 @@ class AdminBarNotifications {
 		$wp_admin_bar->add_node( [
 			'parent' => self::NODE_ID,
 			'id'     => 'persian-oa-notifications-view-all',
-			'title'  => '<span class="persian-oa-ab-footer-link">📥 مشاهده صندوق ورودی</span>',
+			'title'  => '<span class="persian-oa-ab-footer-link">🔔 همه اعلان‌ها</span>',
 			'href'   => $viewAllUrl,
 			'meta'   => [ 'class' => 'persian-oa-ab-footer', 'html' => true ],
 		] );

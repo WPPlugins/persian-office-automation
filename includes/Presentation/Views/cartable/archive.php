@@ -36,11 +36,11 @@ use PersianOfficeAutomation\Common\Constants;
                 <input type="text" name="s" class="persian-oa-input" placeholder="🔍 جستجو..." 
                        value="<?php echo esc_attr($filters['search'] ?? ''); ?>" style="flex: 1; min-width: 200px;">
                 
-                <input type="text" name="date_from" class="persian-oa-input jalali-datepicker" placeholder="از تاریخ" 
-                       value="<?php echo esc_attr($filters['date_from'] ?? ''); ?>" style="width: 150px;">
-                
-                <input type="text" name="date_to" class="persian-oa-input jalali-datepicker" placeholder="تا تاریخ" 
-                       value="<?php echo esc_attr($filters['date_to'] ?? ''); ?>" style="width: 150px;">
+                <input type="text" id="archive-date-from-jalali" class="persian-oa-input" placeholder="از تاریخ" readonly style="width: 150px; cursor:pointer; background:#fff;">
+                <input type="hidden" id="archive-date-from" name="date_from" value="<?php echo esc_attr( $filters['date_from_gregorian'] ?? '' ); ?>">
+
+                <input type="text" id="archive-date-to-jalali" class="persian-oa-input" placeholder="تا تاریخ" readonly style="width: 150px; cursor:pointer; background:#fff;">
+                <input type="hidden" id="archive-date-to" name="date_to" value="<?php echo esc_attr( $filters['date_to_gregorian'] ?? '' ); ?>">
                 
                 <select name="category" class="persian-oa-input" style="width: 150px;">
                     <option value="">همه دسته‌ها</option>
@@ -96,22 +96,25 @@ use PersianOfficeAutomation\Common\Constants;
                                     <td><?php echo esc_html($item->archive_code ?: '-'); ?></td>
                                     <td><?php echo $item->letter_date ? esc_html( JalaliDate::format( $item->letter_date, 'date' ) ) : esc_html( '-' ); ?></td>
                                     <td>
-                                        <?php
-                                        $viewPage = ( ! empty( $item->type ) && $item->type === 'outgoing' ) ? 'persian-oa-outgoing' : ( ( ! empty( $item->type ) && $item->type === 'internal' ) ? 'persian-oa-internal' : 'persian-oa-incoming-letters' );
-                                        $viewUrl = admin_url( 'admin.php?page=' . $viewPage . '&action=view&id=' . absint( $item->id ) );
-                                        if ( 'persian-oa-internal' === $viewPage ) {
-                                            $viewUrl = wp_nonce_url( $viewUrl, 'persian_oa_internal_view' );
-                                        }
-                                        ?>
-                                        <a href="<?php echo esc_url( $viewUrl ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="padding: 6px 12px; font-size: 13px;">👁️ مشاهده</a>
+                                        <a href="<?php echo esc_url( UIHelper::letterViewUrl( (string) $item->type, (int) $item->id ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="padding: 6px 12px; font-size: 13px;">👁️ مشاهده</a>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
+                <?php UIHelper::renderPagination( (int) $pagination['page'], (int) $pagination['total_pages'], $page_args ); ?>
             <?php endif; ?>
         </div>
     </div>
 </div>
+<?php
+wp_add_inline_script(
+    'persian-oa-admin',
+    "document.addEventListener('DOMContentLoaded', function () {
+        if (typeof SimplePersianDatePicker === 'undefined') { return; }
+        new SimplePersianDatePicker(document.getElementById('archive-date-from-jalali'), document.getElementById('archive-date-from'), { defaultToday: false });
+        new SimplePersianDatePicker(document.getElementById('archive-date-to-jalali'), document.getElementById('archive-date-to'), { defaultToday: false });
+    });"
+);
 

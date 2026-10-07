@@ -11,6 +11,7 @@
 
 namespace PersianOfficeAutomation\Application\Services;
 
+use PersianOfficeAutomation\Common\JalaliDate;
 use PersianOfficeAutomation\Common\SettingsHelper;
 use PersianOfficeAutomation\Domain\Entity\Meeting;
 use PersianOfficeAutomation\Domain\Entity\Task;
@@ -42,6 +43,7 @@ class CronService {
 	public static function run(): void {
 		$advanced = SettingsHelper::getAdvanced();
 		NotificationService::cleanOldNotifications( (int) $advanced['notification_retention_days'] );
+		self::sendDeadlineReminders();
 
 		if ( SettingsHelper::recurrenceEnabled() ) {
 			self::spawnRecurringTasks();
@@ -191,6 +193,66 @@ class CronService {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Remind owners of letters, referrals and tasks that are due within a day or overdue (up to a week).
+	 * Each item is reminded at most once per run window.
+	 */
+	private static function sendDeadlineReminders(): void {
+		global $wpdb;
+		$now     = current_time( 'mysql' );
+		$prefix  = $wpdb->prefix . 'persian_oa_';
+		$window  = 'BETWEEN DATE_SUB(%s, INTERVAL 7 DAY) AND DATE_ADD(%s, INTERVAL 1 DAY)';
+
+		$letters = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, type, subject, deadline, primary_recipient AS user_id FROM {$prefix}correspondence
+				 WHERE primary_recipient > 0 AND replied_at IS NULL AND deadline {$window}
+				   AND status IN ('pending', 'sent', 'read') LIMIT 200",
+				$now,
+				$now
+			)
+		);
+		$referrals = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT c.id, c.type, c.subject, r.deadline, r.to_user AS user_id FROM {$prefix}referrals r
+				 JOIN {$prefix}correspondence c ON c.id = r.correspondence_id
+				 WHERE r.status = 'pending' AND r.deadline {$window} LIMIT 200",
+				$now,
+				$now
+			)
+		);
+		foreach ( array_merge( (array) $letters, (array) $referrals ) as $row ) {
+			$link = 'admin.php?page=' . ( $row->type === 'internal' ? 'persian-oa-internal' : ( $row->type === 'outgoing' ? 'persian-oa-outgoing' : 'persian-oa-incoming-letters' ) ) . '&action=view&id=' . (int) $row->id;
+			self::remind( (int) $row->user_id, 'مهلت پاسخ نامه', 'نامه «' . $row->subject . '»', (string) $row->deadline, $link );
+		}
+
+		$tasks = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, title, deadline, assigned_to FROM {$prefix}tasks
+				 WHERE assigned_to > 0 AND status <> 'completed' AND deadline {$window} LIMIT 200",
+				$now,
+				$now
+			)
+		);
+		foreach ( (array) $tasks as $task ) {
+			self::remind( (int) $task->assigned_to, 'مهلت وظیفه', 'وظیفه «' . $task->title . '»', (string) $task->deadline, 'admin.php?page=persian-oa-tasks&action=view&id=' . (int) $task->id );
+		}
+	}
+
+	private static function remind( int $userId, string $title, string $subject, string $deadline, string $link ): void {
+		if ( $userId <= 0 || NotificationService::existsRecent( $userId, NotificationService::TYPE_DEADLINE, $link, 20 ) ) {
+			return;
+		}
+		$overdue = strtotime( $deadline ) < strtotime( current_time( 'mysql' ) );
+		NotificationService::create(
+			$userId,
+			NotificationService::TYPE_DEADLINE,
+			$overdue ? $title . ' گذشته است' : $title . ' نزدیک است',
+			$subject . ( $overdue ? ' از مهلت گذشته است: ' : ' تا ' ) . JalaliDate::format( $deadline, 'date' ) . ( $overdue ? '' : ' مهلت دارد.' ),
+			$link
+		);
 	}
 
 	private static function intervalSpec( string $pattern ): string {

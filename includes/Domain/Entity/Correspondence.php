@@ -37,6 +37,8 @@ class Correspondence {
     private $repliedAt;
     private $replyContent;
     private $actionType;
+    private $deliveryMethod;
+    private $sentAt;
     private $tags;
     private $keywords;
     private $notes;
@@ -74,6 +76,8 @@ class Correspondence {
     public function getRepliedAt() { return $this->repliedAt; }
     public function getReplyContent() { return $this->replyContent; }
     public function getActionType() { return $this->actionType; }
+    public function getDeliveryMethod() { return $this->deliveryMethod; }
+    public function getSentAt() { return $this->sentAt; }
     public function getTags() { return $this->tags; }
     public function getKeywords() { return $this->keywords; }
     public function getNotes() { return $this->notes; }
@@ -111,6 +115,8 @@ class Correspondence {
     public function setRepliedAt($repliedAt) { $this->repliedAt = $repliedAt; }
     public function setReplyContent($replyContent) { $this->replyContent = $replyContent; }
     public function setActionType($actionType) { $this->actionType = $actionType; }
+    public function setDeliveryMethod($deliveryMethod) { $this->deliveryMethod = $deliveryMethod; }
+    public function setSentAt($sentAt) { $this->sentAt = $sentAt; }
     public function setTags($tags) { $this->tags = $tags; }
     public function setKeywords($keywords) { $this->keywords = $keywords; }
     public function setNotes($notes) { $this->notes = $notes; }
@@ -152,6 +158,8 @@ class Correspondence {
             'replied_at' => $this->repliedAt,
             'reply_content' => $this->replyContent,
             'action_type' => $this->actionType,
+            'delivery_method' => $this->deliveryMethod,
+            'sent_at' => $this->sentAt,
             'tags' => $this->tags,
             'keywords' => $this->keywords,
             'notes' => $this->notes,
@@ -196,6 +204,8 @@ class Correspondence {
         if (isset($data['replied_at'])) $entity->setRepliedAt($data['replied_at']);
         if (isset($data['reply_content'])) $entity->setReplyContent($data['reply_content']);
         if (isset($data['action_type'])) $entity->setActionType($data['action_type']);
+        if (isset($data['delivery_method'])) $entity->setDeliveryMethod($data['delivery_method']);
+        if (isset($data['sent_at'])) $entity->setSentAt($data['sent_at']);
         if (isset($data['tags'])) $entity->setTags($data['tags']);
         if (isset($data['keywords'])) $entity->setKeywords($data['keywords']);
         if (isset($data['notes'])) $entity->setNotes($data['notes']);

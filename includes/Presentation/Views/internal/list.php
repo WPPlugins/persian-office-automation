@@ -24,7 +24,11 @@ $message = isset( $message ) ? (string) $message : '';
         </div>
     <?php elseif ($message === 'draft_saved'): ?>
         <div class="persian-oa-alert persian-oa-alert-info" style="margin-bottom: 20px;">
-            پیش‌نویس با موفقیت ذخیره شد. از تب «ارسال شده» می‌توانید بعداً آن را ارسال کنید.
+            پیش‌نویس ذخیره شد. از تب «پیش‌نویس‌ها» می‌توانید آن را ویرایش و ارسال کنید.
+        </div>
+    <?php elseif ($message === 'deleted'): ?>
+        <div class="persian-oa-alert persian-oa-alert-success" style="margin-bottom: 20px;">
+            نامه حذف شد.
         </div>
     <?php endif; ?>
 
@@ -67,6 +71,13 @@ $message = isset( $message ) ? (string) $message : '';
                 <span class="persian-oa-internal-tab-indicator"></span>
             <?php endif; ?>
         </a>
+        <a href="?page=persian-oa-internal&tab=drafts" class="persian-oa-internal-tab <?php echo esc_attr( ( $activeTab === 'drafts' ) ? 'active' : '' ); ?>">
+            <span class="persian-oa-internal-tab-icon">📝</span>
+            <span class="persian-oa-internal-tab-label">پیش‌نویس‌ها<?php echo $draft_count ? ' (' . esc_html( JalaliDate::convertNumbers( (string) $draft_count ) ) . ')' : ''; ?></span>
+            <?php if ($activeTab === 'drafts'): ?>
+                <span class="persian-oa-internal-tab-indicator"></span>
+            <?php endif; ?>
+        </a>
     </div>
 
     <!-- Filters -->
@@ -106,8 +117,11 @@ $message = isset( $message ) ? (string) $message : '';
                     $recipient = get_userdata($letter->getPrimaryRecipient());
                     $recipientName = $recipient ? $recipient->display_name : 'کاربر ناشناس';
                     
-                    $targetName = ($activeTab === 'sent') ? $recipientName : $senderName;
-                    $targetLabel = ($activeTab === 'sent') ? 'گیرنده:' : 'فرستنده:';
+                    $targetName = ($activeTab !== 'inbox') ? $recipientName : $senderName;
+                    $targetLabel = ($activeTab !== 'inbox') ? 'گیرنده:' : 'فرستنده:';
+                    $itemUrl = $letter->getStatus() === 'draft'
+                        ? admin_url( 'admin.php?page=persian-oa-internal&action=edit&id=' . $letter->getId() )
+                        : UIHelper::letterViewUrl( 'internal', (int) $letter->getId() );
                     
                     $priorityIcons = [
                         'low' => '🟢',
@@ -117,7 +131,7 @@ $message = isset( $message ) ? (string) $message : '';
                     ];
                     $priorityIcon = $priorityIcons[$letter->getPriority()] ?? '⚪';
                 ?>
-                    <div class="persian-oa-list-item" onclick="location.href='<?php echo esc_js( esc_url( wp_nonce_url( admin_url( 'admin.php?page=persian-oa-internal&action=view&id=' . $letter->getId() ), 'persian_oa_internal_view' ) ) ); ?>'">
+                    <div class="persian-oa-list-item" onclick="location.href='<?php echo esc_js( esc_url( $itemUrl ) ); ?>'">
                         <div class="persian-oa-list-item-content">
                             <div class="persian-oa-list-item-header">
                                 <h3 class="persian-oa-list-item-title">
@@ -147,6 +161,7 @@ $message = isset( $message ) ? (string) $message : '';
                     </div>
                 <?php endforeach; ?>
             </div>
+            <?php UIHelper::renderPagination( (int) $pagination['page'], (int) $pagination['total_pages'], $page_args ); ?>
         <?php endif; ?>
     </div>
 </div>

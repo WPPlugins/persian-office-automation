@@ -7,16 +7,22 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 use PersianOfficeAutomation\Common\JalaliDate;
 use PersianOfficeAutomation\Common\UIHelper;
 use PersianOfficeAutomation\Common\Constants;
+use PersianOfficeAutomation\Application\Services\LetterAccessService;
+use PersianOfficeAutomation\Domain\Entity\Correspondence;
+use PersianOfficeAutomation\Presentation\Controllers\LetterActionController;
 
-// $incoming_message, $letters, $total, $incoming_status_filter, $incoming_search_value, $incoming_priority_filter set by controller.
+// $incoming_message, $letters, $total, $pagination, $page_args, filters and $current_user_id set by controller.
 if ( ! isset( $incoming_priority_filter ) ) {
 	$incoming_priority_filter = '';
 }
 
-if ( $incoming_message === 'success' ) {
-	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static markup, no user input.
-	echo '<div class="persian-oa-card persian-oa-mb-4" style="background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%); border-right: 4px solid #10b981; animation: fadeInUp 0.6s;">';
-	echo '<div style="padding: 20px;"><strong style="color: #065f46;">✅ عملیات موفق:</strong> <span style="color: #047857;">نامه با موفقیت ذخیره شد.</span></div>';
+$incoming_flash = [
+	'success' => 'نامه با موفقیت ذخیره شد.',
+	'deleted' => 'نامه حذف شد.',
+];
+if ( isset( $incoming_flash[ $incoming_message ] ) ) {
+	echo '<div class="persian-oa-card persian-oa-mb-4" style="background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%); border-right: 4px solid #10b981;">';
+	echo '<div style="padding: 20px;"><strong style="color: #065f46;">✅</strong> <span style="color: #047857;">' . esc_html( $incoming_flash[ $incoming_message ] ) . '</span></div>';
 	echo '</div>';
 }
 ?>
@@ -59,7 +65,7 @@ if ( $incoming_message === 'success' ) {
                     <label style="display: block; font-size: 14px; font-weight: 600; color: var(--persian-oa-gray-700); margin-bottom: 8px;">
                         🔍 جستجو
                     </label>
-                    <input type="text" name="s" class="persian-oa-input" placeholder="موضوع یا شماره نامه..." value="<?php echo esc_attr( $incoming_search_value ); ?>">
+                    <input type="text" name="s" class="persian-oa-input" placeholder="موضوع، شماره، فرستنده، عطف، برچسب..." value="<?php echo esc_attr( $incoming_search_value ); ?>">
                 </div>
 
                 <div>
@@ -72,6 +78,7 @@ if ( $incoming_message === 'success' ) {
                         <option value="pending" <?php selected( $incoming_status_filter, 'pending' ); ?>>در انتظار</option>
                         <option value="approved" <?php selected( $incoming_status_filter, 'approved' ); ?>>تایید شده</option>
                         <option value="rejected" <?php selected( $incoming_status_filter, 'rejected' ); ?>>رد شده</option>
+                        <option value="archived" <?php selected( $incoming_status_filter, 'archived' ); ?>>بایگانی شده</option>
                     </select>
                 </div>
 
@@ -99,17 +106,20 @@ if ( $incoming_message === 'success' ) {
     <?php if (!empty($letters)) { ?>
         <div style="display: grid; gap: 20px;">
             <?php foreach ($letters as $letter) { 
+                $letter_entity = Correspondence::fromArray( (array) $letter );
                 $statusColors = [
                     'pending' => 'warning',
                     'approved' => 'success',
                     'rejected' => 'danger',
-                    'draft' => 'primary'
+                    'draft' => 'primary',
+                    'archived' => 'secondary'
                 ];
                 $statusLabels = [
                     'pending' => 'در انتظار پاسخ',
                     'approved' => 'تایید و پاسخ داده شده',
                     'rejected' => 'رد شده',
-                    'draft' => 'پیش‌نویس'
+                    'draft' => 'پیش‌نویس',
+                    'archived' => 'بایگانی شده'
                 ];
                 $priorityIcons = [
                     'low' => '🟢',
@@ -161,14 +171,17 @@ if ( $incoming_message === 'success' ) {
                             </div>
                             
                             <div style="display: flex; gap: 8px;">
-                                <?php if (current_user_can('persian_oa_view_letter') || current_user_can('manage_options')) { ?>
                                 <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-incoming-letters&action=view&id=' . absint( $letter->id ) ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="padding: 10px 16px; font-size: 14px;">
                                     👁️ مشاهده
                                 </a>
-                                <?php } ?>
-                                <?php if ( current_user_can( 'persian_oa_edit_letter' ) || current_user_can( 'manage_options' ) ) { ?>
+                                <?php if ( LetterAccessService::canEdit( $letter_entity, $current_user_id ) ) { ?>
                                 <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-incoming-letters&action=edit&id=' . absint( $letter->id ) ) ); ?>" class="persian-oa-btn persian-oa-btn-primary" style="padding: 10px 16px; font-size: 14px;">
                                     ✏️ ویرایش
+                                </a>
+                                <?php } ?>
+                                <?php if ( LetterAccessService::canDelete( $letter_entity, $current_user_id ) ) { ?>
+                                <a href="<?php echo esc_url( LetterActionController::deleteUrl( (int) $letter->id ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="padding: 10px 16px; font-size: 14px; color: #dc2626; border-color: #dc2626;" onclick="return confirm('آیا از حذف این نامه و پیوست‌هایش اطمینان دارید؟');">
+                                    🗑️ حذف
                                 </a>
                                 <?php } ?>
                             </div>
@@ -176,14 +189,15 @@ if ( $incoming_message === 'success' ) {
                         
                         <?php if (!empty($letter->description)) { ?>
                             <div style="padding: 16px; background: var(--persian-oa-gray-50); border-radius: 12px; font-size: 15px; color: var(--persian-oa-gray-700); line-height: 1.6;">
-                                <?php echo wp_kses_post(substr($letter->description, 0, 200)); ?>
-                                <?php if ( strlen( $letter->description ) > 200 ) echo esc_html( '...' ); ?>
+                                <?php echo esc_html( mb_substr( (string) $letter->description, 0, 200 ) ); ?>
+                                <?php if ( mb_strlen( (string) $letter->description ) > 200 ) echo esc_html( '...' ); ?>
                             </div>
                         <?php } ?>
                     </div>
                 </div>
             <?php } ?>
         </div>
+        <?php UIHelper::renderPagination( (int) $pagination['page'], (int) $pagination['total_pages'], $page_args ); ?>
     <?php } else { ?>
         <div class="persian-oa-card">
             <div style="padding: 80px; text-align: center;">

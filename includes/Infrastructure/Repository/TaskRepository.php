@@ -116,10 +116,49 @@ class TaskRepository implements TaskRepositoryInterface {
         return array_map( [ Task::class, 'fromArray' ], $results );
     }
 
+    /**
+     * Delete a task with its comments, logs, time logs and dependency links.
+     * Subtasks are detached (parent cleared) rather than deleted.
+     */
     public function delete($id) {
         global $wpdb;
-        // Table from prefix. phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
+        $id = (int) $id;
+        $wpdb->delete( $this->tableComments, [ 'task_id' => $id ] );
+        $wpdb->delete( $this->tableLogs, [ 'task_id' => $id ] );
+        $wpdb->delete( $this->tableTimeLogs, [ 'task_id' => $id ] );
+        $wpdb->delete( $this->tableDependencies, [ 'task_id' => $id ] );
+        $wpdb->delete( $this->tableDependencies, [ 'dependency_id' => $id ] );
+        $wpdb->query( $wpdb->prepare( "UPDATE {$this->table} SET parent_id = NULL WHERE parent_id = %d", $id ) );
         return $wpdb->delete($this->table, ['id' => $id]);
+    }
+
+    /**
+     * @return string[] Stored attachment paths of the task's comments.
+     */
+    public function getCommentAttachmentPaths( $taskId ) {
+        global $wpdb;
+        $paths = $wpdb->get_col( $wpdb->prepare( "SELECT file_attachment FROM {$this->tableComments} WHERE task_id = %d AND file_attachment IS NOT NULL AND file_attachment <> ''", $taskId ) );
+        return is_array( $paths ) ? $paths : [];
+    }
+
+    /**
+     * @param int[] $userIds
+     * @return Task[]
+     */
+    public function findByAssignees( array $userIds ) {
+        global $wpdb;
+        $userIds = array_values( array_filter( array_map( 'intval', $userIds ) ) );
+        if ( empty( $userIds ) ) {
+            return [];
+        }
+        $placeholders = implode( ',', array_fill( 0, count( $userIds ), '%d' ) );
+        $results      = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$this->table} WHERE assigned_to IN ({$placeholders}) ORDER BY created_at DESC", $userIds ), ARRAY_A );
+        return array_map( [ Task::class, 'fromArray' ], $results ?: [] );
+    }
+
+    public function removeDependencies( $taskId ) {
+        global $wpdb;
+        return $wpdb->delete( $this->tableDependencies, [ 'task_id' => (int) $taskId ] );
     }
 
     public function findAll($limit = 50, $offset = 0) {

@@ -10,7 +10,6 @@
         init: function() {
             this.bindEvents();
             this.initAnimations();
-            this.initDatePicker();
             this.initCirculationModal();
         },
 
@@ -98,158 +97,6 @@
             });
         },
 
-        // Initialize Persian Date Picker
-        initDatePicker: function() {
-            if (typeof $.fn.persianDatepicker === 'undefined') {
-                console.warn('Persian Date Picker not loaded');
-                return;
-            }
-
-            // Initialize all jalali datepickers
-            $('.jalali-datepicker').each(function() {
-                const $input = $(this);
-                const targetId = $input.attr('id');
-                const gregorianFieldId = targetId.replace('-jalali', '-gregorian');
-                
-                $input.persianDatepicker({
-                    format: 'YYYY/MM/DD',
-                    initialValue: $input.val() !== '' ? true : false,
-                    initialValueType: 'persian',
-                    autoClose: true,
-                    calendar: {
-                        persian: {
-                            locale: 'fa',
-                            showHint: true,
-                            leapYearMode: 'algorithmic'
-                        }
-                    },
-                    navigator: {
-                        enabled: true,
-                        scroll: {
-                            enabled: true
-                        },
-                        text: {
-                            btnNextText: '<',
-                            btnPrevText: '>'
-                        }
-                    },
-                    toolbox: {
-                        enabled: true,
-                        calendarSwitch: {
-                            enabled: false
-                        },
-                        todayButton: {
-                            enabled: true,
-                            text: {
-                                fa: 'امروز'
-                            }
-                        },
-                        submitButton: {
-                            enabled: true,
-                            text: {
-                                fa: 'تایید'
-                            }
-                        }
-                    },
-                    dayPicker: {
-                        enabled: true,
-                        titleFormat: 'YYYY MMMM'
-                    },
-                    timePicker: {
-                        enabled: false
-                    },
-                    onSelect: function(unix) {
-                        // Convert Persian date to Gregorian
-                        if (typeof persianDate !== 'undefined') {
-                            const pd = new persianDate(unix);
-                            const gregorianDate = pd.toCalendar('gregorian').format('YYYY-MM-DD');
-                            $('#' + gregorianFieldId).val(gregorianDate);
-                        }
-                    },
-                    observer: true,
-                    altField: '#' + gregorianFieldId,
-                    altFormat: 'YYYY-MM-DD',
-                    altFieldFormatter: function(unix) {
-                        if (typeof persianDate !== 'undefined') {
-                            const pd = new persianDate(unix);
-                            return pd.toCalendar('gregorian').format('YYYY-MM-DD');
-                        }
-                        return '';
-                    }
-                });
-            });
-
-            // Legacy single datepicker support
-            if ($('#jalali-datepicker').length && !$('#jalali-datepicker').hasClass('jalali-datepicker')) {
-                $('#jalali-datepicker').persianDatepicker({
-                    format: 'YYYY/MM/DD',
-                    initialValue: true,
-                    initialValueType: 'persian',
-                    autoClose: true,
-                    calendar: {
-                        persian: {
-                            locale: 'fa',
-                            showHint: true,
-                            leapYearMode: 'algorithmic'
-                        }
-                    },
-                    navigator: {
-                        enabled: true,
-                        scroll: {
-                            enabled: true
-                        },
-                        text: {
-                            btnNextText: '<',
-                            btnPrevText: '>'
-                        }
-                    },
-                    toolbox: {
-                        enabled: true,
-                        calendarSwitch: {
-                            enabled: false
-                        },
-                        todayButton: {
-                            enabled: true,
-                            text: {
-                                fa: 'امروز'
-                            }
-                        },
-                        submitButton: {
-                            enabled: true,
-                            text: {
-                                fa: 'تایید'
-                            }
-                        }
-                    },
-                    dayPicker: {
-                        enabled: true,
-                        titleFormat: 'YYYY MMMM'
-                    },
-                    timePicker: {
-                        enabled: false
-                    },
-                    onSelect: function(unix) {
-                        // Convert Persian date to Gregorian
-                        if (typeof persianDate !== 'undefined') {
-                            const pd = new persianDate(unix);
-                            const gregorianDate = pd.toCalendar('gregorian').format('YYYY-MM-DD');
-                            $('#gregorian-date').val(gregorianDate);
-                        }
-                    },
-                    observer: true,
-                    altField: '#gregorian-date',
-                    altFormat: 'YYYY-MM-DD',
-                    altFieldFormatter: function(unix) {
-                        if (typeof persianDate !== 'undefined') {
-                            const pd = new persianDate(unix);
-                            return pd.toCalendar('gregorian').format('YYYY-MM-DD');
-                        }
-                        return '';
-                    }
-                });
-            }
-        },
-
         // Notification system
         notify: function(message, type = 'success') {
             const colors = {
@@ -286,185 +133,69 @@
         }
     };
 
-    // Global view circulation function
+    // Circulation graph (letter flow between users)
     window.viewCirculation = function(id) {
-        if (event) event.stopPropagation();
-        
         openModal('circulationModal');
         $('#circulationContent').html('<div style="padding:40px;">در حال بارگذاری اطلاعات...</div>');
-        
-        // Fetch data
+
         $.post(persianOaData.ajaxUrl, {
             action: 'persian_oa_get_circulation_history',
             nonce: persianOaData.cartable_nonce,
             correspondence_id: id
         }, function(response) {
             if (response.success) {
-                renderMermaidGraph(response.data.history);
+                renderCirculationGraph(response.data.history);
             } else {
-                $('#circulationContent').html('<div style="color:red; padding:20px;">' + (response.data.message || 'خطا در دریافت اطلاعات') + '</div>');
+                $('#circulationContent').empty().append($('<div style="color:red; padding:20px;"></div>').text((response.data && response.data.message) || 'خطا در دریافت اطلاعات'));
             }
         }).fail(function() {
             $('#circulationContent').html('<div style="color:red; padding:20px;">خطا در ارتباط با سرور</div>');
         });
     };
 
-    function renderMermaidGraph(history) {
+    // Mermaid labels must not contain quotes, brackets or markup from user input.
+    function mermaidText(value, maxLength) {
+        let text = String(value || '').replace(/["'`<>\[\]{}()|#;]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (maxLength && text.length > maxLength) {
+            text = text.substring(0, maxLength) + '…';
+        }
+        return text;
+    }
+
+    function renderCirculationGraph(history) {
         if (!history || history.length === 0) {
             $('#circulationContent').html('<div style="padding:40px;">گردشی برای این نامه ثبت نشده است.</div>');
             return;
         }
 
-        let graphDefinition = 'graph TD\n';
-        graphDefinition += 'classDef default fill:#f9f9f9,stroke:#333,stroke-width:2px;\n';
-        graphDefinition += 'classDef active fill:#e1f5fe,stroke:#01579b,stroke-width:2px;\n';
-        
-        // Build graph
-        let nodes = new Set();
-        let edges = [];
-        
-        history.forEach((item, index) => {
-            const date = new Date(item.timestamp).toLocaleDateString('fa-IR');
-            
-            if (item.type === 'created') {
-                const nodeId = `N${index}`;
-                const label = `${item.user_name}<br/>${date}<br/>(ایجاد)`;
-                graphDefinition += `${nodeId}["${label}"]\n`;
-                nodes.add(nodeId);
-            } else if (item.type === 'referral') {
-                const sourceId = `U${item.user_id}`; // Simplified node ID logic might be needed
-                const targetId = `U${item.target_id}`;
-                
-                // Using simple sequential nodes for better visualization of flow over time
-                const fromNode = `N${index}_F`;
-                const toNode = `N${index}_T`;
-                
-                // Better approach: Node per Step
-                // We'll just list events in sequence
-            }
-        });
-
-        // Re-thinking graph strategy:
-        // Since referrals can go back and forth, a simple flow might be better represented by
-        // User A -> User B -> User C
-        
-        // Let's build a sequence based graph
-        // Node format: [Name]
-        
+        // One node per step keeps back-and-forth referrals readable as a timeline.
         let graph = 'graph TD\n';
-        graph += '%% Styles\n';
-        graph += 'classDef start fill:#d1fae5,stroke:#059669,stroke-width:2px;\n';
-        graph += 'classDef process fill:#eff6ff,stroke:#3b82f6,stroke-width:1px;\n';
-        
-        let prevNode = null;
-        
-        history.forEach((item, i) => {
-            const date = new Date(item.timestamp).toLocaleDateString('fa-IR');
-            const time = new Date(item.timestamp).toLocaleTimeString('fa-IR', {hour: '2-digit', minute:'2-digit'});
-            const nodeId = `node_${i}`;
-            
-            let label = '';
-            let style = 'process';
-            
-            if (item.type === 'created') {
-                label = `<b>${item.user_name}</b><br/>ایجاد نامه<br/>${date} ${time}`;
-                style = 'start';
-                graph += `${nodeId}("${label}"):::${style}\n`;
-                prevNode = nodeId;
-            } else if (item.type === 'referral') {
-                // If it's a referral, we show the sender (if not previous node) and receiver
-                
-                // But actually, the "flow" is from sender to receiver.
-                // The previous node was the sender (or the one who held the letter).
-                
-                // Let's make it simpler: Each event is a transition.
-                // But Mermaid needs Nodes and Edges.
-                // Nodes = Users. Edges = Actions.
-                
-                // Unique User Nodes
-                // This can get messy if A sends to B, B sends to A.
-                // Flowchart TD handles it well.
-                
-                const senderId = `user_${item.user_id}`;
-                const receiverId = `user_${item.target_id}`;
-                
-                // Add nodes definitions if not exist (Mermaid handles this implicitly but we can label them)
-                // We use explicit labels for users to ensure they look good
-                
-                // We'll rely on implicit definitions for now to keep it simple, 
-                // but we need to ensure the labels are set at least once.
-                
-                // Using distinct nodes for each STEP is better for a timeline view
-                // UserA --[Referral]--> UserB
-                
-                const fromLabel = item.user_name.replace(/\s/g, '_');
-                const toLabel = item.target_name.replace(/\s/g, '_');
-                
-                // To avoid cycles confusing the timeline, we can use subgraphs or just distinct IDs for each step.
-                // Let's use Step IDs.
-                
-                const stepFrom = `S${i}_${item.user_id}`;
-                const stepTo = `S${i}_${item.target_id}`;
-                
-                const actionLabel = `ارجاع: ${item.details || 'بدون توضیح'}<br/>${date} ${time}`;
-                
-                // graph += `${stepFrom}[${item.user_name}] -->|${actionLabel}| ${stepTo}[${item.target_name}]\n`;
-                
-                // Better: 
-                // Created -> UserA
-                // UserA -> UserB (Referral 1)
-                
+        graph += 'classDef step fill:#fff,stroke:#333,stroke-width:1px;\n';
+        let lastNode = null;
+
+        history.forEach(function(item, i) {
+            const date = new Date(String(item.timestamp).replace(' ', 'T')).toLocaleDateString('fa-IR');
+            const isCreate = item.type === 'created';
+            const name = mermaidText(isCreate ? item.user_name : item.target_name, 40);
+            const nodeId = 'S' + i;
+
+            graph += nodeId + '["👤 ' + name + '<br/><small>' + mermaidText(date) + '</small>"]:::step\n';
+            if (isCreate) {
+                graph += 'Start((شروع)) -->|ایجاد| ' + nodeId + '\n';
+            } else if (lastNode) {
+                const label = mermaidText(item.details || (item.type === 'response' ? 'پاسخ' : 'ارجاع'), 24) || 'ارجاع';
+                const arrow = item.type === 'response' ? ' -.->|"' : ' -->|"';
+                graph += lastNode + arrow + label + '"| ' + nodeId + '\n';
             }
-        });
-        
-        // Final Attempt at Logic:
-        // We will map the "Path" of the letter.
-        // Node = User. Link = Action.
-        // To show time progression, we'll keep it simple.
-        
-        let g = 'graph TD\n';
-        g += 'classDef default fill:#fff,stroke:#333,stroke-width:1px,rx:5,ry:5;\n';
-        
-        let lastUserNode = null;
-        
-        history.forEach((item, i) => {
-            const date = new Date(item.timestamp).toLocaleDateString('fa-IR');
-            
-            if (item.type === 'created') {
-                const uId = `U${item.user_id}_${i}`; // Unique ID per step to avoid cycles
-                g += `${uId}["👤 ${item.user_name}<br/><small>${date}</small>"]\n`;
-                g += `${uId}:::default\n`;
-                lastUserNode = uId;
-                
-                // Add start node
-                g += `Start((شروع)) -->|ایجاد| ${uId}\n`;
-            } 
-            else if (item.type === 'referral') {
-                const uTarget = `U${item.target_id}_${i}`;
-                g += `${uTarget}["👤 ${item.target_name}<br/><small>${date}</small>"]\n`;
-                
-                if (lastUserNode) {
-                    let desc = item.details ? (item.details.substring(0, 20) + (item.details.length>20?'...':'')) : 'ارجاع';
-                    g += `${lastUserNode} -->|"${desc}"| ${uTarget}\n`;
-                }
-                lastUserNode = uTarget;
-            }
-            else if (item.type === 'response') {
-                 const uTarget = `U${item.target_id}_${i}`;
-                 g += `${uTarget}["👤 ${item.target_name}<br/><small>${date}</small>"]\n`;
-                 
-                 if (lastUserNode) {
-                    let desc = item.details ? (item.details.substring(0, 20) + (item.details.length>20?'...':'')) : 'پاسخ';
-                    g += `${lastUserNode} -.->|"${desc}"| ${uTarget}\n`; // Dotted line for response
-                 }
-                 lastUserNode = uTarget;
-            }
+            lastNode = nodeId;
         });
 
-        $('#circulationContent').html('<div class="mermaid">' + g + '</div>');
-        mermaid.init(undefined, $('.mermaid'));
+        const $container = $('<div class="mermaid"></div>').text(graph);
+        $('#circulationContent').empty().append($container);
+        if (typeof mermaid !== 'undefined') {
+            mermaid.init(undefined, $container.get(0));
+        }
     }
-
     // --- Settings Page Logic ---
     if ($('#persian-oa-icon-preview').length) {
         window.handleIconPreview = function(input) {
@@ -821,7 +552,8 @@ window.switchLetterhead = function( lhId, paperId ) {
 };
 
 // ===== Add CSS animations
-style.textContent = `
+const persianOaAnimationStyle = document.createElement('style');
+persianOaAnimationStyle.textContent = `
     @keyframes slideInRight {
         from {
             opacity: 0;
@@ -844,5 +576,5 @@ style.textContent = `
         }
     }
 `;
-document.head.appendChild(style);
+document.head.appendChild(persianOaAnimationStyle);
 

@@ -8,9 +8,13 @@
 namespace PersianOfficeAutomation\Presentation\Controllers;
 
 use PersianOfficeAutomation\Application\DTO\TaskDTO;
+use PersianOfficeAutomation\Application\Services\AttachmentUploadService;
+use PersianOfficeAutomation\Application\Services\ProtectedUploadService;
+use PersianOfficeAutomation\Application\Services\TaskAccessService;
 use PersianOfficeAutomation\Application\Services\TaskService;
+use PersianOfficeAutomation\Common\UserDirectory;
+use PersianOfficeAutomation\Infrastructure\Repository\CorrespondenceRepository;
 use PersianOfficeAutomation\Infrastructure\Repository\TaskRepository;
-use PersianOfficeAutomation\Common\JalaliDate;
 
 class TaskController {
     
@@ -19,6 +23,101 @@ class TaskController {
     public function __construct() {
         $repository = new TaskRepository();
         $this->service = new TaskService($repository);
+    }
+
+    /**
+     * Read task fields from the posted form. Caller verifies the nonce.
+     *
+     * phpcs:disable WordPress.Security.NonceVerification.Missing
+     *
+     * @return array<string, mixed>
+     */
+    private function readTaskForm(): array {
+        $checklist = null;
+        if ( isset( $_POST['checklist_items'] ) ) {
+            $lines = preg_split( '/\r\n|\r|\n/', sanitize_textarea_field( wp_unslash( $_POST['checklist_items'] ) ) );
+            $items = [];
+            foreach ( (array) $lines as $line ) {
+                $line = trim( $line );
+                if ( $line !== '' ) {
+                    $items[] = [ 'text' => $line, 'checked' => false ];
+                }
+            }
+            $checklist = $items ? wp_json_encode( $items ) : null;
+        }
+
+        return [
+            'id' => isset($_POST['id']) ? absint($_POST['id']) : null,
+            'parent_id' => ! empty($_POST['parent_id']) ? absint($_POST['parent_id']) : null,
+            'title' => isset($_POST['title']) ? sanitize_text_field(wp_unslash($_POST['title'])) : '',
+            'description' => isset($_POST['description']) ? wp_kses_post(wp_unslash($_POST['description'])) : '',
+            'correspondence_id' => ! empty($_POST['correspondence_id']) ? absint($_POST['correspondence_id']) : null,
+            'assigned_to' => isset($_POST['assigned_to']) ? absint($_POST['assigned_to']) : 0,
+            'priority' => isset($_POST['priority']) ? sanitize_key(wp_unslash($_POST['priority'])) : 'medium',
+            'status' => isset($_POST['status']) ? sanitize_key(wp_unslash($_POST['status'])) : 'todo',
+            'start_date' => isset($_POST['start_date']) ? sanitize_text_field(wp_unslash($_POST['start_date'])) : '',
+            'start_date_gregorian' => isset($_POST['start_date_gregorian']) ? sanitize_text_field(wp_unslash($_POST['start_date_gregorian'])) : '',
+            'deadline' => isset($_POST['deadline']) ? sanitize_text_field(wp_unslash($_POST['deadline'])) : '',
+            'deadline_gregorian' => isset($_POST['deadline_gregorian']) ? sanitize_text_field(wp_unslash($_POST['deadline_gregorian'])) : '',
+            'estimated_time' => isset($_POST['estimated_time']) ? sanitize_text_field(wp_unslash($_POST['estimated_time'])) : 0,
+            'category' => isset($_POST['category']) ? sanitize_text_field(wp_unslash($_POST['category'])) : '',
+            'is_recurring' => isset($_POST['is_recurring']) ? '1' : '',
+            'recurrence_pattern' => isset($_POST['recurrence_pattern']) ? sanitize_key(wp_unslash($_POST['recurrence_pattern'])) : '',
+            'checklist' => $checklist,
+            'progress' => isset($_POST['progress']) ? absint($_POST['progress']) : 0,
+            'tags' => isset($_POST['tags']) ? sanitize_text_field(wp_unslash($_POST['tags'])) : '',
+        ];
+    }
+
+    /**
+     * @return int[]
+     */
+    private function readDependencies(): array {
+        if ( empty( $_POST['dependencies'] ) || ! is_array( $_POST['dependencies'] ) ) {
+            return [];
+        }
+        return array_map( 'absint', wp_unslash( $_POST['dependencies'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Cast to int.
+    }
+    // phpcs:enable WordPress.Security.NonceVerification.Missing
+
+    /**
+     * @param array<string, string> $errors
+     * @param array<string, mixed>  $args
+     */
+    private function redirectWithErrors( array $errors, array $args ): void {
+        set_transient( 'persian_oa_task_errors_' . get_current_user_id(), $errors, 60 );
+        wp_safe_redirect( add_query_arg( array_merge( [ 'page' => 'persian-oa-tasks', 'error' => '1' ], $args ), admin_url( 'admin.php' ) ) );
+        exit;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function takeErrors(): array {
+        $key    = 'persian_oa_task_errors_' . get_current_user_id();
+        $errors = get_transient( $key );
+        delete_transient( $key );
+        return is_array( $errors ) ? $errors : [];
+    }
+
+    /**
+     * Assignee must be an office member; the parent task must be visible to the user.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, string>
+     */
+    private function validateRelations( array $data ): array {
+        $errors = [];
+        if ( ! empty( $data['assigned_to'] ) && ! UserDirectory::isOfficeUser( (int) $data['assigned_to'] ) ) {
+            $errors['assigned_to'] = 'مسئول انتخاب‌شده عضو اتوماسیون نیست.';
+        }
+        if ( ! empty( $data['parent_id'] ) ) {
+            $parent = $this->service->getTask( (int) $data['parent_id'] );
+            if ( ! TaskAccessService::canView( $parent, get_current_user_id() ) || (int) $data['parent_id'] === (int) ( $data['id'] ?? 0 ) ) {
+                $errors['parent_id'] = 'وظیفه والد نامعتبر است.';
+            }
+        }
+        return $errors;
     }
     
     /**
@@ -31,107 +130,61 @@ class TaskController {
         if (!isset($_POST['persian_oa_task_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['persian_oa_task_nonce'])), 'persian_oa_create_task')) {
             wp_die('امنیت فرم تایید نشد.');
         }
-        
-        $data = [
-            'id' => isset($_POST['id']) ? sanitize_text_field(wp_unslash($_POST['id'])) : null,
-            'parent_id' => isset($_POST['parent_id']) ? sanitize_text_field(wp_unslash($_POST['parent_id'])) : null,
-            'title' => isset($_POST['title']) ? sanitize_text_field(wp_unslash($_POST['title'])) : '',
-            'description' => isset($_POST['description']) ? wp_kses_post(wp_unslash($_POST['description'])) : '',
-            'correspondence_id' => isset($_POST['correspondence_id']) ? sanitize_text_field(wp_unslash($_POST['correspondence_id'])) : null,
-            'assigned_to' => isset($_POST['assigned_to']) ? sanitize_text_field(wp_unslash($_POST['assigned_to'])) : null,
-            'priority' => isset($_POST['priority']) ? sanitize_text_field(wp_unslash($_POST['priority'])) : 'medium',
-            'status' => isset($_POST['status']) ? sanitize_text_field(wp_unslash($_POST['status'])) : 'todo',
-            'start_date' => isset($_POST['start_date']) ? sanitize_text_field(wp_unslash($_POST['start_date'])) : '',
-            'start_date_gregorian' => isset($_POST['start_date_gregorian']) ? sanitize_text_field(wp_unslash($_POST['start_date_gregorian'])) : '',
-            'deadline' => isset($_POST['deadline']) ? sanitize_text_field(wp_unslash($_POST['deadline'])) : '',
-            'deadline_gregorian' => isset($_POST['deadline_gregorian']) ? sanitize_text_field(wp_unslash($_POST['deadline_gregorian'])) : '',
-            'estimated_time' => isset($_POST['estimated_time']) ? sanitize_text_field(wp_unslash($_POST['estimated_time'])) : 0,
-            'category' => isset($_POST['category']) ? sanitize_text_field(wp_unslash($_POST['category'])) : '',
-            'is_recurring' => isset($_POST['is_recurring']) ? sanitize_text_field(wp_unslash($_POST['is_recurring'])) : '',
-            'recurrence_pattern' => isset($_POST['recurrence_pattern']) ? sanitize_text_field(wp_unslash($_POST['recurrence_pattern'])) : '',
-            'checklist' => isset($_POST['checklist']) ? sanitize_text_field(wp_unslash($_POST['checklist'])) : null,
-            'progress' => isset($_POST['progress']) ? sanitize_text_field(wp_unslash($_POST['progress'])) : 0,
-            'tags' => isset($_POST['tags']) ? sanitize_text_field(wp_unslash($_POST['tags'])) : ''
-        ];
-        $dto = TaskDTO::fromRequest($data);
-        $result = $this->service->createTask($dto);
-        
-        if ($result['success']) {
-            if (isset($_POST['redirect_to']) && $_POST['redirect_to'] === 'calendar') {
-                wp_safe_redirect( add_query_arg( array( 'page' => 'persian-oa-calendar', 'message' => 'created' ), admin_url( 'admin.php' ) ) );
-                exit;
-            }
 
-            wp_safe_redirect( add_query_arg( array( 'page' => 'persian-oa-tasks', 'message' => 'created' ), admin_url( 'admin.php' ) ) );
-            exit;
-        } else {
-            // Handle errors
-            wp_die( esc_html__( 'Error creating task', 'persian-office-automation' ) );
+        $data = $this->readTaskForm();
+        $data['id'] = null;
+        $redirect_to = isset( $_POST['redirect_to'] ) ? sanitize_key( wp_unslash( $_POST['redirect_to'] ) ) : '';
+
+        $errors = $this->validateRelations( $data );
+        $result = empty( $errors ) ? $this->service->createTask( TaskDTO::fromRequest( $data ) ) : [ 'success' => false, 'errors' => $errors ];
+
+        if ( empty( $result['success'] ) ) {
+            $this->redirectWithErrors( (array) ( $result['errors'] ?? [ 'general' => 'خطا در ایجاد وظیفه.' ] ), [ 'action' => 'new' ] );
         }
+
+        $this->service->setDependencies( (int) $result['id'], $this->readDependencies() );
+
+        if ( $redirect_to === 'calendar' ) {
+            wp_safe_redirect( add_query_arg( array( 'page' => 'persian-oa-calendar', 'message' => 'created' ), admin_url( 'admin.php' ) ) );
+            exit;
+        }
+        wp_safe_redirect( add_query_arg( array( 'page' => 'persian-oa-tasks', 'action' => 'view', 'id' => (int) $result['id'] ), admin_url( 'admin.php' ) ) );
+        exit;
     }
     
     /**
      * Handle edit task form submission
      */
     public function handleEdit() {
-        if (!current_user_can('read')) {
-            wp_die('شما مجوز دسترسی به این بخش را ندارید.');
-        }
         if (!isset($_POST['persian_oa_task_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['persian_oa_task_nonce'])), 'persian_oa_edit_task')) {
             wp_die('امنیت فرم تایید نشد.');
         }
-        
-        $data = [
-            'id' => isset($_POST['id']) ? sanitize_text_field(wp_unslash($_POST['id'])) : null,
-            'parent_id' => isset($_POST['parent_id']) ? sanitize_text_field(wp_unslash($_POST['parent_id'])) : null,
-            'title' => isset($_POST['title']) ? sanitize_text_field(wp_unslash($_POST['title'])) : '',
-            'description' => isset($_POST['description']) ? wp_kses_post(wp_unslash($_POST['description'])) : '',
-            'correspondence_id' => isset($_POST['correspondence_id']) ? sanitize_text_field(wp_unslash($_POST['correspondence_id'])) : null,
-            'assigned_to' => isset($_POST['assigned_to']) ? sanitize_text_field(wp_unslash($_POST['assigned_to'])) : null,
-            'priority' => isset($_POST['priority']) ? sanitize_text_field(wp_unslash($_POST['priority'])) : 'medium',
-            'status' => isset($_POST['status']) ? sanitize_text_field(wp_unslash($_POST['status'])) : 'todo',
-            'start_date' => isset($_POST['start_date']) ? sanitize_text_field(wp_unslash($_POST['start_date'])) : '',
-            'start_date_gregorian' => isset($_POST['start_date_gregorian']) ? sanitize_text_field(wp_unslash($_POST['start_date_gregorian'])) : '',
-            'deadline' => isset($_POST['deadline']) ? sanitize_text_field(wp_unslash($_POST['deadline'])) : '',
-            'deadline_gregorian' => isset($_POST['deadline_gregorian']) ? sanitize_text_field(wp_unslash($_POST['deadline_gregorian'])) : '',
-            'estimated_time' => isset($_POST['estimated_time']) ? sanitize_text_field(wp_unslash($_POST['estimated_time'])) : 0,
-            'category' => isset($_POST['category']) ? sanitize_text_field(wp_unslash($_POST['category'])) : '',
-            'is_recurring' => isset($_POST['is_recurring']) ? sanitize_text_field(wp_unslash($_POST['is_recurring'])) : '',
-            'recurrence_pattern' => isset($_POST['recurrence_pattern']) ? sanitize_text_field(wp_unslash($_POST['recurrence_pattern'])) : '',
-            'checklist' => isset($_POST['checklist']) ? sanitize_text_field(wp_unslash($_POST['checklist'])) : null,
-            'progress' => isset($_POST['progress']) ? sanitize_text_field(wp_unslash($_POST['progress'])) : 0,
-            'tags' => isset($_POST['tags']) ? sanitize_text_field(wp_unslash($_POST['tags'])) : ''
-        ];
-        $dto = TaskDTO::fromRequest($data);
-        if (!$dto->id) {
-            wp_die('شناسه وظیفه نامعتبر است.');
+
+        $data = $this->readTaskForm();
+        $task = $data['id'] ? $this->service->getTask( (int) $data['id'] ) : null;
+        if ( ! TaskAccessService::canEdit( $task, get_current_user_id() ) ) {
+            wp_die( 'شما مجوز ویرایش این وظیفه را ندارید.', '', [ 'response' => 403 ] );
         }
 
-        $result = $this->service->updateTask($dto->id, $dto);
+        $errors = $this->validateRelations( $data );
+        $result = empty( $errors ) ? $this->service->updateTask( (int) $data['id'], TaskDTO::fromRequest( $data ) ) : [ 'success' => false, 'errors' => $errors ];
 
-        if ( $result['success'] && isset( $_POST['dependencies'] ) && is_array( $_POST['dependencies'] ) ) {
-            global $wpdb;
-            $wpdb->delete( $wpdb->prefix . 'persian_oa_task_dependencies', [ 'task_id' => (int) $dto->id ] ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-            foreach ( wp_unslash( $_POST['dependencies'] ) as $dep_id ) {
-                $this->service->addDependency( (int) $dto->id, absint( $dep_id ) );
-            }
+        if ( empty( $result['success'] ) ) {
+            $errors = (array) ( $result['errors'] ?? [ 'general' => $result['message'] ?? 'خطا در ویرایش وظیفه.' ] );
+            $this->redirectWithErrors( $errors, [ 'action' => 'edit', 'id' => (int) $data['id'] ] );
         }
-        
-        if ($result['success']) {
-            wp_safe_redirect( add_query_arg( array( 'page' => 'persian-oa-tasks', 'message' => 'updated' ), admin_url( 'admin.php' ) ) );
-            exit;
-        } else {
-            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- message passed through esc_html.
-            wp_die( esc_html( isset( $result['message'] ) ? (string) $result['message'] : __( 'Error updating task', 'persian-office-automation' ) ) );
-        }
+
+        $this->service->setDependencies( (int) $data['id'], array_diff( $this->readDependencies(), [ (int) $data['id'] ] ) );
+
+        wp_safe_redirect( add_query_arg( array( 'page' => 'persian-oa-tasks', 'action' => 'view', 'id' => (int) $data['id'] ), admin_url( 'admin.php' ) ) );
+        exit;
     }
     
     /**
      * Render Task List (Kanban or List). GET params for display only; nonce not required for read.
-     * phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only; params sanitized and whitelisted.
      */
     public function renderList() {
-        $action = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : '';
+        $action = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : '';
         $get_id = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
         if ( $action === 'view' && $get_id ) {
             $this->renderDetails( $get_id );
@@ -141,24 +194,55 @@ class TaskController {
             $this->renderEdit( $get_id );
             return;
         }
+        if ( $action === 'new' ) {
+            $this->renderCreate();
+            return;
+        }
 
-        $view   = isset( $_GET['view'] ) ? sanitize_text_field( wp_unslash( $_GET['view'] ) ) : 'kanban';
-        $filter = isset( $_GET['filter'] ) ? sanitize_text_field( wp_unslash( $_GET['filter'] ) ) : 'my_tasks';
+        $current_user_id = get_current_user_id();
+        $is_admin        = current_user_can( 'manage_options' );
+        $has_team        = ! empty( TaskAccessService::subordinateIds( $current_user_id ) );
+
+        $view   = isset( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : 'kanban';
+        $filter = isset( $_GET['filter'] ) ? sanitize_key( wp_unslash( $_GET['filter'] ) ) : 'my_tasks';
         if ( ! in_array( $view, [ 'kanban', 'list' ], true ) ) {
             $view = 'kanban';
         }
-        if ( ! in_array( $filter, [ 'my_tasks', 'assigned_by_me' ], true ) ) {
+        $allowed_filters = [ 'my_tasks', 'assigned_by_me' ];
+        if ( $has_team ) {
+            $allowed_filters[] = 'team';
+        }
+        if ( $is_admin ) {
+            $allowed_filters[] = 'all';
+        }
+        if ( ! in_array( $filter, $allowed_filters, true ) ) {
             $filter = 'my_tasks';
         }
 
         $task_list_filter = $filter;
-        
-        $current_user_id = get_current_user_id();
-        
-        if ($filter === 'assigned_by_me') {
-            $tasks = $this->service->getCreatedTasks($current_user_id);
-        } else {
-            $tasks = $this->service->getUserTasks($current_user_id);
+        $task_filters     = [
+            'my_tasks'       => '📥 وظایف من',
+            'assigned_by_me' => '📤 محول شده توسط من',
+        ];
+        if ( $has_team ) {
+            $task_filters['team'] = '👥 وظایف تیم من';
+        }
+        if ( $is_admin ) {
+            $task_filters['all'] = '🗂️ همه وظایف';
+        }
+
+        switch ( $filter ) {
+            case 'assigned_by_me':
+                $tasks = $this->service->getCreatedTasks( $current_user_id );
+                break;
+            case 'team':
+                $tasks = $this->service->getTeamTasks( $current_user_id );
+                break;
+            case 'all':
+                $tasks = $this->service->getAllTasks();
+                break;
+            default:
+                $tasks = $this->service->getUserTasks( $current_user_id );
         }
         
         if ($view === 'kanban') {
@@ -172,6 +256,17 @@ class TaskController {
      * Render Create Task Form
      */
     public function renderCreate() {
+        $users           = UserDirectory::officeUsers();
+        $errors          = $this->takeErrors();
+        $prefill_parent  = isset( $_GET['parent_id'] ) ? absint( $_GET['parent_id'] ) : 0;
+        $prefill_status  = isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : 'todo';
+        $prefill_letter  = isset( $_GET['correspondence_id'] ) ? absint( $_GET['correspondence_id'] ) : 0;
+        if ( ! in_array( $prefill_status, [ 'todo', 'in_progress', 'review', 'completed' ], true ) ) {
+            $prefill_status = 'todo';
+        }
+        if ( $prefill_parent && ! TaskAccessService::canView( $this->service->getTask( $prefill_parent ), get_current_user_id() ) ) {
+            $prefill_parent = 0;
+        }
         require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/tasks/create.php';
     }
 
@@ -180,10 +275,15 @@ class TaskController {
      */
     public function renderEdit($id) {
         $task = $this->service->getTask($id);
-        if (!$task) {
+        if ( ! $task ) {
             echo '<div class="notice notice-error"><p>وظیفه یافت نشد.</p></div>';
             return;
         }
+        if ( ! TaskAccessService::canEdit( $task, get_current_user_id() ) ) {
+            wp_die( 'شما مجوز ویرایش این وظیفه را ندارید.', '', [ 'response' => 403 ] );
+        }
+        $users  = UserDirectory::officeUsers();
+        $errors = $this->takeErrors();
         require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/tasks/edit.php';
     }
 
@@ -192,102 +292,112 @@ class TaskController {
      */
     public function renderDetails($id) {
         $task = $this->service->getTask($id);
-        if (!$task) {
+        if ( ! $task ) {
             echo '<div class="notice notice-error"><p>وظیفه یافت نشد.</p></div>';
             return;
         }
+        $user_id = get_current_user_id();
+        if ( ! TaskAccessService::canView( $task, $user_id ) ) {
+            wp_die( 'شما مجوز مشاهده این وظیفه را ندارید.', '', [ 'response' => 403 ] );
+        }
 
-        $comments = $this->service->getComments($id);
-        $logs = $this->service->getTaskLogs($id);
-        $timeLogs = $this->service->getTaskTimeLogs($id);
-        $subtasks = $this->service->getSubtasks($id);
+        $comments     = $this->service->getComments($id);
+        $logs         = $this->service->getTaskLogs($id);
+        $timeLogs     = $this->service->getTaskTimeLogs($id);
+        $subtasks     = array_filter( $this->service->getSubtasks($id), static function ( $sub ) use ( $user_id ) {
+            return TaskAccessService::canView( $sub, $user_id );
+        } );
         $dependencies = $this->service->getDependencies($id);
+        $can_edit     = TaskAccessService::canEdit( $task, $user_id );
+        $can_delete   = TaskAccessService::canDelete( $task, $user_id );
+        $related_letter = $task->getCorrespondenceId() ? ( new CorrespondenceRepository() )->findById( (int) $task->getCorrespondenceId() ) : null;
         
         require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/tasks/view.php';
     }
 
     // AJAX Handlers
 
-    public function ajaxUpdateStatus() {
-        check_ajax_referer('persian_oa_task_nonce', 'nonce');
+    /**
+     * Load the posted task and enforce the given permission ('work' or 'edit').
+     *
+     * @return \PersianOfficeAutomation\Domain\Entity\Task
+     */
+    private function ajaxTask( string $permission ) {
+        check_ajax_referer( 'persian_oa_task_nonce', 'nonce' );
         $taskId = isset( $_POST['task_id'] ) ? absint( $_POST['task_id'] ) : 0;
-        $status = isset( $_POST['status'] ) ? sanitize_text_field( wp_unslash( $_POST['status'] ) ) : '';
-        
-        $result = $this->service->updateStatus($taskId, $status);
-        
-        wp_send_json($result);
+        $task   = $taskId ? $this->service->getTask( $taskId ) : null;
+        $userId = get_current_user_id();
+        $ok     = $permission === 'edit' ? TaskAccessService::canEdit( $task, $userId ) : TaskAccessService::canWork( $task, $userId );
+        if ( ! $ok ) {
+            wp_send_json( [ 'success' => false, 'message' => 'شما مجوز این عملیات را ندارید.' ] );
+        }
+        return $task;
+    }
+
+    public function ajaxUpdateStatus() {
+        $task   = $this->ajaxTask( 'work' );
+        $status = isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : '';
+        if ( ! in_array( $status, [ 'todo', 'in_progress', 'review', 'completed' ], true ) ) {
+            wp_send_json( [ 'success' => false, 'message' => 'وضعیت نامعتبر است.' ] );
+        }
+        wp_send_json( $this->service->updateStatus( (int) $task->getId(), $status ) );
     }
 
     public function ajaxAddComment() {
-        check_ajax_referer('persian_oa_task_nonce', 'nonce');
-        $taskId = isset( $_POST['task_id'] ) ? absint( $_POST['task_id'] ) : 0;
+        $task    = $this->ajaxTask( 'work' );
         $comment = isset( $_POST['comment'] ) ? sanitize_textarea_field( wp_unslash( $_POST['comment'] ) ) : '';
-        $attachment = isset( $_POST['attachment'] ) ? esc_url_raw( wp_unslash( $_POST['attachment'] ) ) : null;
-        
-        $result = $this->service->addComment($taskId, $comment, $attachment);
-        
-        if ($result['success']) {
-            $user = wp_get_current_user();
-            $result['html'] = sprintf(
-                '<div class="persian-oa-comment">
-                    <div class="persian-oa-comment-header">
-                        <span class="persian-oa-comment-author">%s</span>
-                        <span class="persian-oa-comment-date">%s</span>
-                    </div>
-                    <div class="persian-oa-comment-body">%s</div>
-                </div>',
-                esc_html($user->display_name),
-                'لحظاتی پیش',
-                nl2br(esc_html($comment))
-            );
+
+        $upload = AttachmentUploadService::fromRequest( 'attachment', ProtectedUploadService::CONTEXT_TASKS );
+        if ( $upload['error'] !== '' ) {
+            wp_send_json( [ 'success' => false, 'message' => $upload['error'] ] );
         }
-        
-        wp_send_json($result);
+        $path = ! empty( $upload['attachments'] ) ? (string) $upload['attachments'][0]['path'] : null;
+        if ( $comment === '' && ! $path ) {
+            wp_send_json( [ 'success' => false, 'message' => 'متن نظر یا فایل پیوست را وارد کنید.' ] );
+        }
+
+        wp_send_json( $this->service->addComment( (int) $task->getId(), $comment, $path ) );
     }
 
+    /**
+     * Expects date (Gregorian Y-m-d) + start/end (H:i), as produced by the time-log modal.
+     */
     public function ajaxAddTimeLog() {
-        check_ajax_referer('persian_oa_task_nonce', 'nonce');
-        $taskId = isset( $_POST['task_id'] ) ? absint( $_POST['task_id'] ) : 0;
-        $startTime = isset( $_POST['start_time'] ) ? sanitize_text_field( wp_unslash( $_POST['start_time'] ) ) : '';
-        $endTime = isset( $_POST['end_time'] ) ? sanitize_text_field( wp_unslash( $_POST['end_time'] ) ) : '';
+        $task        = $this->ajaxTask( 'work' );
+        $date        = isset( $_POST['date'] ) ? sanitize_text_field( wp_unslash( $_POST['date'] ) ) : '';
+        $start       = isset( $_POST['start'] ) ? sanitize_text_field( wp_unslash( $_POST['start'] ) ) : '';
+        $end         = isset( $_POST['end'] ) ? sanitize_text_field( wp_unslash( $_POST['end'] ) ) : '';
         $description = isset( $_POST['description'] ) ? sanitize_textarea_field( wp_unslash( $_POST['description'] ) ) : '';
-        
-        // Convert Jalali to Gregorian if needed, for now assume inputs are valid datetimes
-        // A better approach would be to handle date conversion here
-        
-        $result = $this->service->addTimeLog($taskId, $startTime, $endTime, $description);
-        
-        wp_send_json($result);
+
+        if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) || ! preg_match( '/^\d{2}:\d{2}$/', $start ) || ! preg_match( '/^\d{2}:\d{2}$/', $end ) ) {
+            wp_send_json( [ 'success' => false, 'message' => 'تاریخ و ساعت شروع و پایان را کامل وارد کنید.' ] );
+        }
+
+        wp_send_json( $this->service->addTimeLog( (int) $task->getId(), $date . ' ' . $start . ':00', $date . ' ' . $end . ':00', $description ) );
     }
 
     public function ajaxUpdateChecklist() {
-        check_ajax_referer('persian_oa_task_nonce', 'nonce');
-        $taskId = isset( $_POST['task_id'] ) ? absint( $_POST['task_id'] ) : 0;
-        $checklist = isset( $_POST['checklist'] ) ? sanitize_textarea_field( wp_unslash( $_POST['checklist'] ) ) : ''; // JSON string; validated in service
-        
-        $result = $this->service->updateChecklist($taskId, $checklist);
-        
-        wp_send_json($result);
+        $task      = $this->ajaxTask( 'work' );
+        $raw       = isset( $_POST['checklist'] ) ? sanitize_textarea_field( wp_unslash( $_POST['checklist'] ) ) : '';
+        $decoded   = json_decode( $raw, true );
+        $checklist = [];
+        foreach ( is_array( $decoded ) ? $decoded : [] as $item ) {
+            $text = isset( $item['text'] ) ? sanitize_text_field( (string) $item['text'] ) : '';
+            if ( $text !== '' ) {
+                $checklist[] = [ 'text' => $text, 'checked' => ! empty( $item['checked'] ) ];
+            }
+        }
+        wp_send_json( $this->service->updateChecklist( (int) $task->getId(), wp_json_encode( $checklist ) ) );
     }
 
     public function ajaxDelete() {
-        check_ajax_referer('persian_oa_task_nonce', 'nonce');
-        $taskId = isset( $_POST['task_id'] ) ? absint( $_POST['task_id'] ) : 0;
-        if (!$taskId) {
-            wp_send_json(['success' => false, 'message' => 'شناسه نامعتبر']);
-        }
-
-        $result = $this->service->deleteTask($taskId);
-        wp_send_json($result);
+        $task = $this->ajaxTask( 'edit' );
+        wp_send_json( $this->service->deleteTask( (int) $task->getId() ) );
     }
     
     public function ajaxUpdateDescription() {
-        check_ajax_referer('persian_oa_task_nonce', 'nonce');
-        $taskId = isset( $_POST['task_id'] ) ? absint( $_POST['task_id'] ) : 0;
+        $task        = $this->ajaxTask( 'edit' );
         $description = isset( $_POST['description'] ) ? wp_kses_post( wp_unslash( $_POST['description'] ) ) : '';
-        
-        $result = $this->service->updateDescription($taskId, $description);
-        
-        wp_send_json($result);
+        wp_send_json( $this->service->updateDescription( (int) $task->getId(), $description ) );
     }
 }

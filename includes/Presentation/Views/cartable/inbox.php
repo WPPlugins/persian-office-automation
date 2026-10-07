@@ -121,13 +121,17 @@ $currentUser = wp_get_current_user();
                             'pending' => 'warning',
                             'approved' => 'success',
                             'rejected' => 'danger',
-                            'draft' => 'primary'
+                            'archived' => 'secondary',
+                            'sent' => 'primary',
+                            'read' => 'success'
                         ];
                         $statusLabels = [
                             'pending' => 'در انتظار',
                             'approved' => 'تایید شده',
                             'rejected' => 'رد شده',
-                            'draft' => 'پیش‌نویس'
+                            'archived' => 'بایگانی شده',
+                            'sent' => 'ارسال شده',
+                            'read' => 'خوانده شده'
                         ];
                         
                         $priorityIcon = $priorityIcons[$item->priority] ?? '⚪';
@@ -137,18 +141,7 @@ $currentUser = wp_get_current_user();
                         
                         // Calculate time remaining
                         $timeRemaining = '';
-                        $viewPage = 'persian-oa-incoming-letters';
-                        if ( ! empty( $item->type ) ) {
-                            if ( $item->type === 'outgoing' ) {
-                                $viewPage = 'persian-oa-outgoing';
-                            } elseif ( $item->type === 'internal' ) {
-                                $viewPage = 'persian-oa-internal';
-                            }
-                        }
-                        $viewUrl = admin_url( 'admin.php?page=' . $viewPage . '&action=view&id=' . absint( $item->id ) );
-                        if ( 'persian-oa-internal' === $viewPage ) {
-                            $viewUrl = wp_nonce_url( $viewUrl, 'persian_oa_internal_view' );
-                        }
+                        $viewUrl = UIHelper::letterViewUrl( (string) $item->type, (int) $item->id );
                         if ($item->deadline) {
                             $deadlineDate = date_create($item->deadline);
                             $nowDate = date_create(current_time('Y-m-d H:i:s')); // Local time
@@ -230,6 +223,7 @@ $currentUser = wp_get_current_user();
                         </div>
                     <?php endforeach; ?>
                 </div>
+                <?php UIHelper::renderPagination( (int) $pagination['page'], (int) $pagination['total_pages'], $page_args ); ?>
             <?php endif; ?>
         </div>
     </div>
@@ -336,7 +330,7 @@ function viewLetter(el) {
     var viewUrl = row.dataset.viewUrl;
     if (!viewUrl) viewUrl = '?page=persian-oa-incoming-letters&action=view&id=' + id;
     // Mark as read via AJAX (nonce escaped for JS via esc_js).
-    jQuery.post(ajaxurl, {
+    jQuery.post((window.persianOaData && persianOaData.ajaxUrl) || window.ajaxurl, {
         action: 'persian_oa_mark_as_read',
         nonce: '" . esc_js( wp_create_nonce( 'persian_oa_cartable_nonce' ) ) . "',
         correspondence_id: id
@@ -346,7 +340,7 @@ function viewLetter(el) {
 
 function toggleStar(id) {
     event.stopPropagation();
-    jQuery.post(ajaxurl, {
+    jQuery.post((window.persianOaData && persianOaData.ajaxUrl) || window.ajaxurl, {
         action: 'persian_oa_toggle_star',
         nonce: '" . esc_js( wp_create_nonce( 'persian_oa_cartable_nonce' ) ) . "',
         correspondence_id: id
@@ -359,7 +353,7 @@ function toggleStar(id) {
 
 // Auto refresh unread count every 30 seconds
 setInterval(function() {
-    jQuery.post(ajaxurl, {
+    jQuery.post((window.persianOaData && persianOaData.ajaxUrl) || window.ajaxurl, {
         action: 'persian_oa_get_unread_count'
     }, function(response) {
         if (response.success) {

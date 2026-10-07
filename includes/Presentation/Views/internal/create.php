@@ -6,10 +6,17 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 use PersianOfficeAutomation\Common\JalaliDate;
 use PersianOfficeAutomation\Common\UIHelper;
+use PersianOfficeAutomation\Common\ProtectedFileHelper;
+use PersianOfficeAutomation\Application\Services\AttachmentUploadService;
+use PersianOfficeAutomation\Presentation\Controllers\LetterActionController;
 
-$users = get_users(['fields' => ['ID', 'display_name'], 'orderby' => 'display_name']);
-$list_url = esc_url(admin_url('admin.php?page=persian-oa-internal'));
+$users = $users ?? [];
+$list_url = admin_url('admin.php?page=persian-oa-internal');
 $is_reply = ! empty( $is_reply );
+$editing_letter = $editing_letter ?? null;
+$prefill_cc_ids = array_map( 'intval', $prefill_cc_ids ?? [] );
+$prefill_content = isset( $prefill_content ) ? (string) $prefill_content : '';
+$existing_attachments = $existing_attachments ?? [];
 $reply_to_id = isset( $reply_to_id ) ? (int) $reply_to_id : 0;
 $reply_original = $reply_original ?? null;
 $prefill_recipient_id = isset( $prefill_recipient_id ) ? (int) $prefill_recipient_id : 0;
@@ -18,8 +25,11 @@ $prefill_priority = isset( $prefill_priority ) ? (string) $prefill_priority : 'n
 $prefill_confidentiality = isset( $prefill_confidentiality ) ? (string) $prefill_confidentiality : 'normal';
 $back_url = $list_url;
 if ( $is_reply && $reply_to_id ) {
-    $back_url = esc_url( wp_nonce_url( admin_url( 'admin.php?page=persian-oa-internal&action=view&id=' . $reply_to_id ), 'persian_oa_internal_view' ) );
+    $back_url = UIHelper::letterViewUrl( 'internal', $reply_to_id );
+} elseif ( $editing_letter ) {
+    $back_url = admin_url( 'admin.php?page=persian-oa-internal&tab=drafts' );
 }
+$form_title = $is_reply ? 'پاسخ به نامه' : ( $editing_letter ? 'ویرایش پیش‌نویس' : 'نامه جدید' );
 ?>
 
 <div class="persian-oa-wrap persian-oa-internal-create">
@@ -29,7 +39,10 @@ if ( $is_reply && $reply_to_id ) {
             <div>
                 <h1 class="persian-oa-title">
                     <span class="persian-oa-title-icon"><?php echo wp_kses_post(UIHelper::getTitleIcon($is_reply ? '↩️' : '✉️')); ?></span>
-                    <?php echo $is_reply ? esc_html( 'پاسخ به نامه' ) : esc_html( 'نامه جدید' ); ?>
+                    <?php echo esc_html( $form_title ); ?>
+                    <?php if ( $editing_letter ) : ?>
+                        <span class="persian-oa-badge persian-oa-badge-warning" style="font-size:13px;"><?php echo esc_html( JalaliDate::convertNumbers( $editing_letter->getNumber() ) ); ?></span>
+                    <?php endif; ?>
                 </h1>
                 <p class="persian-oa-subtitle">
                     <a href="<?php echo esc_url( $list_url ); ?>" class="persian-oa-breadcrumb-link">مکاتبات داخلی</a>
@@ -50,6 +63,9 @@ if ( $is_reply && $reply_to_id ) {
                 <?php wp_nonce_field('persian_oa_create_internal_letter_nonce', '_wpnonce'); ?>
                 <?php if ( $is_reply && $reply_to_id ) : ?>
                     <input type="hidden" name="reply_to_id" value="<?php echo esc_attr( (string) $reply_to_id ); ?>">
+                <?php endif; ?>
+                <?php if ( $editing_letter ) : ?>
+                    <input type="hidden" name="letter_id" value="<?php echo esc_attr( (string) $editing_letter->getId() ); ?>">
                 <?php endif; ?>
 
                 <?php if ( $is_reply && $reply_original ) : ?>
@@ -113,7 +129,7 @@ if ( $is_reply && $reply_to_id ) {
                         <select name="cc_recipients[]" id="cc_recipients" class="persian-oa-input persian-oa-select" multiple size="4">
                             <?php foreach ($users as $user) : ?>
                                 <?php if ((int) $user->ID !== get_current_user_id()) : ?>
-                                    <option value="<?php echo esc_attr((string) $user->ID); ?>">
+                                    <option value="<?php echo esc_attr((string) $user->ID); ?>" <?php selected( in_array( (int) $user->ID, $prefill_cc_ids, true ) ); ?>>
                                         <?php echo esc_html($user->display_name); ?>
                                     </option>
                                 <?php endif; ?>
@@ -147,7 +163,7 @@ if ( $is_reply && $reply_to_id ) {
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label required" for="persian-oa-internal-letter-content">متن نامه</label>
                         <div class="persian-oa-ckeditor-wrapper">
-                            <textarea name="content" id="persian-oa-internal-letter-content" class="persian-oa-textarea persian-oa-editor-source" rows="14" placeholder="متن نامه را اینجا بنویسید..." required></textarea>
+                            <textarea name="content" id="persian-oa-internal-letter-content" class="persian-oa-textarea persian-oa-editor-source" rows="14" placeholder="متن نامه را اینجا بنویسید..."><?php echo esc_textarea( $prefill_content ); ?></textarea>
                         </div>
                     </div>
                 </div>
@@ -161,13 +177,19 @@ if ( $is_reply && $reply_to_id ) {
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label" for="attachments">فایل‌های پیوست</label>
                         <div class="persian-oa-file-upload">
-                            <input type="file" name="attachments[]" id="attachments" class="persian-oa-file-input" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.zip,.xls,.xlsx">
+                            <input type="file" name="attachments[]" id="attachments" class="persian-oa-file-input" multiple accept="<?php echo esc_attr( AttachmentUploadService::acceptAttribute() ); ?>">
                             <label for="attachments" class="persian-oa-file-label">
                                 📎 انتخاب فایل‌ها
                                 <span class="persian-oa-file-hint">PDF, Word, Excel, تصویر, ZIP (حداکثر <?php echo esc_html((string) get_option('persian_oa_max_upload_size', 10)); ?>MB)</span>
                             </label>
                         </div>
                         <div id="persian-oa-internal-file-list" class="persian-oa-file-list"></div>
+                        <?php foreach ( $existing_attachments as $att ) : ?>
+                            <div class="persian-oa-file-item" style="margin-top:6px;">
+                                <a href="<?php echo esc_url( ProtectedFileHelper::download_url( ProtectedFileHelper::KIND_LETTER, (int) $att->id ) ); ?>" target="_blank" rel="noopener">📄 <?php echo esc_html( $att->file_name ); ?></a>
+                                <a href="<?php echo esc_url( LetterActionController::deleteAttachmentUrl( (int) $att->id ) ); ?>" style="color:#dc2626;margin-right:8px;" onclick="return confirm('این پیوست حذف شود؟');">✕ حذف</a>
+                            </div>
+                        <?php endforeach; ?>
                     </div>
                 </div>
 

@@ -90,7 +90,7 @@ use PersianOfficeAutomation\Common\UIHelper;
                                             $viewUrl = admin_url( 'admin.php?page=' . $viewPage . '&action=view&id=' . absint( $item->id ) );
                                         }
                                         ?>
-                                        <a href="<?php echo esc_url( $viewUrl ); ?>" class="persian-oa-btn persian-oa-btn-primary" style="padding: 6px 16px; font-size: 13px;">پاسخ</a>
+                                        <a href="<?php echo esc_url( $viewUrl ); ?>" class="persian-oa-btn persian-oa-btn-primary" style="padding: 6px 16px; font-size: 13px;"><?php echo esc_html( $item->type === 'outgoing' ? 'بررسی و تأیید' : 'پاسخ' ); ?></a>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>

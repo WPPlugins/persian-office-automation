@@ -119,7 +119,9 @@ class CorrespondenceService {
             $this->logAction($id, 'create', null, $correspondence->toArray());
             NumberingHelper::syncSequence( 'incoming', $number );
             $correspondence->setId($id);
-            $this->notifyLetterStakeholders($correspondence, $dto->ccRecipients ?? [], NotificationService::TYPE_NEW_LETTER, 'نامه وارده جدید');
+            if ( $correspondence->getStatus() !== 'draft' ) {
+                $this->notifyLetterStakeholders($correspondence, $dto->ccRecipients ?? [], NotificationService::TYPE_NEW_LETTER, 'نامه وارده جدید');
+            }
             
             return ['success' => true, 'id' => $id, 'message' => 'نامه وارده با موفقیت ثبت شد.'];
         }
@@ -177,6 +179,10 @@ class CorrespondenceService {
         } elseif (!empty($dto->deadline)) {
             $existing->setDeadline(JalaliDate::jalaliToGregorianString($dto->deadline));
         }
+
+        if ( ! empty( $dto->receivedAtGregorian ) ) {
+            $existing->setReceivedAt( $dto->receivedAtGregorian );
+        }
         
         $existing->setArchiveCode($dto->archiveCode);
         $existing->setPhysicalLocation($dto->physicalLocation);
@@ -197,9 +203,17 @@ class CorrespondenceService {
             if (!empty($dto->ccRecipients)) {
                 $this->saveCCRecipients($dto->id, $dto->ccRecipients);
             }
+
+            if ( ! empty( $dto->attachments ) ) {
+                $this->saveAttachments( $dto->id, $dto->attachments );
+            }
             
             // Log action
             $this->logAction($dto->id, 'update', $oldValues, $existing->toArray());
+
+            if ( ( $oldValues['status'] ?? '' ) === 'draft' && $existing->getStatus() !== 'draft' ) {
+                $this->notifyLetterStakeholders( $existing, $dto->ccRecipients ?? [], NotificationService::TYPE_NEW_LETTER, 'نامه وارده جدید' );
+            }
             
             return ['success' => true, 'message' => 'نامه وارده با موفقیت ویرایش شد.'];
         }
@@ -260,6 +274,7 @@ class CorrespondenceService {
         $correspondence->setPriority($dto->priority);
         $correspondence->setStatus($dto->status);
         $correspondence->setNotes($dto->notes);
+        $this->applyOutgoingExtras( $correspondence, $dto );
         
         // Date handling
         if (!empty($dto->letterDateGregorian)) {
@@ -275,6 +290,10 @@ class CorrespondenceService {
         $id = $this->repository->save($correspondence);
         
         if ($id) {
+            if ( ! empty( $dto->ccRecipients ) ) {
+                $this->saveCCRecipients( $id, $dto->ccRecipients );
+            }
+
             // Handle attachments
             if (!empty($dto->attachments)) {
                 $this->saveAttachments($id, $dto->attachments);
@@ -284,7 +303,9 @@ class CorrespondenceService {
             $this->logAction($id, 'create_outgoing', null, $correspondence->toArray());
             NumberingHelper::syncSequence( 'outgoing', $correspondence->getNumber() );
             $correspondence->setId($id);
-            $this->notifyLetterStakeholders($correspondence, [], NotificationService::TYPE_NEW_LETTER, 'نامه صادره جدید');
+            if ( $correspondence->getStatus() === 'pending' ) {
+                $this->notifySignerForApproval( $correspondence );
+            }
             
             return ['success' => true, 'id' => $id, 'message' => 'نامه صادره با موفقیت ثبت شد.'];
         }
@@ -320,6 +341,9 @@ class CorrespondenceService {
         if ($this->repository->numberExists($dto->number, $dto->id)) {
             return ['success' => false, 'errors' => ['letter_number' => 'این شماره نامه قبلاً ثبت شده است.']];
         }
+        if ( $existing->getStatus() === 'approved' ) {
+            return [ 'success' => false, 'errors' => [ 'general' => 'نامهٔ ارسال‌شده قابل ویرایش نیست.' ] ];
+        }
         $oldValues = $existing->toArray();
         $existing->setNumber($dto->number);
         $existing->setSubject($dto->subject);
@@ -329,6 +353,7 @@ class CorrespondenceService {
         $existing->setPriority($dto->priority);
         $existing->setStatus($dto->status);
         $existing->setNotes($dto->notes);
+        $this->applyOutgoingExtras( $existing, $dto );
         $existing->setUpdatedBy(get_current_user_id());
         if (!empty($dto->letterDateGregorian)) {
             $existing->setLetterDate($dto->letterDateGregorian);
@@ -337,10 +362,17 @@ class CorrespondenceService {
         }
         $success = $this->repository->update($existing);
         if ($success) {
+            $this->deleteCCRecipients( $dto->id );
+            if ( ! empty( $dto->ccRecipients ) ) {
+                $this->saveCCRecipients( $dto->id, $dto->ccRecipients );
+            }
             if (!empty($dto->attachments)) {
                 $this->saveAttachments($dto->id, $dto->attachments);
             }
             $this->logAction($dto->id, 'update_outgoing', $oldValues, $existing->toArray());
+            if ( $existing->getStatus() === 'pending' && ( $oldValues['status'] ?? '' ) !== 'pending' ) {
+                $this->notifySignerForApproval( $existing );
+            }
             return ['success' => true, 'message' => 'نامه صادره با موفقیت ویرایش شد.'];
         }
         return ['success' => false, 'errors' => ['general' => 'خطا در ویرایش نامه. لطفاً دوباره تلاش کنید.']];
@@ -371,9 +403,7 @@ class CorrespondenceService {
 
         // First recipient = primary; rest = CC (so all receive the letter)
         $primaryRecipient = !empty($dto->recipientIds) ? $dto->recipientIds[0] : $dto->recipientId;
-        $ccRecipients = !empty($dto->recipientIds)
-            ? array_slice($dto->recipientIds, 1)
-            : $dto->ccRecipients;
+        $ccRecipients = array_values( array_unique( array_merge( array_slice( $dto->recipientIds, 1 ), $dto->ccRecipients ) ) );
 
         // Create entity
         $correspondence = new Correspondence();
@@ -417,7 +447,9 @@ class CorrespondenceService {
             $this->logAction($id, 'create_internal', null, $correspondence->toArray());
             NumberingHelper::syncSequence( 'internal', $correspondence->getNumber() );
             $correspondence->setId($id);
-            $this->notifyLetterStakeholders($correspondence, $ccRecipients ?? [], NotificationService::TYPE_NEW_LETTER, 'نامه داخلی جدید');
+            if ( $dto->status !== 'draft' ) {
+                $this->notifyLetterStakeholders($correspondence, $ccRecipients ?? [], NotificationService::TYPE_NEW_LETTER, 'نامه داخلی جدید');
+            }
 
             if (!empty($dto->replyToId) && $dto->status !== 'draft') {
                 $this->markInternalLetterReplied($dto->replyToId, $correspondence->getNumber(), $correspondence->getContent());
@@ -437,6 +469,58 @@ class CorrespondenceService {
         }
         
         return ['success' => false, 'errors' => ['general' => 'خطا در ذخیره نامه. لطفاً دوباره تلاش کنید.']];
+    }
+
+    /**
+     * Update an internal draft (recipients, content, attachments) and optionally send it.
+     */
+    public function updateInternalDraft( int $id, InternalLetterDTO $dto ): array {
+        $existing = $this->getInternalLetter( $id );
+        if ( ! $existing || $existing->getStatus() !== 'draft' || (int) $existing->getCreatedBy() !== get_current_user_id() ) {
+            return [ 'success' => false, 'errors' => [ 'general' => 'پیش‌نویس یافت نشد یا قابل ویرایش نیست.' ] ];
+        }
+
+        $dto->number = (string) $existing->getNumber();
+        $dto->letterDate = $dto->letterDate ?: JalaliDate::today();
+        $errors = $dto->validate();
+        if ( ! empty( $errors ) ) {
+            return [ 'success' => false, 'errors' => $errors ];
+        }
+
+        $primaryRecipient = ! empty( $dto->recipientIds ) ? $dto->recipientIds[0] : $dto->recipientId;
+        $ccRecipients     = array_values( array_unique( array_merge( array_slice( $dto->recipientIds, 1 ), $dto->ccRecipients ) ) );
+
+        $old = $existing->toArray();
+        $existing->setSubject( $dto->subject );
+        $existing->setContent( $dto->content );
+        $existing->setPrimaryRecipient( $primaryRecipient );
+        $existing->setPriority( $dto->priority );
+        $existing->setConfidentiality( $dto->confidentiality );
+        $existing->setStatus( $dto->status );
+        $existing->setUpdatedBy( get_current_user_id() );
+        if ( $dto->status !== 'draft' ) {
+            $existing->setCreatedAt( current_time( 'mysql' ) );
+            $existing->setLetterDate( JalaliDate::jalaliToGregorianString( JalaliDate::today() ) );
+        }
+
+        if ( ! $this->repository->update( $existing ) ) {
+            return [ 'success' => false, 'errors' => [ 'general' => 'خطا در ذخیره پیش‌نویس.' ] ];
+        }
+
+        $this->deleteCCRecipients( $id );
+        if ( ! empty( $ccRecipients ) ) {
+            $this->saveCCRecipients( $id, $ccRecipients );
+        }
+        if ( ! empty( $dto->attachments ) ) {
+            $this->saveAttachments( $id, $dto->attachments );
+        }
+        $this->logAction( $id, $dto->status === 'draft' ? 'update_draft' : 'send_draft', $old, $existing->toArray() );
+
+        if ( $dto->status !== 'draft' ) {
+            $this->notifyLetterStakeholders( $existing, $ccRecipients ?: [], NotificationService::TYPE_NEW_LETTER, 'نامه داخلی جدید' );
+        }
+
+        return [ 'success' => true, 'id' => $id ];
     }
 
     /**
@@ -724,7 +808,7 @@ class CorrespondenceService {
             return false;
         }
         global $wpdb;
-        return $wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+        $ok = $wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
             $wpdb->prefix . 'persian_oa_comments',
             [
                 'correspondence_id' => $correspondence_id,
@@ -734,6 +818,237 @@ class CorrespondenceService {
                 'created_at'        => current_time( 'mysql' ),
             ]
         );
+
+        $letter = $ok ? $this->repository->findById( $correspondence_id ) : null;
+        if ( $letter ) {
+            $author = get_userdata( $user_id );
+            foreach ( $this->repository->getStakeholderIds( $correspondence_id ) as $uid ) {
+                if ( $uid === $user_id ) {
+                    continue;
+                }
+                NotificationService::create(
+                    $uid,
+                    NotificationService::TYPE_COMMENT,
+                    'نظر جدید روی نامه',
+                    ( $author ? $author->display_name : 'کاربر' ) . ' روی نامه «' . $letter->getSubject() . '» نظر داد.',
+                    self::adminViewUrl( $letter )
+                );
+            }
+        }
+        return $ok;
+    }
+
+    /**
+     * Copy outgoing-only fields (reference, delivery, dispatch date) from the DTO.
+     */
+    private function applyOutgoingExtras( Correspondence $letter, OutgoingLetterDTO $dto ): void {
+        $letter->setReferenceNumber( $dto->referenceNumber );
+        $letter->setDeliveryMethod( $dto->deliveryMethod );
+        if ( ! empty( $dto->sentAtGregorian ) ) {
+            $letter->setSentAt( $dto->sentAtGregorian . ' 00:00:00' );
+        } elseif ( ! empty( $dto->sentAt ) ) {
+            $letter->setSentAt( JalaliDate::jalaliToGregorianString( $dto->sentAt ) . ' 00:00:00' );
+        } else {
+            $letter->setSentAt( null );
+        }
+    }
+
+    private function notifySignerForApproval( Correspondence $letter ): void {
+        $signer = (int) $letter->getPrimaryRecipient();
+        if ( $signer <= 0 || $signer === get_current_user_id() ) {
+            return;
+        }
+        NotificationService::create(
+            $signer,
+            NotificationService::TYPE_NEW_LETTER,
+            'نامه صادره در انتظار تأیید شما',
+            'موضوع: ' . $letter->getSubject(),
+            self::adminViewUrl( $letter )
+        );
+    }
+
+    /**
+     * @return array<int, object>
+     */
+    public function getReferrals( int $letterId ): array {
+        return $this->repository->getReferrals( $letterId );
+    }
+
+    /**
+     * @return array<int, object>
+     */
+    public function getAttachments( int $letterId ): array {
+        return $this->repository->getAttachments( $letterId );
+    }
+
+    /**
+     * @return int[]
+     */
+    public function getCcRecipientIds( int $letterId ): array {
+        return $this->repository->getCcRecipientIds( $letterId );
+    }
+
+    /**
+     * Refer a letter to one or more users with a paraph (referral action) and optional deadline.
+     *
+     * @param int[] $toUsers
+     * @return array{success: bool, message: string}
+     */
+    public function referLetter( Correspondence $letter, array $toUsers, string $action, string $comments, string $deadline = '' ): array {
+        $from    = get_current_user_id();
+        $toUsers = array_values( array_diff( array_unique( array_map( 'intval', $toUsers ) ), [ 0, $from ] ) );
+        if ( empty( $toUsers ) ) {
+            return [ 'success' => false, 'message' => 'حداقل یک گیرنده برای ارجاع انتخاب کنید.' ];
+        }
+
+        $actions     = \PersianOfficeAutomation\Common\Constants::REFERRAL_ACTIONS;
+        $action      = isset( $actions[ $action ] ) ? $action : 'for_action';
+        $deadlineSql = $deadline !== '' ? $deadline . ' 23:59:59' : null;
+
+        foreach ( $toUsers as $to ) {
+            $this->repository->addReferral(
+                [
+                    'correspondence_id' => (int) $letter->getId(),
+                    'from_user'         => $from,
+                    'to_user'           => $to,
+                    'referral_type'     => $action,
+                    'comments'          => $comments,
+                    'status'            => 'pending',
+                    'deadline'          => $deadlineSql,
+                    'referred_at'       => current_time( 'mysql' ),
+                ]
+            );
+            NotificationService::create(
+                $to,
+                NotificationService::TYPE_REFERRAL,
+                'ارجاع نامه — ' . $actions[ $action ],
+                'نامه «' . $letter->getSubject() . '» به شما ارجاع شد.' . ( $deadlineSql ? ' مهلت: ' . JalaliDate::format( $deadlineSql, 'date' ) : '' ),
+                self::adminViewUrl( $letter )
+            );
+        }
+
+        $this->logAction( (int) $letter->getId(), 'referral', null, [ 'to' => $toUsers, 'action' => $action, 'deadline' => $deadlineSql ] );
+
+        return [ 'success' => true, 'message' => 'ارجاع ثبت شد.' ];
+    }
+
+    /**
+     * Record the response to an incoming letter (by outgoing letter number or a written action).
+     */
+    public function recordIncomingReply( Correspondence $letter, string $replyText, string $replyNumber = '' ): bool {
+        if ( $letter->getType() !== 'incoming' || $letter->getRepliedAt() ) {
+            return false;
+        }
+        $old = $letter->toArray();
+        $letter->setRepliedAt( current_time( 'mysql' ) );
+        $letter->setReplyContent( wp_kses_post( $replyText ) );
+        $letter->setReplyNumber( $replyNumber !== '' ? sanitize_text_field( $replyNumber ) : null );
+        $letter->setStatus( 'approved' );
+        $letter->setUpdatedBy( get_current_user_id() );
+        if ( ! $this->repository->update( $letter ) ) {
+            return false;
+        }
+        $this->logAction( (int) $letter->getId(), 'reply_incoming', $old, $letter->toArray() );
+
+        $creator = (int) $letter->getCreatedBy();
+        if ( $creator > 0 && $creator !== get_current_user_id() ) {
+            NotificationService::create(
+                $creator,
+                NotificationService::TYPE_NEW_LETTER,
+                'پاسخ نامه وارده ثبت شد',
+                'برای نامه «' . $letter->getSubject() . '» پاسخ ثبت شد.',
+                self::adminViewUrl( $letter )
+            );
+        }
+        return true;
+    }
+
+    /**
+     * Approve (send) or reject an outgoing letter waiting for the signer.
+     *
+     * @return array{success: bool, message: string}
+     */
+    public function decideOutgoing( Correspondence $letter, string $decision, string $comment ): array {
+        if ( $letter->getType() !== 'outgoing' || $letter->getStatus() !== 'pending' ) {
+            return [ 'success' => false, 'message' => 'این نامه در انتظار تأیید نیست.' ];
+        }
+        if ( $decision === 'rejected' && trim( $comment ) === '' ) {
+            return [ 'success' => false, 'message' => 'برای رد نامه، علت را بنویسید.' ];
+        }
+
+        $old      = $letter->toArray();
+        $approved = $decision === 'approved';
+        $letter->setStatus( $approved ? 'approved' : 'rejected' );
+        if ( $approved && ! $letter->getSentAt() ) {
+            $letter->setSentAt( current_time( 'mysql' ) );
+        }
+        $letter->setUpdatedBy( get_current_user_id() );
+        if ( ! $this->repository->update( $letter ) ) {
+            return [ 'success' => false, 'message' => 'خطا در ثبت تصمیم.' ];
+        }
+
+        $this->logAction( (int) $letter->getId(), $approved ? 'approve_outgoing' : 'reject_outgoing', $old, [ 'status' => $letter->getStatus(), 'comment' => $comment ] );
+
+        if ( $approved && $letter->getReferenceNumber() ) {
+            $original = $this->repository->findByNumber( (string) $letter->getReferenceNumber() );
+            if ( $original && $original->getType() === 'incoming' && ! $original->getRepliedAt() ) {
+                $this->recordIncomingReply( $original, 'پاسخ با نامه صادره شماره ' . $letter->getNumber(), (string) $letter->getNumber() );
+            }
+        }
+
+        $creator = (int) $letter->getCreatedBy();
+        if ( $creator > 0 && $creator !== get_current_user_id() ) {
+            NotificationService::create(
+                $creator,
+                $approved ? NotificationService::TYPE_APPROVED : NotificationService::TYPE_REJECTED,
+                $approved ? 'نامه صادره تأیید و ارسال شد' : 'نامه صادره رد شد',
+                'موضوع: ' . $letter->getSubject() . ( $comment !== '' ? ' — ' . $comment : '' ),
+                self::adminViewUrl( $letter )
+            );
+        }
+
+        return [ 'success' => true, 'message' => $approved ? 'نامه تأیید و ارسال شد.' : 'نامه رد شد.' ];
+    }
+
+    /**
+     * Manual status change (approve / reject / archive) for incoming and outgoing letters.
+     */
+    public function changeStatus( Correspondence $letter, string $status ): bool {
+        $allowed = $letter->getType() === 'incoming'
+            ? [ 'pending', 'approved', 'rejected', 'archived' ]
+            : [ 'archived' ];
+        if ( ! in_array( $status, $allowed, true ) || $letter->getType() === 'internal' ) {
+            return false;
+        }
+        $old = $letter->toArray();
+        $letter->setStatus( $status );
+        $letter->setUpdatedBy( get_current_user_id() );
+        if ( ! $this->repository->update( $letter ) ) {
+            return false;
+        }
+        $this->logAction( (int) $letter->getId(), 'status_' . $status, [ 'status' => $old['status'] ], [ 'status' => $status ] );
+        return true;
+    }
+
+    /**
+     * Delete a letter, its files and related rows. The audit trail keeps a snapshot.
+     */
+    public function deleteLetter( Correspondence $letter ): bool {
+        $id = (int) $letter->getId();
+        foreach ( $this->repository->getAttachments( $id ) as $attachment ) {
+            AttachmentUploadService::deleteStoredFile( (string) $attachment->file_path );
+        }
+        $this->logAction( $id, 'delete', $letter->toArray(), null );
+        return (bool) $this->repository->delete( $id );
+    }
+
+    public function deleteAttachment( object $attachment ): bool {
+        AttachmentUploadService::deleteStoredFile( (string) $attachment->file_path );
+        $ok = $this->repository->deleteAttachment( (int) $attachment->id );
+        if ( $ok ) {
+            $this->logAction( (int) $attachment->correspondence_id, 'delete_attachment', [ 'file' => $attachment->file_name ], null );
+        }
+        return $ok;
     }
 
     /**

@@ -9,6 +9,8 @@ use PersianOfficeAutomation\Common\JalaliDate;
 use PersianOfficeAutomation\Common\UIHelper;
 use PersianOfficeAutomation\Common\Constants;
 use PersianOfficeAutomation\Common\ProtectedFileHelper;
+use PersianOfficeAutomation\Application\Services\AttachmentUploadService;
+use PersianOfficeAutomation\Presentation\Controllers\LetterActionController;
 
 $is_edit = isset($letter) && $letter;
 $page_title = $is_edit ? 'ویرایش نامه وارده' : 'ثبت نامه وارده جدید';
@@ -248,7 +250,7 @@ $page_icon = $is_edit ? '✏️' : '➕';
                 <div class="persian-oa-form-group persian-oa-mt-4">
                     <label class="persian-oa-label">پیوست فایل</label>
                     <div class="persian-oa-file-upload">
-                        <input type="file" name="attachments[]" id="attachments" class="persian-oa-file-input" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.zip,.xls,.xlsx">
+                        <input type="file" name="attachments[]" id="attachments" class="persian-oa-file-input" multiple accept="<?php echo esc_attr( AttachmentUploadService::acceptAttribute() ); ?>">
                         <label for="attachments" class="persian-oa-file-label">
                             📎 انتخاب فایل‌ها
                             <span style="font-size: 13px; color: var(--persian-oa-gray-600);">PDF, Word, Excel, تصویر, ZIP (حداکثر <?php echo esc_html(get_option('persian_oa_max_upload_size', 10)); ?>MB)</span>
@@ -265,6 +267,7 @@ $page_icon = $is_edit ? '✏️' : '➕';
                                         📄 <?php echo esc_html($attachment->file_name); ?>
                                     </a>
                                     <span class="persian-oa-file-size">(<?php echo esc_html( size_format( $attachment->file_size ) ); ?>)</span>
+                                    <a href="<?php echo esc_url( LetterActionController::deleteAttachmentUrl( (int) $attachment->id ) ); ?>" style="color:#dc2626;margin-right:8px;" onclick="return confirm('این پیوست حذف شود؟');">✕ حذف</a>
                                 </div>
                             <?php endforeach; ?>
                         </div>
@@ -427,8 +430,6 @@ $page_icon = $is_edit ? '✏️' : '➕';
 <?php
 wp_add_inline_script('persian-oa-admin', "
 jQuery(document).ready(function($) {
-    console.log('✅ Form loaded');
-    console.log('✅ SimplePersianDatePicker:', typeof SimplePersianDatePicker !== 'undefined');
     
     // Letter Type Selection
     $('#letter-type-select').on('change', function() {
@@ -475,7 +476,7 @@ jQuery(document).ready(function($) {
         
         var maxSizeMB = " . esc_js(get_option('persian_oa_max_upload_size', 10)) . ";
         var maxSizeBytes = maxSizeMB * 1024 * 1024;
-        var allowedTypes = " . wp_json_encode(get_option('persian_oa_allowed_types', ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'zip', 'xls', 'xlsx'])) . ";
+        var allowedTypes = " . wp_json_encode( AttachmentUploadService::allowedExtensions() ) . ";
         var hasError = false;
         
         for (var i = 0; i < files.length; i++) {
@@ -502,45 +503,28 @@ jQuery(document).ready(function($) {
     
     // Initialize Date Pickers
     if (typeof SimplePersianDatePicker !== 'undefined') {
-        console.log('🚀 Initializing date pickers...');
         
         // تاریخ نامه
         new SimplePersianDatePicker(
             document.getElementById('letter-date-jalali'),
             document.getElementById('letter-date-gregorian'),
-            {
-                defaultToday: true,
-                onSelect: function(jalali, gregorian) {
-                    console.log('✅ Letter date:', jalali);
-                }
-            }
+            { defaultToday: true }
         );
         
         // تاریخ دریافت
         new SimplePersianDatePicker(
             document.getElementById('received-date-jalali'),
             document.getElementById('received-date-gregorian'),
-            {
-                defaultToday: true,
-                onSelect: function(jalali, gregorian) {
-                    console.log('✅ Received date:', jalali);
-                }
-            }
+            { defaultToday: true }
         );
         
         // مهلت پاسخ
         new SimplePersianDatePicker(
             document.getElementById('deadline-jalali'),
             document.getElementById('deadline-gregorian'),
-            {
-                defaultToday: false,
-                onSelect: function(jalali, gregorian) {
-                    console.log('✅ Deadline:', jalali);
-                }
-            }
+            { defaultToday: false }
         );
         
-        console.log('🎉 All date pickers initialized!');
     } else {
         console.error('❌ SimplePersianDatePicker not loaded');
     }
@@ -566,7 +550,6 @@ jQuery(document).ready(function($) {
                 ClassicEditor
                     .create(element, editorConfig)
                     .then(editor => {
-                        console.log('✅ CKEditor initialized for ' + id);
                         editor.model.document.on('change:data', () => {
                             element.value = editor.getData();
                         });

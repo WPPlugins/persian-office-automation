@@ -22,6 +22,9 @@ use PersianOfficeAutomation\Presentation\Controllers\SettingsController;
 use PersianOfficeAutomation\Presentation\Controllers\LetterheadController;
 use PersianOfficeAutomation\Presentation\Controllers\DailyNoteController;
 use PersianOfficeAutomation\Presentation\Controllers\RequestController;
+use PersianOfficeAutomation\Presentation\Controllers\LetterActionController;
+use PersianOfficeAutomation\Presentation\Controllers\NotificationController;
+use PersianOfficeAutomation\Application\Services\NotificationService;
 use PersianOfficeAutomation\Common\BusinessProcessHelper;
 
 class AdminMenu {
@@ -39,6 +42,8 @@ class AdminMenu {
     private $letterheadController;
     private $dailyNoteController;
     private $requestController;
+    private $letterActionController;
+    private $notificationController;
     
     public function __construct() {
         $this->incomingController = new IncomingLetterController();
@@ -54,11 +59,21 @@ class AdminMenu {
         $this->letterheadController = new LetterheadController();
         $this->dailyNoteController  = new DailyNoteController();
         $this->requestController    = new RequestController();
+        $this->letterActionController = new LetterActionController();
+        $this->notificationController = new NotificationController();
         
         add_action('admin_menu', [$this, 'registerMenus']);
         add_action('admin_post_persian_oa_save_incoming_letter', [$this->incomingController, 'handleSubmit']);
         add_action('admin_post_persian_oa_save_outgoing_letter', [$this->outgoingController, 'handleSubmit']);
-        add_action('admin_post_persian_oa_delete_outgoing_letter', [$this->outgoingController, 'handleDelete']);
+        add_action('admin_post_persian_oa_delete_letter', [$this->letterActionController, 'handleDelete']);
+        add_action('admin_post_persian_oa_letter_status', [$this->letterActionController, 'handleStatus']);
+        add_action('admin_post_persian_oa_outgoing_decision', [$this->letterActionController, 'handleOutgoingDecision']);
+        add_action('admin_post_persian_oa_record_letter_reply', [$this->letterActionController, 'handleRecordReply']);
+        add_action('admin_post_persian_oa_delete_letter_attachment', [$this->letterActionController, 'handleDeleteAttachment']);
+        add_action('admin_post_persian_oa_open_notification', [$this->notificationController, 'handleOpen']);
+        add_action('admin_post_persian_oa_delete_notification', [$this->notificationController, 'handleDelete']);
+        add_action('admin_post_persian_oa_notifications_mark_all', [$this->notificationController, 'handleMarkAll']);
+        add_action('admin_post_persian_oa_notification_settings', [$this->notificationController, 'handleSettings']);
         add_action('admin_post_persian_oa_create_task', [$this->taskController, 'handleCreate']);
         add_action('admin_post_persian_oa_edit_task', [$this->taskController, 'handleEdit']);
         add_action('admin_post_persian_oa_create_meeting', [$this->meetingController, 'handleCreate']);
@@ -120,6 +135,15 @@ class AdminMenu {
         
         // Cartable Menu
         add_submenu_page('office-automation', 'صندوق ورودی', '📥 صندوق ورودی', 'read', 'persian-oa-cartable-inbox', [$this, 'renderCartableInbox']);
+        $unread_notifications = NotificationService::getUnreadCount( get_current_user_id() );
+        add_submenu_page(
+            'office-automation',
+            'اعلان‌ها',
+            '🔔 اعلان‌ها' . ( $unread_notifications ? ' <span class="awaiting-mod">' . (int) $unread_notifications . '</span>' : '' ),
+            'read',
+            'persian-oa-notifications',
+            [ $this->notificationController, 'render' ]
+        );
         
         // Incoming letters - with two menu slugs for compatibility
         add_submenu_page('office-automation', 'ثبت نامه وارده', '➕ ثبت نامه وارده', 'read', 'persian-oa-incoming', [$this, 'renderIncomingNew']);
@@ -155,18 +179,16 @@ class AdminMenu {
         require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/dashboard.php'; 
     }
     
+    /**
+     * Per-letter access (view / edit) is decided inside the controller, so referral
+     * recipients without the register capability can still open their letter.
+     */
     public function renderIncoming() { 
-        // Check basic view permission (persian_oa_view_letter from RoleService; manage_options for WP admins)
-        if (!current_user_can('persian_oa_view_letter') && !current_user_can('manage_options')) {
-            wp_die('شما مجوز دسترسی به این بخش را ندارید.');
-        }
-        // phpcs:disable WordPress.Security.NonceVerification.Recommended -- GET used for view routing; capability checked above.
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended -- GET used for view routing.
         $action = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : '';
         $get_id = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
         // phpcs:enable WordPress.Security.NonceVerification.Recommended
-        if ( $action === 'new' ) {
-            $this->incomingController->renderForm();
-        } elseif ( ( $action === 'edit' || $action === 'view' ) && $get_id ) {
+        if ( $action === 'new' || ( ( $action === 'edit' || $action === 'view' ) && $get_id ) ) {
             $this->incomingController->renderForm();
         } else {
             $this->incomingController->renderList();
@@ -174,13 +196,6 @@ class AdminMenu {
     }
     
     public function renderIncomingNew() {
-        // This is specifically for the "persian-oa-incoming" page which should show the form
-        // Check basic view permission (persian_oa_view_letter from RoleService; manage_options for WP admins)
-        if (!current_user_can('persian_oa_view_letter') && !current_user_can('manage_options')) {
-            wp_die('شما مجوز دسترسی به این بخش را ندارید.');
-        }
-        
-        // Always show form for this page
         $this->incomingController->renderForm();
     }
     

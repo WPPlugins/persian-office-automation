@@ -18,7 +18,8 @@ if ( ! function_exists( 'persian_oa_get_user_name_safe' ) ) {
 }
 
 // $task_list_filter set by TaskController::renderList().
-if ( ! isset( $task_list_filter ) || ! in_array( $task_list_filter, [ 'my_tasks', 'assigned_by_me' ], true ) ) {
+$task_filters = $task_filters ?? [ 'my_tasks' => '📥 وظایف من', 'assigned_by_me' => '📤 محول شده توسط من' ];
+if ( ! isset( $task_list_filter ) || ! isset( $task_filters[ $task_list_filter ] ) ) {
     $task_list_filter = 'my_tasks';
 }
 ?>
@@ -55,12 +56,11 @@ if ( ! isset( $task_list_filter ) || ! in_array( $task_list_filter, [ 'my_tasks'
         
         <!-- Filter Tabs -->
         <div class="persian-oa-tabs" style="margin-top: 20px; box-shadow: none; border: 1px solid var(--persian-oa-gray-200); padding: 4px;">
-            <a href="<?php echo esc_url( add_query_arg( [ 'filter' => 'my_tasks' ], admin_url( 'admin.php?page=persian-oa-tasks' ) ) ); ?>" class="persian-oa-tab <?php echo esc_attr( ( $task_list_filter === 'my_tasks' ) ? 'active' : '' ); ?>">
-                📥 وظایف من
-            </a>
-            <a href="<?php echo esc_url( add_query_arg( [ 'filter' => 'assigned_by_me' ], admin_url( 'admin.php?page=persian-oa-tasks' ) ) ); ?>" class="persian-oa-tab <?php echo esc_attr( ( $task_list_filter === 'assigned_by_me' ) ? 'active' : '' ); ?>">
-                📤 محول شده توسط من
-            </a>
+            <?php foreach ( $task_filters as $filter_key => $filter_label ) : ?>
+                <a href="<?php echo esc_url( add_query_arg( [ 'filter' => $filter_key, 'view' => 'list' ], admin_url( 'admin.php?page=persian-oa-tasks' ) ) ); ?>" class="persian-oa-tab <?php echo esc_attr( ( $task_list_filter === $filter_key ) ? 'active' : '' ); ?>">
+                    <?php echo esc_html( $filter_label ); ?>
+                </a>
+            <?php endforeach; ?>
         </div>
     </div>
 
