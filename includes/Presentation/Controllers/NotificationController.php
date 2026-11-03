@@ -30,9 +30,16 @@ class NotificationController {
 		$pagination    = UIHelper::paginate( $requested, NotificationService::countAll( $userId ), self::PER_PAGE );
 		$notifications = NotificationService::getAll( $userId, $pagination['page'], self::PER_PAGE );
 		$unread_count  = NotificationService::getUnreadCount( $userId );
-		$wants_email   = NotificationService::userWantsEmail( $userId );
-		$email_global  = SettingsHelper::isEmailEnabled();
-		$page_args     = [ 'page' => 'persian-oa-notifications' ];
+		$wants_email    = NotificationService::userWantsEmail( $userId );
+		$wants_desktop  = NotificationService::userWantsDesktop( $userId );
+		$wants_sms      = NotificationService::userWantsSms( $userId );
+		$user_theme     = NotificationService::userTheme( $userId );
+		$user_signature = NotificationService::userSignature( $userId );
+		$user_mobile    = NotificationService::userMobile( $userId );
+		$hidden_cards   = NotificationService::hiddenDashboardCards( $userId );
+		$email_global   = SettingsHelper::isEmailEnabled();
+		$sms_global     = SettingsHelper::isSmsEnabled();
+		$page_args      = [ 'page' => 'persian-oa-notifications' ];
 
 		require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/notifications.php';
 	}
@@ -81,7 +88,19 @@ class NotificationController {
 		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ), 'persian_oa_notification_settings' ) ) {
 			wp_die( 'امنیت فرم تایید نشد.' );
 		}
-		NotificationService::saveUserEmailPreference( get_current_user_id(), ! empty( $_POST['notification_email'] ) );
+		$hide = isset( $_POST['hide_cards'] ) && is_array( $_POST['hide_cards'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['hide_cards'] ) ) : [];
+		NotificationService::saveUserPreferences(
+			get_current_user_id(),
+			[
+				'email'     => ! empty( $_POST['notification_email'] ),
+				'desktop'   => ! empty( $_POST['notification_desktop'] ),
+				'sms'       => ! empty( $_POST['notification_sms'] ),
+				'theme'     => isset( $_POST['theme'] ) ? sanitize_key( wp_unslash( $_POST['theme'] ) ) : 'light',
+				'signature' => isset( $_POST['signature'] ) ? sanitize_textarea_field( wp_unslash( $_POST['signature'] ) ) : '',
+				'mobile'    => isset( $_POST['mobile'] ) ? sanitize_text_field( wp_unslash( $_POST['mobile'] ) ) : '',
+				'hide'      => $hide,
+			]
+		);
 		wp_safe_redirect( $this->pageUrl( [ 'saved' => '1' ] ) );
 		exit;
 	}

@@ -33,10 +33,11 @@ class FileDownloadController {
 	 * Logged-in download.
 	 */
 	public function handle_download(): void {
-		$kind = isset( $_GET['kind'] ) ? sanitize_key( wp_unslash( $_GET['kind'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Auth is capability-based.
-		$id   = isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$kind  = isset( $_GET['kind'] ) ? sanitize_key( wp_unslash( $_GET['kind'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Auth is capability-based.
+		$id    = isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$index = isset( $_GET['index'] ) ? absint( wp_unslash( $_GET['index'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
-		$this->access->serve( $kind, $id );
+		$this->access->serve( $kind, $id, $index );
 	}
 
 	/**

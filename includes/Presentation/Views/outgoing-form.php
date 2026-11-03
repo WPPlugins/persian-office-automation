@@ -22,6 +22,7 @@ $v_subject   = $is_edit ? $letter->getSubject() : ( $reply_source ? 'پاسخ: '
 $v_recipient = $is_edit ? $letter->getRecipient() : ( $reply_source ? $reply_source->getSender() : '' );
 $v_reference = $is_edit ? (string) $letter->getReferenceNumber() : ( $reply_source ? (string) $reply_source->getNumber() : '' );
 $v_priority  = $is_edit ? (string) $letter->getPriority() : 'normal';
+$v_confidentiality = $is_edit ? (string) $letter->getConfidentiality() : 'normal';
 $v_method    = $is_edit ? (string) $letter->getDeliveryMethod() : '';
 $v_sent_at   = $is_edit && $letter->getSentAt() ? gmdate( 'Y-m-d', strtotime( $letter->getSentAt() ) ) : '';
 $v_signer    = $is_edit ? (int) $letter->getPrimaryRecipient() : get_current_user_id();
@@ -106,6 +107,15 @@ $cc_recipients = array_map( 'intval', $cc_recipients ?? [] );
                             <?php foreach ( [ 'normal', 'high', 'urgent' ] as $priority_key ) : ?>
                                 <option value="<?php echo esc_attr( $priority_key ); ?>" <?php selected( $v_priority, $priority_key ); ?>><?php echo esc_html( UIHelper::priorityLabel( $priority_key ) ); ?></option>
                             <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <div class="persian-oa-form-group">
+                        <label class="persian-oa-label">سطح محرمانگی</label>
+                        <select name="confidentiality" class="persian-oa-select">
+                            <option value="normal" <?php selected( $v_confidentiality, 'normal' ); ?>>عادی</option>
+                            <option value="confidential" <?php selected( $v_confidentiality, 'confidential' ); ?>>محرمانه</option>
+                            <option value="highly_confidential" <?php selected( $v_confidentiality, 'highly_confidential' ); ?>>خیلی محرمانه</option>
                         </select>
                     </div>
 

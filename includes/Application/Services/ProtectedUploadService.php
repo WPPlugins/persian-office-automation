@@ -19,6 +19,7 @@ class ProtectedUploadService {
 	const CONTEXT_TASKS       = 'tasks';
 	const CONTEXT_LETTERHEADS = 'letterheads';
 	const CONTEXT_ICONS       = 'icons';
+	const CONTEXT_REQUESTS    = 'requests';
 
 	const MIGRATION_OPTION = 'persian_oa_protected_uploads_migrated';
 
@@ -69,7 +70,7 @@ class ProtectedUploadService {
 	public static function is_valid_context( string $context ): bool {
 		return in_array(
 			$context,
-			[ self::CONTEXT_LETTERS, self::CONTEXT_TASKS, self::CONTEXT_LETTERHEADS, self::CONTEXT_ICONS ],
+			[ self::CONTEXT_LETTERS, self::CONTEXT_TASKS, self::CONTEXT_LETTERHEADS, self::CONTEXT_ICONS, self::CONTEXT_REQUESTS ],
 			true
 		);
 	}
@@ -131,7 +132,7 @@ class ProtectedUploadService {
 			wp_mkdir_p( $root );
 		}
 
-		foreach ( [ self::CONTEXT_LETTERS, self::CONTEXT_TASKS, self::CONTEXT_LETTERHEADS, self::CONTEXT_ICONS ] as $context ) {
+		foreach ( [ self::CONTEXT_LETTERS, self::CONTEXT_TASKS, self::CONTEXT_LETTERHEADS, self::CONTEXT_ICONS, self::CONTEXT_REQUESTS ] as $context ) {
 			$dir = $root . '/' . $context;
 			if ( ! is_dir( $dir ) ) {
 				wp_mkdir_p( $dir );
@@ -350,12 +351,17 @@ class ProtectedUploadService {
 		$filename = wp_unique_filename( $dest_dir, basename( $source ) );
 		$dest     = $dest_dir . '/' . $filename;
 
-		// phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_rename, WordPress.WP.AlternativeFunctions.file_system_operations_copy, WordPress.WP.AlternativeFunctions.unlink_unlink -- Local filesystem move of plugin uploads.
-		$moved = @rename( $source, $dest );
-		if ( ! $moved ) {
-			$moved = @copy( $source, $dest ) && @unlink( $source );
+		$filesystem = $this->filesystem();
+		if ( $filesystem && $filesystem->move( $source, $dest, true ) ) {
+			return $dest;
 		}
-		// phpcs:enable WordPress.WP.AlternativeFunctions.file_system_operations_rename, WordPress.WP.AlternativeFunctions.file_system_operations_copy, WordPress.WP.AlternativeFunctions.unlink_unlink
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Used only when WP_Filesystem::move() cannot connect.
+		$moved = @rename( $source, $dest );
+		if ( ! $moved && @copy( $source, $dest ) ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Used only when WP_Filesystem::move() cannot connect.
+			$moved = @unlink( $source );
+		}
 
 		return $moved ? $dest : '';
 	}
@@ -527,11 +533,41 @@ class ProtectedUploadService {
 	}
 
 	/**
+	 * Direct WordPress filesystem, when the host allows it.
+	 *
+	 * @return \WP_Filesystem_Base|null
+	 */
+	private function filesystem() {
+		global $wp_filesystem;
+
+		if ( $wp_filesystem instanceof \WP_Filesystem_Base ) {
+			return $wp_filesystem;
+		}
+
+		if ( ! function_exists( 'WP_Filesystem' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+
+		if ( ! WP_Filesystem() ) {
+			return null;
+		}
+
+		global $wp_filesystem;
+
+		return $wp_filesystem instanceof \WP_Filesystem_Base ? $wp_filesystem : null;
+	}
+
+	/**
 	 * @param string $path Destination file.
 	 * @param string $contents File contents.
 	 */
 	private function write_file( string $path, string $contents ): void {
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write deny rules inside uploads.
+		$filesystem = $this->filesystem();
+		if ( $filesystem && $filesystem->put_contents( $path, $contents, FS_CHMOD_FILE ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Used only when the direct filesystem API is unavailable.
 		file_put_contents( $path, $contents );
 	}
 

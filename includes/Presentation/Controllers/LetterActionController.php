@@ -37,6 +37,10 @@ class LetterActionController {
 		return wp_nonce_url( admin_url( 'admin-post.php?action=persian_oa_delete_letter_attachment&id=' . $attachmentId ), 'persian_oa_delete_attachment_' . $attachmentId );
 	}
 
+	public static function exportUrl( int $letterId ): string {
+		return wp_nonce_url( admin_url( 'admin-post.php?action=persian_oa_letter_export&id=' . $letterId ), 'persian_oa_letter_export_' . $letterId );
+	}
+
 	private static function listPage( string $type ): string {
 		$pages = [ 'incoming' => 'persian-oa-incoming-letters', 'outgoing' => 'persian-oa-outgoing', 'internal' => 'persian-oa-internal' ];
 		return $pages[ $type ] ?? 'persian-oa-incoming-letters';
@@ -154,6 +158,35 @@ class LetterActionController {
 
 		$referer = wp_get_referer();
 		wp_safe_redirect( $referer ? $referer : admin_url( CorrespondenceService::adminViewUrl( $letter ) ) );
+		exit;
+	}
+
+	/**
+	 * Printable official copy. The browser save-as-PDF dialog is the PDF export.
+	 */
+	public function handleExport(): void {
+		$id = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Verified below.
+		if ( ! isset( $_GET['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'persian_oa_letter_export_' . $id ) ) {
+			wp_die( 'لینک خروجی منقضی شده است.' );
+		}
+		$letter = $this->requireLetter( $id );
+		if ( ! LetterAccessService::canView( $letter, get_current_user_id() ) ) {
+			wp_die( 'شما مجوز مشاهده این نامه را ندارید.', '', [ 'response' => 403 ] );
+		}
+
+		$org = \PersianOfficeAutomation\Common\SettingsHelper::getOrgName();
+		nocache_headers();
+		header( 'Content-Type: text/html; charset=UTF-8' );
+		echo '<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>';
+		echo esc_html( $letter->getNumber() . ' — ' . $letter->getSubject() );
+		echo '</title><style>body{font-family:Tahoma,sans-serif;margin:40px;color:#111}h1{font-size:18px} .meta{display:flex;gap:24px;flex-wrap:wrap;margin:16px 0;font-size:14px} .body{line-height:2;margin-top:24px} @media print {.no-print{display:none}}</style></head><body>';
+		echo '<button class="no-print" onclick="window.print()">ذخیره PDF / چاپ</button>';
+		echo '<h1>' . esc_html( $org ) . '</h1>';
+		echo '<div class="meta"><span>شماره: ' . esc_html( $letter->getNumber() ) . '</span>';
+		echo '<span>موضوع: ' . esc_html( $letter->getSubject() ) . '</span>';
+		echo '<span>محرمانگی: ' . esc_html( (string) $letter->getConfidentiality() ) . '</span></div>';
+		echo '<div class="body">' . wp_kses_post( wpautop( (string) $letter->getContent() ) ) . '</div>';
+		echo '</body></html>';
 		exit;
 	}
 }

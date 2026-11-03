@@ -322,7 +322,18 @@
                 }
                 container.innerHTML = `<select class="persian-oa-select step-value">${options}</select>`;
             } else if (type === 'user') {
-                container.innerHTML = `<input type="number" class="persian-oa-input step-value" placeholder="ID کاربر" value="${value}">`;
+                const users = (typeof persianOaWorkflowData !== 'undefined' && persianOaWorkflowData.users) ? persianOaWorkflowData.users : {};
+                const escHtml = function (text) {
+                    return String(text).replace(/[&<>"']/g, function (ch) {
+                        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+                    });
+                };
+                let options = '<option value="">انتخاب کاربر...</option>';
+                for (const [id, name] of Object.entries(users)) {
+                    const selected = String(value) === String(id) ? 'selected' : '';
+                    options += `<option value="${escHtml(id)}" ${selected}>${escHtml(name)}</option>`;
+                }
+                container.innerHTML = `<select class="persian-oa-select step-value">${options}</select>`;
             } else {
                 container.innerHTML = `<input type="text" class="persian-oa-input step-value" disabled value="خودکار" style="background: #eee;">`;
             }

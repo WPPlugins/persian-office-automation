@@ -272,6 +272,7 @@ class CorrespondenceService {
         $correspondence->setRecipient($dto->recipient);
         $correspondence->setPrimaryRecipient($dto->signer); // Internal signer
         $correspondence->setPriority($dto->priority);
+        $correspondence->setConfidentiality( $dto->confidentiality );
         $correspondence->setStatus($dto->status);
         $correspondence->setNotes($dto->notes);
         $this->applyOutgoingExtras( $correspondence, $dto );
@@ -351,6 +352,7 @@ class CorrespondenceService {
         $existing->setRecipient($dto->recipient);
         $existing->setPrimaryRecipient($dto->signer);
         $existing->setPriority($dto->priority);
+        $existing->setConfidentiality( $dto->confidentiality );
         $existing->setStatus($dto->status);
         $existing->setNotes($dto->notes);
         $this->applyOutgoingExtras( $existing, $dto );
@@ -685,6 +687,22 @@ class CorrespondenceService {
                 'uploaded_by' => get_current_user_id()
             ]);
         }
+        $letter = $this->repository->findById( (int) $correspondenceId );
+        if ( $letter && ! empty( $attachments ) ) {
+            $uploader = get_current_user_id();
+            foreach ( $this->repository->getStakeholderIds( (int) $correspondenceId ) as $uid ) {
+                if ( (int) $uid === $uploader ) {
+                    continue;
+                }
+                NotificationService::create(
+                    (int) $uid,
+                    NotificationService::TYPE_ATTACHMENT,
+                    'پیوست جدید روی نامه',
+                    'به نامه «' . $letter->getSubject() . '» فایل پیوست شد.',
+                    self::adminViewUrl( $letter )
+                );
+            }
+        }
     }
     
     /**
@@ -803,15 +821,22 @@ class CorrespondenceService {
         }
     }
 
-    public function addLetterComment( int $correspondence_id, int $user_id, string $comment, int $is_private = 0 ) {
+    public function addLetterComment( int $correspondence_id, int $user_id, string $comment, int $is_private = 0, int $parent_id = 0 ) {
         if ( ! SettingsHelper::allowLetterComments() ) {
             return false;
         }
         global $wpdb;
+        if ( $parent_id > 0 ) {
+            $parent = $wpdb->get_row( $wpdb->prepare( "SELECT id FROM {$wpdb->prefix}persian_oa_comments WHERE id = %d AND correspondence_id = %d", $parent_id, $correspondence_id ) );
+            if ( ! $parent ) {
+                $parent_id = 0;
+            }
+        }
         $ok = $wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
             $wpdb->prefix . 'persian_oa_comments',
             [
                 'correspondence_id' => $correspondence_id,
+                'parent_id'         => $parent_id > 0 ? $parent_id : null,
                 'user_id'           => $user_id,
                 'comment'           => sanitize_textarea_field( $comment ),
                 'is_private'        => $is_private ? 1 : 0,
@@ -822,20 +847,33 @@ class CorrespondenceService {
         $letter = $ok ? $this->repository->findById( $correspondence_id ) : null;
         if ( $letter ) {
             $author = get_userdata( $user_id );
-            foreach ( $this->repository->getStakeholderIds( $correspondence_id ) as $uid ) {
-                if ( $uid === $user_id ) {
+			$targets = $is_private
+                ? array_unique( array_filter( [ (int) $letter->getCreatedBy(), (int) $letter->getPrimaryRecipient() ] ) )
+                : $this->repository->getStakeholderIds( $correspondence_id );
+            foreach ( $targets as $uid ) {
+                if ( (int) $uid === $user_id || (int) $uid <= 0 ) {
                     continue;
                 }
                 NotificationService::create(
-                    $uid,
+                    (int) $uid,
                     NotificationService::TYPE_COMMENT,
-                    'نظر جدید روی نامه',
+                    $is_private ? 'نظر خصوصی روی نامه' : 'نظر جدید روی نامه',
                     ( $author ? $author->display_name : 'کاربر' ) . ' روی نامه «' . $letter->getSubject() . '» نظر داد.',
                     self::adminViewUrl( $letter )
                 );
             }
         }
         return $ok;
+    }
+
+    public function canSeePrivateComment( $letter, int $user_id, int $author_id ): bool {
+        if ( $user_id === $author_id ) {
+            return true;
+        }
+        if ( current_user_can( 'persian_oa_manage_all_letters' ) ) {
+            return true;
+        }
+        return $letter && ( (int) $letter->getCreatedBy() === $user_id || (int) $letter->getPrimaryRecipient() === $user_id );
     }
 
     /**

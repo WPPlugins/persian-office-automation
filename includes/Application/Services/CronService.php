@@ -44,6 +44,7 @@ class CronService {
 		$advanced = SettingsHelper::getAdvanced();
 		NotificationService::cleanOldNotifications( (int) $advanced['notification_retention_days'] );
 		self::sendDeadlineReminders();
+		self::sendSlaReminders();
 
 		if ( SettingsHelper::recurrenceEnabled() ) {
 			self::spawnRecurringTasks();
@@ -238,6 +239,33 @@ class CronService {
 		);
 		foreach ( (array) $tasks as $task ) {
 			self::remind( (int) $task->assigned_to, 'مهلت وظیفه', 'وظیفه «' . $task->title . '»', (string) $task->deadline, 'admin.php?page=persian-oa-tasks&action=view&id=' . (int) $task->id );
+		}
+	}
+
+	private static function sendSlaReminders(): void {
+		global $wpdb;
+		$table = $wpdb->prefix . 'persian_oa_requests';
+		$rows  = $wpdb->get_results( "SELECT * FROM {$table} WHERE status = 'pending' AND current_approver > 0 LIMIT 200" );
+		if ( ! $rows ) {
+			return;
+		}
+		$now = time();
+		foreach ( $rows as $request ) {
+			$due = WorkflowService::slaDueAt( $request );
+			if ( ! $due instanceof \DateTime ) {
+				continue;
+			}
+			$due_ts = $due->getTimestamp();
+			if ( $due_ts > $now + DAY_IN_SECONDS || $due_ts < $now - ( 7 * DAY_IN_SECONDS ) ) {
+				continue;
+			}
+			self::remind(
+				(int) $request->current_approver,
+				'مهلت SLA درخواست',
+				'درخواست «' . $request->title . '»',
+				$due->format( 'Y-m-d H:i:s' ),
+				'admin.php?page=persian-oa-requests&action=view&id=' . (int) $request->id
+			);
 		}
 	}
 

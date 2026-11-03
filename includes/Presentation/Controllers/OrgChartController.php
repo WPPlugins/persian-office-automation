@@ -13,7 +13,7 @@ use PersianOfficeAutomation\Common\BusinessProcessHelper;
 class OrgChartController {
 
 	public function render() {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( 'persian_oa_manage_settings' ) ) {
 			wp_die( 'شما مجوز دسترسی به این بخش را ندارید.' );
 		}
 		if ( ! BusinessProcessHelper::isEnabled() ) {
@@ -26,7 +26,7 @@ class OrgChartController {
 		if ( ! isset( $_POST['persian_oa_org_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['persian_oa_org_nonce'] ) ), 'persian_oa_save_org_chart' ) ) {
 			wp_die( 'امنیت فرم تایید نشد.' );
 		}
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( 'persian_oa_manage_settings' ) ) {
 			wp_die( 'شما مجوز تغییر چارت را ندارید.' );
 		}
 
@@ -44,6 +44,14 @@ class OrgChartController {
 					isset( $row['title'] ) ? sanitize_text_field( (string) $row['title'] ) : ''
 				);
 			}
+		}
+
+		$department_text = isset( $_POST['departments_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['departments_text'] ) ) : '';
+		OrgChartService::saveDepartments( preg_split( '/\r\n|\r|\n/', $department_text ) ?: [] );
+
+		$vacancies = isset( $_POST['vacancies'] ) ? wp_unslash( $_POST['vacancies'] ) : [];
+		if ( is_array( $vacancies ) ) {
+			OrgChartService::saveVacancies( $vacancies );
 		}
 
 		wp_safe_redirect( add_query_arg( [ 'page' => 'persian-oa-org-chart', 'message' => 'saved' ], admin_url( 'admin.php' ) ) );

@@ -29,6 +29,7 @@ class OutgoingLetterDTO {
     public $subject;
     public $content;
     public $priority = 'normal';
+    public $confidentiality = 'normal';
     public $status = 'draft';
     public $notes;
     public $referenceNumber = '';
@@ -57,6 +58,8 @@ class OutgoingLetterDTO {
         $dto->subject = isset($data['subject']) ? sanitize_text_field($data['subject']) : '';
         $dto->content = isset($data['content']) ? wp_kses_post($data['content']) : '';
         $dto->priority = isset($data['priority']) ? sanitize_text_field($data['priority']) : 'normal';
+        $confidentiality = isset( $data['confidentiality'] ) ? sanitize_key( $data['confidentiality'] ) : 'normal';
+        $dto->confidentiality = in_array( $confidentiality, [ 'normal', 'confidential', 'highly_confidential' ], true ) ? $confidentiality : 'normal';
         $dto->notes = isset($data['notes']) ? sanitize_textarea_field($data['notes']) : '';
         $dto->referenceNumber = isset( $data['reference_number'] ) ? sanitize_text_field( JalaliDate::toEnglishNumbers( (string) $data['reference_number'] ) ) : '';
         $dto->ccRecipients = isset( $data['cc_recipients'] ) && is_array( $data['cc_recipients'] ) ? array_values( array_filter( array_map( 'intval', $data['cc_recipients'] ) ) ) : [];

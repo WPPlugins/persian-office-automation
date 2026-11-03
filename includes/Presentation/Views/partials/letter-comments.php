@@ -8,6 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+use PersianOfficeAutomation\Application\Services\CorrespondenceService;
 use PersianOfficeAutomation\Common\JalaliDate;
 use PersianOfficeAutomation\Common\SettingsHelper;
 
@@ -39,15 +40,32 @@ $view_page        = $view_page ?? 'persian-oa-incoming-letters';
 	<div class="persian-oa-card persian-oa-mt-4">
 		<div class="persian-oa-card-header"><h3>نظرات نامه</h3></div>
 		<div class="persian-oa-card-body">
-			<?php if ( empty( $letter_comments ) ) : ?>
+			<?php
+			$comment_service = new CorrespondenceService( new \PersianOfficeAutomation\Infrastructure\Repository\CorrespondenceRepository() );
+			$visible_comments = [];
+			foreach ( $letter_comments as $c ) {
+				if ( ! empty( $c->is_private ) && ! $comment_service->canSeePrivateComment( $letter, get_current_user_id(), (int) $c->user_id ) ) {
+					continue;
+				}
+				$visible_comments[] = $c;
+			}
+			?>
+			<?php if ( empty( $visible_comments ) ) : ?>
 				<p style="color:#64748b;">نظری ثبت نشده است.</p>
 			<?php else : ?>
-				<?php foreach ( $letter_comments as $c ) : ?>
-					<?php $author = get_userdata( (int) $c->user_id ); ?>
-					<div style="border-bottom:1px solid #eee;padding:10px 0;">
+				<?php foreach ( $visible_comments as $c ) : ?>
+					<?php
+					$author = get_userdata( (int) $c->user_id );
+					$is_reply = ! empty( $c->parent_id );
+					?>
+					<div style="border-bottom:1px solid #eee;padding:10px 0;<?php echo $is_reply ? 'margin-right:24px;' : ''; ?>">
 						<strong><?php echo esc_html( $author ? $author->display_name : 'کاربر' ); ?></strong>
+						<?php if ( ! empty( $c->is_private ) ) : ?>
+							<span class="persian-oa-badge">خصوصی</span>
+						<?php endif; ?>
 						<small style="color:#94a3b8;"><?php echo esc_html( JalaliDate::format( $c->created_at, 'datetime' ) ); ?></small>
 						<div><?php echo nl2br( esc_html( $c->comment ) ); ?></div>
+						<button type="button" class="button-link" onclick="document.getElementById('persian-oa-comment-parent').value='<?php echo esc_js( (string) (int) $c->id ); ?>';">پاسخ</button>
 					</div>
 				<?php endforeach; ?>
 			<?php endif; ?>
@@ -55,8 +73,13 @@ $view_page        = $view_page ?? 'persian-oa-incoming-letters';
 				<input type="hidden" name="action" value="persian_oa_letter_comment">
 				<input type="hidden" name="correspondence_id" value="<?php echo esc_attr( (string) $letter->getId() ); ?>">
 				<input type="hidden" name="view_page" value="<?php echo esc_attr( $view_page ); ?>">
+				<input type="hidden" name="parent_id" id="persian-oa-comment-parent" value="0">
 				<?php wp_nonce_field( 'persian_oa_letter_comment', 'persian_oa_letter_comment_nonce' ); ?>
 				<textarea name="comment" class="persian-oa-textarea" rows="3" required placeholder="نظر خود را بنویسید..."></textarea>
+				<label style="display:flex;gap:8px;align-items:center;margin-top:8px;">
+					<input type="checkbox" name="is_private" value="1">
+					نظر خصوصی (فقط ثبت‌کننده، گیرنده اصلی و مدیر دبیرخانه)
+				</label>
 				<button type="submit" class="persian-oa-btn persian-oa-btn-outline" style="margin-top:8px;">ثبت نظر</button>
 			</form>
 		</div>

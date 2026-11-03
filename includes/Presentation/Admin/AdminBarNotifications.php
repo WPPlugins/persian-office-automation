@@ -166,6 +166,7 @@ class AdminBarNotifications {
 		wp_localize_script( 'persian-oa-admin-bar-notifications', 'persianOaAdminBar', [
 			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 			'nonce'   => wp_create_nonce( 'persian_oa_cartable_nonce' ),
+			'desktop' => NotificationService::userWantsDesktop( get_current_user_id() ) ? 1 : 0,
 		] );
 	}
 }

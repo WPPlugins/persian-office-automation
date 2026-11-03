@@ -74,6 +74,12 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 - **تاریخ شمسی (جلالی):** پشتیبانی کامل از تاریخ جلالی در فرم‌ها و لیست‌ها.
 - **رابط کاربری:** داشبورد و منوی فارسی با طراحی واکنش‌گرا.
 
+### امکانات نسخه ۳.۲.۰
+
+- سازگاری با وردپرس ۷.۱.۴ و کنترل منوها با قابلیت‌های خود افزونه، بدون گرفتن دسترسی مدیر کل.
+- فیلتر تاریخ و خروجی CSV گزارش، خروجی چاپی نامه، شماره سالانه شمسی و نظر خصوصی.
+- پیامک از وب‌هوک سازمان، اعلان دسکتاپ، امضا، پوسته روشن/تیره، واحد و پست خالی در چارت، و یادآوری مهلت درخواست.
+
 ### امکانات اضافه‌شده در نسخه ۳.۱.۰
 
 - گردش تأیید یا رد نامه صادره، شماره مرجع، رونوشت داخلی، روش و تاریخ ارسال، و چند پیوست.
@@ -106,6 +112,12 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 - **Notifications:** Notifications page, live badge, per-user e-mail preference and deadline reminders.
 - **Jalali date:** Full support for Persian (Jalali) dates in forms and lists.
 - **UI:** Persian dashboard and menu with a responsive layout.
+
+### Added in version 3.2.0
+
+- WordPress 7.1.4 compatibility. Menus use plugin capabilities, and administrators keep full access.
+- Report date range and CSV export, printable letter export, yearly Jalali numbers, and private letter comments.
+- Optional SMS via your webhook, desktop notifications, signature, light/dark theme, org-chart departments and vacant posts, and workflow SLA reminders.
 
 ### Added in version 3.1.0
 
@@ -147,7 +159,7 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 
 ## Requirements
 
-- **WordPress:** 6.0 or higher  
+- **WordPress:** 6.0 or higher, tested with 7.1.4  
 - **PHP:** 7.4 or higher  
 - **MySQL:** 5.6+ / MariaDB 10.1+
 
@@ -182,6 +194,15 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 ---
 
 ## Changelog
+
+### 3.2.0
+
+- Confirmed compatibility with WordPress 7.1.4 (`Tested up to: 7.1`).
+- Menus use plugin capabilities. Administrators keep full access. Office roles receive the new capabilities on update.
+- Report date range and CSV export, printable letter export, and Jalali yearly letter numbers (the current year continues the old sequence).
+- Optional SMS via your own webhook, desktop notifications, signature, and light/dark theme.
+- Org-chart departments and vacant posts, private letter comments, and SLA reminders for workflow requests.
+- سازگاری با وردپرس ۷.۱.۴، قابلیت‌های دقیق‌تر منو، خروجی CSV و چاپ نامه، شماره سالانه، پیامک وب‌هوک، اعلان دسکتاپ، چارت با پست خالی، نظر خصوصی و یادآوری مهلت درخواست.
 
 ### 3.1.0
 

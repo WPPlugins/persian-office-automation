@@ -24,7 +24,7 @@ class LetterheadController {
     }
 
     public function render() {
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( 'persian_oa_manage_settings' ) ) {
             wp_die( 'شما مجوز دسترسی به این بخش را ندارید.' );
         }
 
@@ -57,7 +57,7 @@ class LetterheadController {
     }
 
     public function handleSave() {
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( 'persian_oa_manage_settings' ) ) {
             wp_die( 'دسترسی غیرمجاز.' );
         }
 
@@ -139,7 +139,7 @@ class LetterheadController {
     }
 
     public function handleDelete() {
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( 'persian_oa_manage_settings' ) ) {
             wp_die( 'دسترسی غیرمجاز.' );
         }
 

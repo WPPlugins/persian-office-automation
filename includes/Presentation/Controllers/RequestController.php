@@ -7,6 +7,8 @@
 
 namespace PersianOfficeAutomation\Presentation\Controllers;
 
+use PersianOfficeAutomation\Application\Services\AttachmentUploadService;
+use PersianOfficeAutomation\Application\Services\ProtectedUploadService;
 use PersianOfficeAutomation\Application\Services\WorkflowService;
 use PersianOfficeAutomation\Common\BusinessProcessHelper;
 use PersianOfficeAutomation\Common\JalaliDate;
@@ -49,7 +51,7 @@ class RequestController {
 		$user_id  = get_current_user_id();
 		$mine     = WorkflowService::getMyRequests( $user_id );
 		$pending  = WorkflowService::getPendingForUser( $user_id );
-		$all      = current_user_can( 'manage_options' ) ? WorkflowService::getAllRequests() : [];
+		$all      = current_user_can( 'persian_oa_manage_settings' ) ? WorkflowService::getAllRequests() : [];
 		require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/requests/list.php';
 	}
 
@@ -70,6 +72,20 @@ class RequestController {
 			$to = JalaliDate::jalaliToGregorianString( sanitize_text_field( wp_unslash( $_POST['to_date'] ) ) );
 		}
 
+		$upload = AttachmentUploadService::fromRequest( 'attachments', ProtectedUploadService::CONTEXT_REQUESTS );
+		if ( $upload['error'] !== '' ) {
+			wp_die( esc_html( $upload['error'] ) );
+		}
+		$files = [];
+		foreach ( $upload['attachments'] as $file ) {
+			$files[] = [
+				'name' => sanitize_file_name( (string) $file['name'] ),
+				'path' => (string) $file['path'],
+				'type' => sanitize_text_field( (string) $file['type'] ),
+				'size' => (int) $file['size'],
+			];
+		}
+
 		$result = WorkflowService::createRequest(
 			sanitize_key( wp_unslash( $_POST['workflow_id'] ?? '' ) ),
 			[
@@ -78,10 +94,14 @@ class RequestController {
 				'amount'      => isset( $_POST['amount'] ) ? sanitize_text_field( wp_unslash( $_POST['amount'] ) ) : '',
 				'from_date'   => $from,
 				'to_date'     => $to,
+				'attachments' => $files,
 			]
 		);
 
 		if ( empty( $result['success'] ) ) {
+			foreach ( $files as $file ) {
+				AttachmentUploadService::deleteStoredFile( $file['path'] );
+			}
 			wp_die( esc_html( $result['message'] ?? 'خطا در ثبت درخواست.' ) );
 		}
 

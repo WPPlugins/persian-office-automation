@@ -44,7 +44,7 @@ class FileAccessService {
 	 * @param string $kind Download kind.
 	 * @param int    $id   Record ID.
 	 */
-	public function serve( string $kind, int $id ): void {
+	public function serve( string $kind, int $id, int $index = 0 ): void {
 		if ( ! is_user_logged_in() ) {
 			auth_redirect();
 			exit;
@@ -69,6 +69,9 @@ class FileAccessService {
 				break;
 			case ProtectedFileHelper::KIND_ICON:
 				$file = $this->resolve_title_icon( $id );
+				break;
+			case ProtectedFileHelper::KIND_REQUEST:
+				$file = $this->resolve_request_file( $id, $user_id, $index );
 				break;
 		}
 
@@ -274,6 +277,29 @@ class FileAccessService {
 	 * @param string $download_name Display filename.
 	 * @param bool   $inline Preview in browser when safe.
 	 */
+	/**
+	 * @return array{path: string, name: string, inline: bool}|null
+	 */
+	private function resolve_request_file( int $request_id, int $user_id, int $index ) {
+		$request = WorkflowService::getRequest( $request_id );
+		if ( ! $request || ! WorkflowService::userCanView( $request, $user_id ) ) {
+			return null;
+		}
+		$files = json_decode( (string) $request->attachments, true );
+		if ( ! is_array( $files ) || ! isset( $files[ $index ]['path'] ) ) {
+			return null;
+		}
+		$path = (string) $files[ $index ]['path'];
+		if ( ! is_file( $path ) || ! $this->uploads->is_protected_path( $path ) ) {
+			return null;
+		}
+		return [
+			'path'   => $path,
+			'name'   => (string) ( $files[ $index ]['name'] ?? basename( $path ) ),
+			'inline' => false,
+		];
+	}
+
 	private function stream( string $path, string $download_name, bool $inline ): void {
 		$mime     = $this->detect_mime( $path, '' );
 		$filename = $download_name !== '' ? $download_name : basename( $path );

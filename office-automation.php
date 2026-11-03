@@ -3,7 +3,7 @@
  * Plugin Name: Persian Office Automation SaaS
  * Plugin URI: https://ariacoder.ir
  * Description: سیستم جامع مدیریت مکاتبات، دبیرخانه و اتوماسیون اداری - SaaS Platform
- * Version: 3.1.0
+ * Version: 3.2.0
  * Author: Alireza Aminzadeh
  * Author URI: https://aryait.net
  * Text Domain: persian-office-automation
@@ -22,7 +22,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('PERSIAN_OA_VERSION', '3.1.0');
+define('PERSIAN_OA_VERSION', '3.2.0');
 define('PERSIAN_OA_PLUGIN_FILE', __FILE__);
 define('PERSIAN_OA_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('PERSIAN_OA_PLUGIN_URL', plugin_dir_url(__FILE__));
@@ -62,6 +62,8 @@ function persian_office_automation_maybe_upgrade() {
         require_once PERSIAN_OA_INCLUDES_DIR . 'Infrastructure/Database/Schema.php';
         \PersianOfficeAutomation\Infrastructure\Database\Schema::createTables();
         \PersianOfficeAutomation\Application\Services\ProtectedUploadService::bootstrap();
+        require_once PERSIAN_OA_INCLUDES_DIR . 'Application/Services/RoleService.php';
+        \PersianOfficeAutomation\Application\Services\RoleService::createDefaultRoles();
     }
 }
 add_action( 'admin_init', 'persian_office_automation_maybe_upgrade' );
@@ -103,7 +105,7 @@ add_action( 'init', 'persian_office_automation_load_textdomain' );
 function persian_office_automation_ensure_capabilities() {
     // Check if capabilities need to be updated
     $admin = get_role('administrator');
-    if ($admin && !$admin->has_cap('persian_oa_create_letter')) {
+    if ( $admin && ( ! $admin->has_cap( 'persian_oa_create_letter' ) || ! $admin->has_cap( 'persian_oa_access_tasks' ) ) ) {
         require_once PERSIAN_OA_INCLUDES_DIR . 'Application/Services/RoleService.php';
         \PersianOfficeAutomation\Application\Services\RoleService::createDefaultRoles();
     }

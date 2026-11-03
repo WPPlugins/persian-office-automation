@@ -8,7 +8,9 @@
 namespace PersianOfficeAutomation\Core;
 
 use PersianOfficeAutomation\Application\Services\CronService;
+use PersianOfficeAutomation\Application\Services\NotificationService;
 use PersianOfficeAutomation\Application\Services\ProtectedUploadService;
+use PersianOfficeAutomation\Application\Services\RoleService;
 use PersianOfficeAutomation\Presentation\Admin\AdminMenu;
 use PersianOfficeAutomation\Presentation\Admin\AdminBarNotifications;
 use PersianOfficeAutomation\Presentation\Admin\DashboardWidgets;
@@ -50,8 +52,11 @@ class Plugin {
      * @return void
      */
     private function initHooks() {
+        RoleService::register();
         ProtectedUploadService::register_hooks();
         CronService::register();
+        add_filter( 'admin_body_class', [ $this, 'themeBodyClass' ] );
+        add_filter( 'body_class', [ $this, 'themeBodyClass' ] );
         new FileDownloadController();
         new AdminBarNotifications();
 
@@ -66,10 +71,21 @@ class Plugin {
     }
 
     /**
-     * Prevent cloning of the instance
-     * 
-     * @return void
+     * @param string|string[] $classes Existing body classes.
+     * @return string|string[]
      */
+    public function themeBodyClass( $classes ) {
+        $theme = is_user_logged_in() ? NotificationService::userTheme( get_current_user_id() ) : 'light';
+        if ( $theme !== 'dark' ) {
+            return $classes;
+        }
+        if ( is_array( $classes ) ) {
+            $classes[] = 'persian-oa-theme-dark';
+            return $classes;
+        }
+        return trim( (string) $classes . ' persian-oa-theme-dark' );
+    }
+
     private function __clone() {}
     
     /**

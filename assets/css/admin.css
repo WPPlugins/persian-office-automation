@@ -1531,3 +1531,23 @@ select[multiple] option:checked {
     align-items: center;
     justify-content: center;
 }
+
+body.persian-oa-theme-dark .persian-oa-wrap {
+    --persian-oa-gray-50: #0f172a;
+    --persian-oa-gray-100: #1e293b;
+    --persian-oa-gray-200: #334155;
+    --persian-oa-gray-300: #475569;
+    --persian-oa-gray-700: #e2e8f0;
+    --persian-oa-gray-800: #f8fafc;
+    --persian-oa-gray-900: #f8fafc;
+    background: #0f172a;
+    color: #e2e8f0;
+}
+body.persian-oa-theme-dark .persian-oa-card,
+body.persian-oa-theme-dark .persian-oa-input,
+body.persian-oa-theme-dark .persian-oa-select,
+body.persian-oa-theme-dark .persian-oa-textarea {
+    background: #1e293b;
+    color: #e2e8f0;
+    border-color: #334155;
+}

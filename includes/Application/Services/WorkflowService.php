@@ -69,6 +69,7 @@ class WorkflowService {
 			$title = (string) ( $wf['name'] ?? 'درخواست' );
 		}
 
+		$attachments = isset( $data['attachments'] ) && is_array( $data['attachments'] ) ? $data['attachments'] : [];
 		$requester = get_current_user_id();
 		$approver  = self::resolveApprover( $steps[0], $requester );
 		if ( ! $approver ) {
@@ -90,6 +91,7 @@ class WorkflowService {
 				'to_date'          => ! empty( $data['to_date'] ) ? sanitize_text_field( (string) $data['to_date'] ) : null,
 				'workflow_step'    => 1,
 				'current_approver' => $approver,
+				'attachments'      => $attachments ? wp_json_encode( $attachments ) : null,
 				'created_at'       => current_time( 'mysql' ),
 				'updated_at'       => current_time( 'mysql' ),
 			]
@@ -169,7 +171,7 @@ class WorkflowService {
 			return [ 'success' => false, 'message' => 'درخواست یافت نشد.' ];
 		}
 		$user_id = get_current_user_id();
-		if ( (int) $request->current_approver !== $user_id && ! current_user_can( 'manage_options' ) ) {
+		if ( (int) $request->current_approver !== $user_id && ! current_user_can( 'persian_oa_manage_settings' ) ) {
 			return [ 'success' => false, 'message' => 'شما تأییدکننده این مرحله نیستید.' ];
 		}
 		if ( $request->status !== 'pending' ) {
@@ -187,7 +189,7 @@ class WorkflowService {
 		$wpdb->update(
 			$approvals,
 			[
-				'status'      => $decision === 'approved' ? 'approved' : 'rejected',
+				'status'      => $decision === 'approved' ? 'approved' : ( $decision === 'returned' ? 'returned' : 'rejected' ),
 				'comments'    => sanitize_textarea_field( $comments ),
 				'approved_at' => current_time( 'mysql' ),
 			],
@@ -199,6 +201,48 @@ class WorkflowService {
 		);
 
 		$link = 'admin.php?page=persian-oa-requests&action=view&id=' . $request_id;
+
+		if ( $decision === 'returned' ) {
+			if ( $step <= 1 ) {
+				$wpdb->update(
+					$requests,
+					[
+						'status'           => 'returned',
+						'current_approver' => 0,
+						'updated_at'       => current_time( 'mysql' ),
+					],
+					[ 'id' => $request_id ]
+				);
+				NotificationService::create(
+					(int) $request->requester_id,
+					NotificationService::TYPE_REJECTED,
+					'درخواست برای اصلاح برگشت',
+					'درخواست «' . $request->title . '» به شما برگشت داده شد.',
+					$link
+				);
+				return [ 'success' => true, 'message' => 'درخواست به ثبت‌کننده برگشت داده شد.' ];
+			}
+			$prev_step     = $step - 1;
+			$prev_approver = self::resolveApprover( $steps[ $prev_step - 1 ], (int) $request->requester_id );
+			self::insertApproval( $request_id, $prev_step, $prev_approver );
+			$wpdb->update(
+				$requests,
+				[
+					'workflow_step'    => $prev_step,
+					'current_approver' => $prev_approver,
+					'updated_at'       => current_time( 'mysql' ),
+				],
+				[ 'id' => $request_id ]
+			);
+			NotificationService::create(
+				$prev_approver,
+				NotificationService::TYPE_REQUEST,
+				'درخواست به مرحله قبل برگشت',
+				'درخواست «' . $request->title . '» برای بررسی دوباره نزد شماست.',
+				$link
+			);
+			return [ 'success' => true, 'message' => 'درخواست به مرحله قبل برگشت.' ];
+		}
 
 		if ( $decision !== 'approved' ) {
 			$wpdb->update(
@@ -324,7 +368,7 @@ class WorkflowService {
 	}
 
 	public static function userCanView( object $request, int $user_id ): bool {
-		if ( current_user_can( 'manage_options' ) ) {
+		if ( current_user_can( 'persian_oa_manage_settings' ) ) {
 			return true;
 		}
 		if ( (int) $request->requester_id === $user_id || (int) $request->current_approver === $user_id ) {

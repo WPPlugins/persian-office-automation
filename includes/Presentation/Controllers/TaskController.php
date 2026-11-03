@@ -200,7 +200,7 @@ class TaskController {
         }
 
         $current_user_id = get_current_user_id();
-        $is_admin        = current_user_can( 'manage_options' );
+        $is_admin        = current_user_can( 'persian_oa_manage_all_letters' );
         $has_team        = ! empty( TaskAccessService::subordinateIds( $current_user_id ) );
 
         $view   = isset( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : 'kanban';

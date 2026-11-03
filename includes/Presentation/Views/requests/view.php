@@ -8,6 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 use PersianOfficeAutomation\Common\JalaliDate;
+use PersianOfficeAutomation\Common\ProtectedFileHelper;
 use PersianOfficeAutomation\Common\UIHelper;
 
 $request   = $request ?? null;
@@ -19,11 +20,12 @@ if ( ! $request ) {
 }
 
 $requester = get_userdata( (int) $request->requester_id );
-$can_decide = $request->status === 'pending' && ( (int) $request->current_approver === get_current_user_id() || current_user_can( 'manage_options' ) );
+$can_decide = $request->status === 'pending' && ( (int) $request->current_approver === get_current_user_id() || current_user_can( 'persian_oa_manage_settings' ) );
 $status_labels = [
 	'pending'  => 'در انتظار',
 	'approved' => 'تأیید شده',
 	'rejected' => 'رد شده',
+	'returned' => 'برگشت برای اصلاح',
 ];
 ?>
 
@@ -62,6 +64,17 @@ $status_labels = [
 				</p>
 			<?php endif; ?>
 			<div><?php echo wp_kses_post( wpautop( (string) $request->description ) ); ?></div>
+			<?php
+			$request_files = json_decode( (string) $request->attachments, true );
+			if ( is_array( $request_files ) && $request_files ) :
+				?>
+				<p><strong>پیوست‌ها:</strong></p>
+				<ul>
+					<?php foreach ( $request_files as $file_index => $request_file ) : ?>
+						<li><a href="<?php echo esc_url( ProtectedFileHelper::download_url( ProtectedFileHelper::KIND_REQUEST, (int) $request->id, (int) $file_index ) ); ?>"><?php echo esc_html( (string) ( $request_file['name'] ?? 'فایل' ) ); ?></a></li>
+					<?php endforeach; ?>
+				</ul>
+			<?php endif; ?>
 		</div>
 	</div>
 
@@ -98,6 +111,7 @@ $status_labels = [
 					<div style="display:flex;gap:12px;margin-top:12px;">
 						<button type="submit" name="decision" value="approved" class="persian-oa-btn persian-oa-btn-primary">تأیید</button>
 						<button type="submit" name="decision" value="rejected" class="persian-oa-btn persian-oa-btn-outline" style="color:#b91c1c;">رد</button>
+						<button type="submit" name="decision" value="returned" class="persian-oa-btn persian-oa-btn-outline">برگشت به مرحله قبل</button>
 					</div>
 				</form>
 			</div>

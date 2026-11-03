@@ -92,4 +92,79 @@ class SettingsHelper {
 	public static function recurrenceEnabled(): bool {
 		return ! empty( self::getAdvanced()['enable_recurrence'] );
 	}
+
+	/**
+	 * @return array{enabled: int, webhook_url: string}
+	 */
+	public static function getSms(): array {
+		$saved = (array) get_option( 'persian_oa_sms_settings', [] );
+		$url   = isset( $saved['webhook_url'] ) ? esc_url_raw( (string) $saved['webhook_url'] ) : '';
+		return [
+			'enabled'     => ! empty( $saved['enabled'] ) ? 1 : 0,
+			'webhook_url' => is_string( $url ) ? $url : '',
+		];
+	}
+
+	public static function smsTokenIsSet(): bool {
+		return (string) get_option( 'persian_oa_sms_token', '' ) !== '';
+	}
+
+	/** @var bool|null */
+	private static $smsWebhookOk = null;
+
+	public static function isSmsEnabled(): bool {
+		$sms = self::getSms();
+		if ( empty( $sms['enabled'] ) ) {
+			return false;
+		}
+		if ( self::$smsWebhookOk === null ) {
+			self::$smsWebhookOk = self::isSafeWebhook( $sms['webhook_url'] );
+		}
+		return self::$smsWebhookOk;
+	}
+
+	/**
+	 * @return true|string True, or a Persian error message.
+	 */
+	public static function saveSms( bool $enabled, string $url, string $token ) {
+		$url = esc_url_raw( trim( $url ) );
+		if ( $enabled && ! self::isSafeWebhook( $url ) ) {
+			return 'آدرس وب‌هوک پیامک باید https باشد و به یک میزبان عمومی اشاره کند.';
+		}
+		update_option(
+			'persian_oa_sms_settings',
+			[
+				'enabled'     => $enabled ? 1 : 0,
+				'webhook_url' => $url,
+			],
+			false
+		);
+		if ( $token !== '' ) {
+			update_option( 'persian_oa_sms_token', sanitize_text_field( $token ), false );
+		}
+		return true;
+	}
+
+	public static function smsToken(): string {
+		return (string) get_option( 'persian_oa_sms_token', '' );
+	}
+
+	public static function isSafeWebhook( string $url ): bool {
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) || ( $parts['scheme'] ?? '' ) !== 'https' || empty( $parts['host'] ) ) {
+			return false;
+		}
+		$host = strtolower( (string) $parts['host'] );
+		if ( $host === 'localhost' || substr( $host, -6 ) === '.local' ) {
+			return false;
+		}
+		if ( filter_var( $host, FILTER_VALIDATE_IP ) ) {
+			return (bool) filter_var( $host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE );
+		}
+		$resolved = gethostbyname( $host );
+		if ( $resolved === $host && ! filter_var( $resolved, FILTER_VALIDATE_IP ) ) {
+			return true;
+		}
+		return (bool) filter_var( $resolved, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE );
+	}
 }

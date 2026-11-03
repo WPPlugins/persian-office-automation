@@ -24,6 +24,22 @@ use PersianOfficeAutomation\Common\UIHelper;
                 <div class="persian-oa-reports-header__accent"></div>
             </div>
             <div class="persian-oa-reports-header__actions">
+                <form method="get" action="" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                    <input type="hidden" name="page" value="persian-oa-reports">
+                    <?php wp_nonce_field( 'persian_oa_reports_filter', 'persian_oa_reports_nonce', false ); ?>
+                    <input type="text" id="report-date-from-jalali" class="persian-oa-input" placeholder="از تاریخ" readonly style="width:140px;background:#fff;">
+                    <input type="hidden" id="report-date-from" name="date_from" value="<?php echo esc_attr( (string) ( $report_from ?? '' ) ); ?>">
+                    <input type="text" id="report-date-to-jalali" class="persian-oa-input" placeholder="تا تاریخ" readonly style="width:140px;background:#fff;">
+                    <input type="hidden" id="report-date-to" name="date_to" value="<?php echo esc_attr( (string) ( $report_to ?? '' ) ); ?>">
+                    <button class="persian-oa-reports-header__print-btn" type="submit">اعمال بازه</button>
+                </form>
+                <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+                    <input type="hidden" name="action" value="persian_oa_export_reports">
+                    <input type="hidden" name="date_from" value="<?php echo esc_attr( (string) ( $report_from ?? '' ) ); ?>">
+                    <input type="hidden" name="date_to" value="<?php echo esc_attr( (string) ( $report_to ?? '' ) ); ?>">
+                    <?php wp_nonce_field( 'persian_oa_export_reports', 'persian_oa_reports_nonce' ); ?>
+                    <button class="persian-oa-reports-header__print-btn" type="submit">خروجی CSV</button>
+                </form>
                 <button class="persian-oa-reports-header__print-btn" onclick="window.print()">
                     <span class="dashicons dashicons-printer"></span>
                     چاپ گزارش
@@ -77,9 +93,10 @@ use PersianOfficeAutomation\Common\UIHelper;
                 <span class="dashicons dashicons-clipboard" aria-hidden="true"></span>
             </div>
             <div class="persian-oa-stat-label">وظایف در جریان</div>
-            <div class="persian-oa-stat-value"><?php echo esc_html( number_format( $taskStats['in_progress'] + $taskStats['todo'] ) ); ?></div>
+            <div class="persian-oa-stat-value"><?php echo esc_html( number_format( $taskStats['in_progress'] + $taskStats['todo'] + ( $taskStats['review'] ?? 0 ) ) ); ?></div>
             <div class="persian-oa-stat-change down">
                 <?php echo esc_html( number_format( $taskStats['done'] ) ); ?> انجام شده
+                · <?php echo esc_html( number_format( $taskStats['review'] ?? 0 ) ); ?> در بررسی
             </div>
         </div>
     </div>
@@ -354,6 +371,13 @@ wp_add_inline_script('persian-oa-admin', "
     }
     runWhenReady();
 })();
+document.addEventListener('DOMContentLoaded', function () {
+    if (typeof SimplePersianDatePicker === 'undefined') { return; }
+    var fromJalali = document.getElementById('report-date-from-jalali');
+    var toJalali = document.getElementById('report-date-to-jalali');
+    if (fromJalali) { new SimplePersianDatePicker(fromJalali, document.getElementById('report-date-from'), { defaultToday: false }); }
+    if (toJalali) { new SimplePersianDatePicker(toJalali, document.getElementById('report-date-to'), { defaultToday: false }); }
+});
 ");
 ?>
 

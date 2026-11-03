@@ -58,7 +58,7 @@ class SettingsController {
         }
         
         // Check permissions
-        if (!current_user_can('manage_options')) {
+        if (!current_user_can('persian_oa_manage_settings')) {
             wp_die('شما مجوز تغییر تنظیمات ندارید.');
         }
         
@@ -136,7 +136,7 @@ class SettingsController {
         if ( ! isset( $_POST['persian_oa_numbering_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['persian_oa_numbering_nonce'] ) ), 'persian_oa_numbering_settings' ) ) {
             wp_die( 'امنیت فرم تایید نشد.' );
         }
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( 'persian_oa_manage_settings' ) ) {
             wp_die( 'شما مجوز تغییر تنظیمات ندارید.' );
         }
         NumberingHelper::saveFormats(
@@ -153,7 +153,7 @@ class SettingsController {
         if ( ! isset( $_POST['persian_oa_advanced_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['persian_oa_advanced_nonce'] ) ), 'persian_oa_advanced_settings' ) ) {
             wp_die( 'امنیت فرم تایید نشد.' );
         }
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( 'persian_oa_manage_settings' ) ) {
             wp_die( 'شما مجوز تغییر تنظیمات ندارید.' );
         }
         SettingsHelper::saveAdvanced(
@@ -163,6 +163,12 @@ class SettingsController {
                 'enable_recurrence'           => isset( $_POST['persian_oa_enable_recurrence'] ) ? 1 : 0,
             ]
         );
+        $sms_url = isset( $_POST['persian_oa_sms_webhook'] ) ? sanitize_text_field( wp_unslash( $_POST['persian_oa_sms_webhook'] ) ) : '';
+        $sms_token = isset( $_POST['persian_oa_sms_token'] ) ? sanitize_text_field( wp_unslash( $_POST['persian_oa_sms_token'] ) ) : '';
+        $sms_result = SettingsHelper::saveSms( ! empty( $_POST['persian_oa_sms_enabled'] ), $sms_url, $sms_token );
+        if ( $sms_result !== true ) {
+            wp_die( esc_html( (string) $sms_result ) );
+        }
         $this->redirect_settings_success( 'advanced' );
     }
     
@@ -176,7 +182,7 @@ class SettingsController {
         }
         
         // Check permissions
-        if (!current_user_can('manage_options')) {
+        if (!current_user_can('persian_oa_manage_settings')) {
             wp_die('شما مجوز تغییر تنظیمات ندارید.');
         }
         
@@ -220,7 +226,7 @@ class SettingsController {
         }
         
         // Check permissions
-        if (!current_user_can('manage_options')) {
+        if (!current_user_can('persian_oa_manage_settings')) {
             wp_die('شما مجوز تغییر تنظیمات ندارید.');
         }
 
@@ -287,7 +293,7 @@ class SettingsController {
         }
         
         // Check permissions
-        if (!current_user_can('manage_options')) {
+        if (!current_user_can('persian_oa_manage_settings')) {
             wp_die('شما مجوز تغییر تنظیمات ندارید.');
         }
         
@@ -327,7 +333,7 @@ class SettingsController {
             wp_die( 'امنیت فرم تایید نشد.' );
         }
 
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( 'persian_oa_manage_settings' ) ) {
             wp_die( 'شما مجوز تغییر تنظیمات ندارید.' );
         }
 
@@ -346,7 +352,7 @@ class SettingsController {
      */
     public function renderSettings() {
         // Check permissions
-        if (!current_user_can('manage_options')) {
+        if (!current_user_can('persian_oa_manage_settings')) {
             wp_die('شما مجوز دسترسی به تنظیمات ندارید.');
         }
 
@@ -369,9 +375,14 @@ class SettingsController {
         global $wp_roles;
         $roles = $wp_roles->roles;
         
+        $workflow_users = [];
+        foreach ( get_users( [ 'orderby' => 'display_name', 'order' => 'ASC', 'number' => 300, 'fields' => [ 'ID', 'display_name' ] ] ) as $workflow_user ) {
+            $workflow_users[ (string) $workflow_user->ID ] = $workflow_user->display_name;
+        }
         wp_localize_script('persian-oa-admin', 'persianOaWorkflowData', [
             'workflows' => array_values($workflows),
-            'roles' => $roles
+            'roles' => $roles,
+            'users' => $workflow_users,
         ]);
         
         // Load view

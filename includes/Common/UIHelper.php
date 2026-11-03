@@ -160,4 +160,54 @@ class UIHelper {
         $page       = min( max( 1, $requestedPage ), $totalPages );
         return [ 'page' => $page, 'total_pages' => $totalPages, 'offset' => ( $page - 1 ) * $perPage ];
     }
+
+    /**
+     * While a shortcode is rendering, plugin admin.php links stay on the front page.
+     */
+    public static function beginFrontend(): void {
+        if ( self::$frontend ) {
+            return;
+        }
+        self::$frontend = true;
+        add_filter( 'admin_url', [ self::class, 'filterAdminUrl' ], 20, 2 );
+    }
+
+    /**
+     * @param string $url  Generated admin URL.
+     * @param string $path Path passed to admin_url().
+     */
+    public static function filterAdminUrl( $url, $path = '' ): string {
+        if ( ! self::$frontend ) {
+            return (string) $url;
+        }
+        $path = (string) $path;
+        if ( strpos( $path, 'admin-post.php' ) === 0 || strpos( $path, 'admin-ajax.php' ) === 0 ) {
+            return (string) $url;
+        }
+        if ( strpos( $path, 'admin.php' ) !== 0 ) {
+            return (string) $url;
+        }
+
+        $parts = wp_parse_url( (string) $url );
+        $query = [];
+        if ( is_array( $parts ) && ! empty( $parts['query'] ) ) {
+            parse_str( (string) $parts['query'], $query );
+        }
+        $page = isset( $query['page'] ) ? (string) $query['page'] : '';
+        $is_plugin_screen = $page === '' || $page === 'office-automation' || strpos( $page, 'persian-oa-' ) === 0;
+        if ( ! $is_plugin_screen ) {
+            return (string) $url;
+        }
+
+        $base = self::frontendBase();
+        return $query ? add_query_arg( $query, $base ) : $base;
+    }
+
+    private static function frontendBase(): string {
+        $permalink = is_singular() ? get_permalink() : '';
+        return $permalink ? $permalink : home_url( '/' );
+    }
+
+    /** @var bool */
+    private static $frontend = false;
 }

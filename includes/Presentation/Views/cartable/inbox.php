@@ -340,13 +340,33 @@ function viewLetter(el) {
 
 function toggleStar(id) {
     event.stopPropagation();
+    var star = jQuery('#star-' + id);
+    var wrap = star.parent();
+    if (wrap.hasClass('starred')) {
+        jQuery.post((window.persianOaData && persianOaData.ajaxUrl) || window.ajaxurl, {
+            action: 'persian_oa_toggle_star',
+            nonce: '" . esc_js( wp_create_nonce( 'persian_oa_cartable_nonce' ) ) . "',
+            correspondence_id: id,
+            remove: 1
+        }, function(response) {
+            if (response.success) {
+                wrap.removeClass('starred');
+            }
+        });
+        return;
+    }
+    var note = window.prompt('یادداشت ستاره (اختیاری)') || '';
+    var color = window.prompt('رنگ: gold یا red یا blue یا green', 'gold') || 'gold';
     jQuery.post((window.persianOaData && persianOaData.ajaxUrl) || window.ajaxurl, {
         action: 'persian_oa_toggle_star',
         nonce: '" . esc_js( wp_create_nonce( 'persian_oa_cartable_nonce' ) ) . "',
-        correspondence_id: id
+        correspondence_id: id,
+        update: 1,
+        color: color,
+        note: note
     }, function(response) {
         if (response.success) {
-            jQuery('#star-' + id).parent().toggleClass('starred');
+            wrap.addClass('starred');
         }
     });
 }

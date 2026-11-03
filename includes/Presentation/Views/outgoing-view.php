@@ -9,6 +9,7 @@ use PersianOfficeAutomation\Common\JalaliDate;
 use PersianOfficeAutomation\Common\UIHelper;
 use PersianOfficeAutomation\Common\ProtectedFileHelper;
 use PersianOfficeAutomation\Application\DTO\OutgoingLetterDTO;
+use PersianOfficeAutomation\Application\Services\NotificationService;
 use PersianOfficeAutomation\Common\UserDirectory;
 use PersianOfficeAutomation\Presentation\Controllers\LetterActionController;
 
@@ -37,6 +38,8 @@ $view_messages = [
     'status_changed' => 'نامه بایگانی شد.',
 ];
 $delivery_label = OutgoingLetterDTO::DELIVERY_METHODS[ (string) $letter->getDeliveryMethod() ] ?? '';
+$confidentiality_labels = [ 'normal' => 'عادی', 'confidential' => 'محرمانه', 'highly_confidential' => 'خیلی محرمانه' ];
+$signer_signature = NotificationService::userSignature( (int) $letter->getPrimaryRecipient() );
 $cc_names = array_map( static function ( $uid ) {
     return UserDirectory::displayName( (int) $uid );
 }, $cc_recipients ?? [] );
@@ -113,6 +116,7 @@ $lh_toggle_btn_id = 'persian-oa-outgoing-lh-toggle';
                 <a href="<?php echo esc_url(admin_url('admin.php?page=persian-oa-outgoing')); ?>" class="persian-oa-btn persian-oa-btn-outline">
                     ← بازگشت
                 </a>
+                <a class="persian-oa-btn persian-oa-btn-outline" target="_blank" rel="noopener" href="<?php echo esc_url( LetterActionController::exportUrl( (int) $letter->getId() ) ); ?>">خروجی رسمی</a>
                 <button class="persian-oa-btn persian-oa-btn-outline" onclick="window.print()">
                     🖨️ چاپ
                 </button>
@@ -144,6 +148,10 @@ $lh_toggle_btn_id = 'persian-oa-outgoing-lh-toggle';
                     <div>
                         <div style="font-size: 12px; color: var(--persian-oa-gray-500); margin-bottom: 4px;">اولویت</div>
                         <strong><?php echo esc_html($priorityLabel); ?></strong>
+                    </div>
+                    <div>
+                        <div style="font-size: 12px; color: var(--persian-oa-gray-500); margin-bottom: 4px;">محرمانگی</div>
+                        <strong><?php echo esc_html( $confidentiality_labels[ $letter->getConfidentiality() ] ?? 'عادی' ); ?></strong>
                     </div>
                     <?php if ( $letter->getReferenceNumber() ) : ?>
                     <div>
@@ -198,6 +206,9 @@ $lh_toggle_btn_id = 'persian-oa-outgoing-lh-toggle';
                     <div style="font-size: 12px; color: var(--persian-oa-gray-500); margin-bottom: 12px;">متن نامه</div>
                     <div class="persian-oa-letter-content" style="font-size: 16px; line-height: 1.8; color: var(--persian-oa-gray-800);">
                         <?php echo wp_kses_post(wpautop($letter->getContent() ?: '—')); ?>
+                        <?php if ( $signer_signature !== '' ) : ?>
+                            <div style="margin-top:24px;white-space:pre-wrap;"><?php echo esc_html( $signer_signature ); ?></div>
+                        <?php endif; ?>
                     </div>
                 </div>
 

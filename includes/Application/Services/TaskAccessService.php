@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class TaskAccessService {
 
 	private static function isAdmin( int $userId ): bool {
-		return user_can( $userId, 'manage_options' );
+		return user_can( $userId, 'persian_oa_manage_all_letters' );
 	}
 
 	private static function isManagerOfAssignee( Task $task, int $userId ): bool {

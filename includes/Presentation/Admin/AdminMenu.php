@@ -100,6 +100,8 @@ class AdminMenu {
         add_action('admin_post_persian_oa_delete_letterhead', [$this->letterheadController, 'handleDelete']);
         add_action('admin_post_persian_oa_save_daily_note', [$this->dailyNoteController, 'handleSave']);
         add_action('admin_post_persian_oa_delete_daily_note', [$this->dailyNoteController, 'handleDelete']);
+        add_action('admin_post_persian_oa_letter_export', [$this->letterActionController, 'handleExport']);
+        add_action('admin_post_persian_oa_export_reports', [$this->reportController, 'exportCsv']);
         
         // AJAX actions for cartable
         add_action('wp_ajax_persian_oa_toggle_star', [$this->cartableController, 'ajaxToggleStar']);
@@ -146,21 +148,21 @@ class AdminMenu {
         );
         
         // Incoming letters - with two menu slugs for compatibility
-        add_submenu_page('office-automation', 'ثبت نامه وارده', '➕ ثبت نامه وارده', 'read', 'persian-oa-incoming', [$this, 'renderIncomingNew']);
-        add_submenu_page('office-automation', 'نامه‌های وارده', '📨 نامه‌های وارده', 'read', 'persian-oa-incoming-letters', [$this, 'renderIncoming']);
+        add_submenu_page('office-automation', 'ثبت نامه وارده', '➕ ثبت نامه وارده', 'persian_oa_view_letter', 'persian-oa-incoming', [$this, 'renderIncomingNew']);
+        add_submenu_page('office-automation', 'نامه‌های وارده', '📨 نامه‌های وارده', 'persian_oa_view_letter', 'persian-oa-incoming-letters', [$this, 'renderIncoming']);
         
-        add_submenu_page('office-automation', 'نامه‌های صادره', '📄 نامه‌های صادره', 'read', 'persian-oa-outgoing', [$this, 'renderOutgoing']);
-        add_submenu_page('office-automation', 'مدیریت وظایف', '☑️ وظایف', 'read', 'persian-oa-tasks', [$this, 'renderTasks']);
-        add_submenu_page('office-automation', 'مدیریت جلسات', '📅 جلسات', 'read', 'persian-oa-meetings', [$this, 'renderMeetings']);
-        add_submenu_page('office-automation', 'مکاتبات داخلی', '📝 داخلی', 'read', 'persian-oa-internal', [$this->internalController, 'renderList']);
+        add_submenu_page('office-automation', 'نامه‌های صادره', '📄 نامه‌های صادره', 'persian_oa_view_letter', 'persian-oa-outgoing', [$this, 'renderOutgoing']);
+        add_submenu_page('office-automation', 'مدیریت وظایف', '☑️ وظایف', 'persian_oa_access_tasks', 'persian-oa-tasks', [$this, 'renderTasks']);
+        add_submenu_page('office-automation', 'مدیریت جلسات', '📅 جلسات', 'persian_oa_access_meetings', 'persian-oa-meetings', [$this, 'renderMeetings']);
+        add_submenu_page('office-automation', 'مکاتبات داخلی', '📝 داخلی', 'persian_oa_view_letter', 'persian-oa-internal', [$this->internalController, 'renderList']);
         add_submenu_page('office-automation', 'یادداشت‌های روزانه فردی', '📓 یادداشت روزانه', 'read', 'persian-oa-daily-notes', [$this->dailyNoteController, 'render']);
         add_submenu_page('office-automation', 'تقویم', '📅 تقویم', 'read', 'persian-oa-calendar', [$this->calendarController, 'render']);
-        add_submenu_page('office-automation', 'گزارشات', '📈 گزارشات', 'manage_options', 'persian-oa-reports', [$this->reportController, 'render']);
+        add_submenu_page('office-automation', 'گزارشات', '📈 گزارشات', 'persian_oa_manage_settings', 'persian-oa-reports', [$this->reportController, 'render']);
 
         if ( BusinessProcessHelper::isEnabled() ) {
-            add_submenu_page( 'office-automation', 'مدیریت فرآیندهای کسب و کار', '🔄 فرآیندهای کسب و کار', 'manage_options', 'persian-oa-business-process', [ $this, 'renderBusinessProcessHub' ] );
-            add_submenu_page( 'office-automation', 'چارت سازمانی', '🌳 چارت سازمانی', 'manage_options', 'persian-oa-org-chart', [ $this->orgChartController, 'render' ] );
-            add_submenu_page( 'office-automation', 'درخواست‌های فرآیندی', '📋 درخواست‌ها', 'read', 'persian-oa-requests', [ $this->requestController, 'render' ] );
+            add_submenu_page( 'office-automation', 'مدیریت فرآیندهای کسب و کار', '🔄 فرآیندهای کسب و کار', 'persian_oa_manage_settings', 'persian-oa-business-process', [ $this, 'renderBusinessProcessHub' ] );
+            add_submenu_page( 'office-automation', 'چارت سازمانی', '🌳 چارت سازمانی', 'persian_oa_manage_settings', 'persian-oa-org-chart', [ $this->orgChartController, 'render' ] );
+            add_submenu_page( 'office-automation', 'درخواست‌های فرآیندی', '📋 درخواست‌ها', 'persian_oa_view_letter', 'persian-oa-requests', [ $this->requestController, 'render' ] );
         }
 
         // Secondary Cartable Items
@@ -170,9 +172,9 @@ class AdminMenu {
         add_submenu_page('office-automation', 'آرشیو', '🗄️ آرشیو', 'read', 'persian-oa-cartable-archive', [$this, 'renderCartableArchive']);
         add_submenu_page('office-automation', 'پاسخ داده شده', '✅ پاسخ داده شده', 'read', 'persian-oa-cartable-replied', [$this, 'renderCartableReplied']);
         
-        add_submenu_page('office-automation', 'سربرگ نامه‌ها', '🖋️ سربرگ‌ها', 'manage_options', 'persian-oa-letterheads', [$this->letterheadController, 'render']);
-        add_submenu_page('office-automation', 'مدیریت کاربران', '👥 کاربران', 'manage_options', 'persian-oa-users', [$this, 'renderUsers']);
-        add_submenu_page('office-automation', 'تنظیمات', '⚙️ تنظیمات', 'manage_options', 'persian-oa-settings', [$this, 'renderSettings']);
+        add_submenu_page('office-automation', 'سربرگ نامه‌ها', '🖋️ سربرگ‌ها', 'persian_oa_manage_settings', 'persian-oa-letterheads', [$this->letterheadController, 'render']);
+        add_submenu_page('office-automation', 'مدیریت کاربران', '👥 کاربران', 'persian_oa_manage_users', 'persian-oa-users', [$this, 'renderUsers']);
+        add_submenu_page('office-automation', 'تنظیمات', '⚙️ تنظیمات', 'persian_oa_manage_settings', 'persian-oa-settings', [$this, 'renderSettings']);
     }
 
     public function renderDashboard() { 
@@ -248,7 +250,7 @@ class AdminMenu {
     }
 
     public function renderBusinessProcessHub() {
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( 'persian_oa_manage_settings' ) ) {
             wp_die( 'شما مجوز دسترسی به این بخش را ندارید.' );
         }
         require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/business-process-hub.php';
@@ -283,7 +285,7 @@ class AdminMenu {
         if ( ! isset( $_POST['persian_oa_users_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['persian_oa_users_nonce'] ) ), 'persian_oa_save_user_roles' ) ) {
             wp_die( 'امنیت فرم تایید نشد.' );
         }
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( 'persian_oa_manage_users' ) ) {
             wp_die( 'شما مجوز مدیریت کاربران را ندارید.' );
         }
 

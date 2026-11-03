@@ -558,17 +558,25 @@ wp_add_inline_style('persian-oa-admin', '
                             <input type="checkbox" name="persian_oa_enable_recurrence" value="1" <?php checked( ! empty( $advanced_settings['enable_recurrence'] ) ); ?> style="width:20px;height:20px;">
                             <span>ساخت خودکار نوبت بعدی وظایف و جلسات تکرارشونده</span>
                         </label>
+                        <hr style="border:0;border-top:1px solid #e5e7eb;">
+                        <h3 style="margin:0;">پیامک</h3>
+                        <p style="color:#64748b;margin:0;">وب‌هوک باید https باشد. بدنه درخواست JSON با کلیدهای to و message ارسال می‌شود. اگر توکن بگذارید، در هدر Authorization: Bearer قرار می‌گیرد. خالی گذاشتن توکن، مقدار ذخیره‌شده را نگه می‌دارد.</p>
+                        <?php $sms_settings = \PersianOfficeAutomation\Common\SettingsHelper::getSms(); ?>
+                        <label style="display:flex;align-items:center;gap:12px;">
+                            <input type="checkbox" name="persian_oa_sms_enabled" value="1" <?php checked( ! empty( $sms_settings['enabled'] ) ); ?> style="width:20px;height:20px;">
+                            <span>فعال‌سازی ارسال پیامک</span>
+                        </label>
+                        <div>
+                            <label style="display:block;font-weight:600;margin-bottom:8px;">آدرس وب‌هوک</label>
+                            <input type="url" name="persian_oa_sms_webhook" class="persian-oa-input" value="<?php echo esc_attr( $sms_settings['webhook_url'] ); ?>" placeholder="https://example.com/sms">
+                        </div>
+                        <div>
+                            <label style="display:block;font-weight:600;margin-bottom:8px;">توکن وب‌هوک</label>
+                            <input type="password" name="persian_oa_sms_token" class="persian-oa-input" value="" autocomplete="new-password" placeholder="<?php echo esc_attr( \PersianOfficeAutomation\Common\SettingsHelper::smsTokenIsSet() ? 'توکن ذخیره شده است' : '' ); ?>">
+                        </div>
                         <button type="submit" class="persian-oa-btn persian-oa-btn-primary persian-oa-btn-lg">💾 ذخیره تغییرات</button>
                     </div>
                 </form>
-            <?php } else { ?>
-                <div style="text-align: center; padding: 60px; color: var(--persian-oa-gray-500);">
-                    <div style="font-size: 64px; margin-bottom: 20px;">⚙️</div>
-                    <h3 style="font-size: 20px; font-weight: 600; margin-bottom: 12px;">
-                        تنظیمات <?php echo esc_html( $active_tab ); ?>
-                    </h3>
-                    <p>این بخش در نسخه آینده اضافه خواهد شد</p>
-                </div>
             <?php } ?>
         </div>
     </div>

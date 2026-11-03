@@ -102,6 +102,7 @@ $lh_toggle_btn_id = 'persian-oa-internal-lh-toggle';
                         onclick="toggleLetterheadMode('persian-oa-internal-paper','persian-oa-internal-lh-toggle')">
                     📝 سربرگ
                 </button>
+                <a class="persian-oa-btn persian-oa-btn-outline" target="_blank" rel="noopener" href="<?php echo esc_url( \PersianOfficeAutomation\Presentation\Controllers\LetterActionController::exportUrl( (int) $letter->getId() ) ); ?>">خروجی رسمی</a>
                 <button class="persian-oa-btn persian-oa-btn-outline" onclick="window.print()">🖨️ چاپ</button>
                 <a href="javascript:history.back()" class="persian-oa-btn persian-oa-btn-outline">← بازگشت</a>
             </div>

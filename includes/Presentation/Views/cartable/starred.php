@@ -51,7 +51,10 @@ use PersianOfficeAutomation\Common\UIHelper;
                                     <td><strong>⭐ <?php echo esc_html( $item->subject ); ?></strong></td>
                                     <td><?php echo esc_html( $item->sender ); ?></td>
                                     <td><?php echo esc_html( JalaliDate::format( $item->starred_at, 'datetime' ) ); ?></td>
-                                    <td><?php echo $item->note ? esc_html( $item->note ) : esc_html( '-' ); ?></td>
+                                    <td>
+                                        <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:<?php echo esc_attr( $item->color === 'red' ? '#ef4444' : ( $item->color === 'blue' ? '#3b82f6' : ( $item->color === 'green' ? '#10b981' : '#f59e0b' ) ) ); ?>"></span>
+                                        <?php echo $item->note ? esc_html( $item->note ) : esc_html( '-' ); ?>
+                                    </td>
                                     <td>
                                         <a href="<?php echo esc_url( UIHelper::letterViewUrl( (string) $item->type, (int) $item->id ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="padding: 6px 12px; font-size: 13px;">👁️ مشاهده</a>
                                         <button class="persian-oa-btn persian-oa-btn-danger" style="padding: 6px 12px; font-size: 13px;"
@@ -78,7 +81,8 @@ function removeStar(id) {
     jQuery.post((window.persianOaData && persianOaData.ajaxUrl) || window.ajaxurl, {
         action: 'persian_oa_toggle_star',
         nonce: '" . esc_js( wp_create_nonce( 'persian_oa_cartable_nonce' ) ) . "',
-        correspondence_id: id
+        correspondence_id: id,
+        remove: 1
     }, function(response) {
         if (response.success) {
             location.reload();

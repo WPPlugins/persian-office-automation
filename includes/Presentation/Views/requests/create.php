@@ -7,6 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+use PersianOfficeAutomation\Application\Services\AttachmentUploadService;
 use PersianOfficeAutomation\Common\UIHelper;
 
 $workflows = $workflows ?? [];
@@ -30,7 +31,7 @@ $workflows = $workflows ?? [];
 			<?php if ( empty( $workflows ) ) : ?>
 				<p>هیچ فرآیند فعالی تعریف نشده است. ابتدا از تنظیمات → گردش کار یک فرآیند بسازید.</p>
 			<?php else : ?>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" enctype="multipart/form-data">
 					<input type="hidden" name="action" value="persian_oa_create_request">
 					<?php wp_nonce_field( 'persian_oa_create_request', 'persian_oa_request_nonce' ); ?>
 
@@ -68,6 +69,11 @@ $workflows = $workflows ?? [];
 							<label class="persian-oa-label">تا تاریخ</label>
 							<input type="text" name="to_date" class="persian-oa-input jalali-datepicker" readonly>
 						</div>
+					</div>
+
+					<div class="persian-oa-form-group">
+						<label class="persian-oa-label">پیوست</label>
+						<input type="file" name="attachments[]" multiple accept="<?php echo esc_attr( AttachmentUploadService::acceptAttribute() ); ?>">
 					</div>
 
 					<button type="submit" class="persian-oa-btn persian-oa-btn-primary">ارسال برای تأیید</button>

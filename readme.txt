@@ -4,11 +4,11 @@ Tags: automation, office, correspondence, dabirkhane, letter-management
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 3.1.0
+Stable tag: 3.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-اتوماسیون اداری برای وردپرس: دبیرخانه، نامه، کارتابل، سربرگ، یادداشت روزانه و تقویم جلالی.
+Office automation for WordPress: mailroom, letters, cartable, letterheads, daily notes, and a Jalali calendar.
 
 == Description ==
 
@@ -41,6 +41,13 @@ License URI: https://www.gnu.org/licenses/gpl-2.0.html
 * **اعلان‌ها:** صفحهٔ اعلان‌ها، نشان زنده در منو و نوار مدیریت، علامت‌گذاری خوانده‌شده، ترجیح ایمیل هر کاربر و یادآوری مهلت.
 * **آمادهٔ چندزبانگی:** بستهٔ ترجمه و Text Domain استاندارد برای توسعهٔ آینده.
 * **حفاظت از فایل‌های آپلودشده:** پیوست نامه‌ها، فایل وظایف، لوگو و آیکون در پوشهٔ خصوصی ذخیره می‌شوند و فقط کاربر لاگین‌شده با مجوز مجاز می‌تواند آن‌ها را دانلود کند.
+
+**امکانات نسخه ۳.۲.۰**
+
+* سازگاری با وردپرس ۷.۱.۴. منوها با قابلیت‌های خود افزونه کنترل می‌شوند و مدیر کل دسترسی کامل را نگه می‌دارد.
+* فیلتر تاریخ و خروجی CSV گزارش، خروجی چاپی نامه، شماره‌گذاری سالانه شمسی، و نظر خصوصی روی نامه.
+* پیامک از طریق وب‌هوک خود سازمان، اعلان دسکتاپ، امضای شخصی و پوسته روشن/تیره.
+* واحدها و پست‌های خالی در چارت سازمانی، و یادآوری مهلت درخواست‌های فرآیندی.
 
 **امکانات اضافه‌شده در نسخه ۳.۱.۰**
 
@@ -86,6 +93,13 @@ License URI: https://www.gnu.org/licenses/gpl-2.0.html
 * **Notifications:** A notifications page, a live menu badge, mark-as-read, a per-user e-mail preference and deadline reminders.
 * **Translation-ready:** Text domain and languages folder for i18n.
 * **Protected uploads:** Letter attachments, task files, letterhead logos and title icons are stored privately and downloaded only by logged-in users with permission.
+
+**Added in version 3.2.0**
+
+* Confirmed on WordPress 7.1.4. Menus use the plugin’s own capabilities, and administrators keep full access.
+* Report date range and CSV export, a printable letter export, yearly Jalali letter numbers, and private letter comments.
+* Optional SMS through your own webhook, desktop notifications, a personal signature, and a light/dark theme.
+* Org-chart departments and vacant posts, plus SLA reminders for workflow requests.
 
 **Added in version 3.1.0**
 
@@ -136,7 +150,7 @@ The plugin is **translation-ready** (text domain: `persian-office-automation`). 
 
 = What are the minimum requirements? =
 
-**WordPress 6.0+**, **PHP 7.4+**, and a compatible **MySQL/MariaDB** version as noted in the main plugin header/README.
+**WordPress 6.0+** (tested with **7.1.4**), **PHP 7.4+**, and a compatible **MySQL/MariaDB** version as noted in the main plugin header/README.
 
 = آیا فایل‌های پیوست برای عموم قابل دانلود است؟ =
 
@@ -152,6 +166,22 @@ No. Since 3.0.19, plugin uploads are stored in a private folder (`wp-content/upl
 2. **ثبت نامه / Letter registration:** رابط کاربری برای ثبت نامه وارده یا صادره با فیلدهای استاندارد دبیرخانه / Standard mailroom fields for incoming or outgoing letters.
 
 == Changelog ==
+
+= 3.2.0 =
+* Confirmed compatibility with WordPress 7.1.4. `Tested up to` stays 7.1, which covers the 7.1.4 security release.
+* سازگاری با وردپرس ۷.۱.۴ تأیید شد. مقدار `Tested up to` همان 7.1 است و انتشار امنیتی ۷.۱.۴ را پوشش می‌دهد.
+* Menus and screens now require the plugin capabilities. Administrators keep full access through `manage_options`. Office roles receive the new capabilities on update. A WordPress role that only has `read` no longer sees the letter, task, or meeting menus.
+* منوها و صفحه‌ها با قابلیت‌های افزونه کنترل می‌شوند. مدیر کل وردپرس دسترسی کامل را حفظ می‌کند. نقش‌های دبیرخانه هنگام به‌روزرسانی قابلیت‌های جدید را می‌گیرند. نقشی که فقط `read` دارد دیگر منوی نامه، وظیفه و جلسه را نمی‌بیند.
+* Protected file moves use the WordPress filesystem API, with a local fallback only when that API cannot connect.
+* انتقال فایل‌های محافظت‌شده از API فایل وردپرس انجام می‌شود.
+* Reports accept a date range and download a CSV file. Letters can be opened as a printable page for Save as PDF.
+* گزارش‌ها فیلتر تاریخ و خروجی CSV دارند. نامه را می‌توان برای ذخیره PDF در صفحه چاپ باز کرد.
+* Letter numbers are counted per Jalali year. The current year continues the previous sequence; later years start again at 0001.
+* شماره نامه برای هر سال شمسی جدا شمرده می‌شود. سال جاری دنباله قبلی را ادامه می‌دهد و سال‌های بعد از ۰۰۰۱ شروع می‌شوند.
+* Optional SMS notifications through an organization webhook, plus per-user mobile, desktop notifications, signature, and light/dark theme.
+* پیامک اختیاری از وب‌هوک سازمان، به‌همراه موبایل، اعلان دسکتاپ، امضا و پوسته روشن یا تیره برای هر کاربر.
+* Org chart can list departments and vacant posts. Workflow requests get an SLA reminder. Letter comments can be private.
+* در چارت سازمانی می‌توان واحد و پست خالی تعریف کرد. درخواست‌های فرآیندی یادآوری مهلت می‌گیرند و نظر نامه می‌تواند خصوصی باشد.
 
 = 3.1.0 =
 * Outgoing letters: signer approval or rejection, reference (reply) number, internal CC, delivery method, dispatch date and multiple attachments.
@@ -239,6 +269,10 @@ No. Since 3.0.19, plugin uploads are stored in a private folder (`wp-content/upl
 *   Fixed Jalali date picker issues.
 
 == Upgrade Notice ==
+
+= 3.2.0 =
+WordPress 7.1.4 compatibility, stricter menu capabilities, yearly letter numbers, report CSV, and optional SMS. Back up the site before updating on production. Administrators keep full access.
+سازگاری با وردپرس ۷.۱.۴، محدود شدن منوها به قابلیت‌های افزونه، شماره سالانه نامه، خروجی CSV و پیامک اختیاری. پیش از به‌روزرسانی روی سایت اصلی پشتیبان بگیرید. دسترسی مدیر کل حفظ می‌شود.
 
 = 3.1.0 =
 Signer approval, multi-recipient referrals, a notifications page, deadline reminders and task access control. Task estimates are converted from hours to minutes on update. Back up the site before updating on production.

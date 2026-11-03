@@ -13,9 +13,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class OrgChartService {
 
-	const META_MANAGER    = 'persian_oa_manager_id';
-	const META_DEPARTMENT = 'persian_oa_department';
-	const META_JOB_TITLE  = 'persian_oa_job_title';
+	const META_MANAGER      = 'persian_oa_manager_id';
+	const META_DEPARTMENT   = 'persian_oa_department';
+	const META_JOB_TITLE    = 'persian_oa_job_title';
+	const OPTION_DEPARTMENTS = 'persian_oa_departments';
+	const OPTION_VACANCIES   = 'persian_oa_org_vacancies';
 
 	public static function getManagerId( int $userId ): int {
 		return (int) get_user_meta( $userId, self::META_MANAGER, true );
@@ -108,6 +110,111 @@ class OrgChartService {
 				$roots[] = &$byId[ $id ];
 			}
 		}
+		foreach ( self::getVacancies() as $vacancy ) {
+			$card = [
+				'id'         => 'vacant-' . $vacancy['id'],
+				'name'       => 'پست خالی',
+				'title'      => $vacancy['title'],
+				'department' => $vacancy['department'],
+				'children'   => [],
+			];
+			$managerId = (int) $vacancy['manager_id'];
+			if ( $managerId > 0 && isset( $byId[ $managerId ] ) ) {
+				$byId[ $managerId ]['children'][] = $card;
+			} else {
+				$roots[] = $card;
+			}
+		}
 		return $roots;
+	}
+
+	/**
+	 * @return string[]
+	 */
+	public static function getDepartments(): array {
+		$saved = get_option( self::OPTION_DEPARTMENTS, [] );
+		if ( ! is_array( $saved ) ) {
+			return [];
+		}
+		$names = [];
+		foreach ( $saved as $name ) {
+			$name = sanitize_text_field( (string) $name );
+			if ( $name !== '' ) {
+				$names[] = $name;
+			}
+		}
+		return array_values( array_unique( $names ) );
+	}
+
+	/**
+	 * @param string[] $names Department names, one entry each.
+	 */
+	public static function saveDepartments( array $names ): void {
+		update_option( self::OPTION_DEPARTMENTS, self::cleanNames( $names ), false );
+	}
+
+	/**
+	 * @return array<int, array{id: string, title: string, department: string, manager_id: int}>
+	 */
+	public static function getVacancies(): array {
+		$saved = get_option( self::OPTION_VACANCIES, [] );
+		if ( ! is_array( $saved ) ) {
+			return [];
+		}
+		$rows = [];
+		foreach ( $saved as $row ) {
+			if ( ! is_array( $row ) || empty( $row['title'] ) ) {
+				continue;
+			}
+			$rows[] = [
+				'id'         => sanitize_key( (string) ( $row['id'] ?? '' ) ),
+				'title'      => sanitize_text_field( (string) $row['title'] ),
+				'department' => sanitize_text_field( (string) ( $row['department'] ?? '' ) ),
+				'manager_id' => (int) ( $row['manager_id'] ?? 0 ),
+			];
+		}
+		return $rows;
+	}
+
+	/**
+	 * @param array<int, array<string, mixed>> $rows Vacant positions.
+	 */
+	public static function saveVacancies( array $rows ): void {
+		$clean = [];
+		foreach ( $rows as $row ) {
+			if ( ! is_array( $row ) || ! empty( $row['delete'] ) ) {
+				continue;
+			}
+			$title = sanitize_text_field( (string) ( $row['title'] ?? '' ) );
+			if ( $title === '' ) {
+				continue;
+			}
+			$id = sanitize_key( (string) ( $row['id'] ?? '' ) );
+			if ( $id === '' ) {
+				$id = 'v' . wp_generate_password( 6, false, false );
+			}
+			$clean[] = [
+				'id'         => $id,
+				'title'      => $title,
+				'department' => sanitize_text_field( (string) ( $row['department'] ?? '' ) ),
+				'manager_id' => (int) ( $row['manager_id'] ?? 0 ),
+			];
+		}
+		update_option( self::OPTION_VACANCIES, $clean, false );
+	}
+
+	/**
+	 * @param string[] $names
+	 * @return string[]
+	 */
+	private static function cleanNames( array $names ): array {
+		$clean = [];
+		foreach ( $names as $name ) {
+			$name = sanitize_text_field( (string) $name );
+			if ( $name !== '' ) {
+				$clean[] = $name;
+			}
+		}
+		return array_values( array_unique( $clean ) );
 	}
 }

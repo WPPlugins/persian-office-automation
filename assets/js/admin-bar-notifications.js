@@ -33,13 +33,30 @@
             }
         }
 
+        var lastCount = null;
+
+        function notifyDesktop(count) {
+            if (!persianOaAdminBar.desktop || !window.Notification || Notification.permission !== 'granted') {
+                return;
+            }
+            if (lastCount !== null && count > lastCount) {
+                var notice = new Notification('اتوماسیون اداری', { body: 'اعلان جدیدی دارید.' });
+                notice.onclick = function () {
+                    window.focus();
+                };
+            }
+        }
+
         function poll() {
             if (document.hidden) {
                 return;
             }
             $.post(persianOaAdminBar.ajaxUrl, { action: 'persian_oa_get_unread_count' }, function (response) {
                 if (response && response.success) {
-                    renderBadge(parseInt(response.data.notifications_count, 10) || 0);
+                    var count = parseInt(response.data.notifications_count, 10) || 0;
+                    notifyDesktop(count);
+                    lastCount = count;
+                    renderBadge(count);
                 }
             });
         }

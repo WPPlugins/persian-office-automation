@@ -88,7 +88,7 @@ if ( ! function_exists( 'persian_oa_render_org_branch' ) ) {
 										<input type="text" class="persian-oa-input" name="nodes[<?php echo esc_attr( (string) $node['id'] ); ?>][title]" value="<?php echo esc_attr( $node['title'] ); ?>">
 									</td>
 									<td>
-										<input type="text" class="persian-oa-input" name="nodes[<?php echo esc_attr( (string) $node['id'] ); ?>][department]" value="<?php echo esc_attr( $node['department'] ); ?>">
+										<input type="text" class="persian-oa-input" list="persian-oa-departments" name="nodes[<?php echo esc_attr( (string) $node['id'] ); ?>][department]" value="<?php echo esc_attr( $node['department'] ); ?>">
 									</td>
 									<td>
 										<select class="persian-oa-select" name="nodes[<?php echo esc_attr( (string) $node['id'] ); ?>][manager_id]">
@@ -105,6 +105,40 @@ if ( ! function_exists( 'persian_oa_render_org_branch' ) ) {
 							<?php endforeach; ?>
 						</tbody>
 					</table>
+				</div>
+				<h3>واحدهای سازمانی</h3>
+				<p style="color:#64748b;">هر واحد در یک خط. این فهرست مستقل از کاربران است و در فیلد واحد پیشنهاد می‌شود.</p>
+				<textarea name="departments_text" class="persian-oa-textarea" rows="4"><?php echo esc_textarea( implode( "\n", OrgChartService::getDepartments() ) ); ?></textarea>
+				<datalist id="persian-oa-departments">
+					<?php foreach ( OrgChartService::getDepartments() as $department_name ) : ?>
+						<option value="<?php echo esc_attr( $department_name ); ?>"></option>
+					<?php endforeach; ?>
+				</datalist>
+
+				<h3>پست‌های خالی</h3>
+				<?php foreach ( OrgChartService::getVacancies() as $index => $vacancy ) : ?>
+					<div style="display:grid;grid-template-columns:1.2fr 1fr 1fr auto;gap:8px;margin-bottom:8px;">
+						<input type="hidden" name="vacancies[<?php echo esc_attr( (string) $index ); ?>][id]" value="<?php echo esc_attr( $vacancy['id'] ); ?>">
+						<input class="persian-oa-input" name="vacancies[<?php echo esc_attr( (string) $index ); ?>][title]" value="<?php echo esc_attr( $vacancy['title'] ); ?>" placeholder="سمت">
+						<input class="persian-oa-input" list="persian-oa-departments" name="vacancies[<?php echo esc_attr( (string) $index ); ?>][department]" value="<?php echo esc_attr( $vacancy['department'] ); ?>" placeholder="واحد">
+						<select class="persian-oa-select" name="vacancies[<?php echo esc_attr( (string) $index ); ?>][manager_id]">
+							<option value="0">بدون مدیر</option>
+							<?php foreach ( $nodes as $node ) : ?>
+								<option value="<?php echo esc_attr( (string) $node['id'] ); ?>" <?php selected( (int) $vacancy['manager_id'], (int) $node['id'] ); ?>><?php echo esc_html( $node['name'] ); ?></option>
+							<?php endforeach; ?>
+						</select>
+						<label><input type="checkbox" name="vacancies[<?php echo esc_attr( (string) $index ); ?>][delete]" value="1"> حذف</label>
+					</div>
+				<?php endforeach; ?>
+				<div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;margin-bottom:8px;">
+					<input class="persian-oa-input" name="vacancies[new][title]" placeholder="سمت جدید خالی">
+					<input class="persian-oa-input" list="persian-oa-departments" name="vacancies[new][department]" placeholder="واحد">
+					<select class="persian-oa-select" name="vacancies[new][manager_id]">
+						<option value="0">بدون مدیر</option>
+						<?php foreach ( $nodes as $node ) : ?>
+							<option value="<?php echo esc_attr( (string) $node['id'] ); ?>"><?php echo esc_html( $node['name'] ); ?></option>
+						<?php endforeach; ?>
+					</select>
 				</div>
 				<button type="submit" class="persian-oa-btn persian-oa-btn-primary persian-oa-mt-4">💾 ذخیره چارت</button>
 			</form>

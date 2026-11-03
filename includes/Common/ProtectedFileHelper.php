@@ -19,24 +19,27 @@ class ProtectedFileHelper {
 	const KIND_TASK_COMMENT = 'task_comment';
 	const KIND_LETTERHEAD   = 'letterhead';
 	const KIND_ICON         = 'icon';
+	const KIND_REQUEST      = 'request';
 
 	/**
 	 * @param string $kind One of the KIND_* constants.
 	 * @param int    $id   Related record ID.
 	 */
-	public static function download_url( string $kind, int $id ): string {
+	public static function download_url( string $kind, int $id, int $index = 0 ): string {
 		if ( $id <= 0 || ! self::is_valid_kind( $kind ) ) {
 			return '';
 		}
 
-		return add_query_arg(
-			[
-				'action' => self::ACTION,
-				'kind'   => $kind,
-				'id'     => $id,
-			],
-			admin_url( 'admin-post.php' )
-		);
+		$args = [
+			'action' => self::ACTION,
+			'kind'   => $kind,
+			'id'     => $id,
+		];
+		if ( $index > 0 ) {
+			$args['index'] = $index;
+		}
+
+		return add_query_arg( $args, admin_url( 'admin-post.php' ) );
 	}
 
 	/**
@@ -45,7 +48,7 @@ class ProtectedFileHelper {
 	public static function is_valid_kind( string $kind ): bool {
 		return in_array(
 			$kind,
-			[ self::KIND_LETTER, self::KIND_TASK_COMMENT, self::KIND_LETTERHEAD, self::KIND_ICON ],
+			[ self::KIND_LETTER, self::KIND_TASK_COMMENT, self::KIND_LETTERHEAD, self::KIND_ICON, self::KIND_REQUEST ],
 			true
 		);
 	}

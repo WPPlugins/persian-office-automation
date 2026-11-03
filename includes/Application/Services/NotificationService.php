@@ -34,8 +34,8 @@ class NotificationService {
         ]);
         
         if ($result) {
-            // Send email if user has email notifications enabled
             self::sendEmailNotification($userId, $title, $message, $link);
+            self::sendSmsNotification($userId, $title, $message);
             
             return $wpdb->insert_id;
         }
@@ -208,6 +208,42 @@ class NotificationService {
         
         return wp_mail($to, $subject, $body, $headers);
     }
+
+    /**
+     * POST the notification to the organization SMS webhook when the user opted in.
+     */
+    private static function sendSmsNotification( $userId, $title, $message ): void {
+        if ( ! SettingsHelper::isSmsEnabled() ) {
+            return;
+        }
+        $settings = self::getUserSettings( $userId );
+        if ( ! $settings || empty( $settings->notification_sms ) ) {
+            return;
+        }
+        $phone = preg_replace( '/\D+/', '', (string) get_user_meta( (int) $userId, 'persian_oa_mobile', true ) );
+        if ( ! is_string( $phone ) || strlen( $phone ) < 10 ) {
+            return;
+        }
+        $sms   = SettingsHelper::getSms();
+        $token = SettingsHelper::smsToken();
+        $headers = [ 'Content-Type' => 'application/json; charset=utf-8' ];
+        if ( $token !== '' ) {
+            $headers[] = 'Authorization: Bearer ' . $token;
+        }
+        wp_remote_post(
+            $sms['webhook_url'],
+            [
+                'timeout' => 8,
+                'headers' => $headers,
+                'body'    => wp_json_encode(
+                    [
+                        'to'      => $phone,
+                        'message' => $title . "\n" . wp_strip_all_tags( (string) $message ),
+                    ]
+                ),
+            ]
+        );
+    }
     
     /**
      * Get user settings
@@ -277,13 +313,82 @@ class NotificationService {
     }
 
     public static function saveUserEmailPreference( int $userId, bool $enabled ): void {
+        $current = self::getUserSettings( $userId );
+        self::saveUserPreferences(
+            $userId,
+            [
+                'email'     => $enabled,
+                'desktop'   => $current && ! empty( $current->notification_desktop ),
+                'sms'       => $current && ! empty( $current->notification_sms ),
+                'theme'     => $current ? (string) $current->theme : 'light',
+                'signature' => $current ? (string) $current->signature : '',
+                'hide'      => self::hiddenDashboardCards( $userId ),
+                'mobile'    => (string) get_user_meta( $userId, 'persian_oa_mobile', true ),
+            ]
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $prefs Preference payload from the notifications form.
+     */
+    public static function saveUserPreferences( int $userId, array $prefs ): void {
         global $wpdb;
+        $allowed_hide = [ 'total', 'incoming', 'outgoing', 'pending' ];
+        $hide         = isset( $prefs['hide'] ) && is_array( $prefs['hide'] ) ? array_values( array_intersect( $prefs['hide'], $allowed_hide ) ) : [];
+        $theme        = ( isset( $prefs['theme'] ) && $prefs['theme'] === 'dark' ) ? 'dark' : 'light';
+        $row          = [
+            'notification_email'   => ! empty( $prefs['email'] ) ? 1 : 0,
+            'notification_desktop' => ! empty( $prefs['desktop'] ) ? 1 : 0,
+            'notification_sms'     => ! empty( $prefs['sms'] ) ? 1 : 0,
+            'theme'                => $theme,
+            'signature'            => sanitize_textarea_field( (string) ( $prefs['signature'] ?? '' ) ),
+            'dashboard_layout'     => wp_json_encode( $hide ),
+        ];
         $table = $wpdb->prefix . 'persian_oa_user_settings';
         if ( self::getUserSettings( $userId ) ) {
-            $wpdb->update( $table, [ 'notification_email' => $enabled ? 1 : 0 ], [ 'user_id' => $userId ] );
+            $wpdb->update( $table, $row, [ 'user_id' => $userId ] );
         } else {
-            $wpdb->insert( $table, [ 'user_id' => $userId, 'notification_email' => $enabled ? 1 : 0 ] );
+            $row['user_id'] = $userId;
+            $wpdb->insert( $table, $row );
         }
+        $mobile = preg_replace( '/\D+/', '', (string) ( $prefs['mobile'] ?? '' ) );
+        update_user_meta( $userId, 'persian_oa_mobile', is_string( $mobile ) ? $mobile : '' );
+    }
+
+    public static function userWantsDesktop( int $userId ): bool {
+        $settings = self::getUserSettings( $userId );
+        return $settings && ! empty( $settings->notification_desktop );
+    }
+
+    public static function userWantsSms( int $userId ): bool {
+        $settings = self::getUserSettings( $userId );
+        return $settings && ! empty( $settings->notification_sms );
+    }
+
+    public static function userTheme( int $userId ): string {
+        $settings = self::getUserSettings( $userId );
+        return ( $settings && (string) $settings->theme === 'dark' ) ? 'dark' : 'light';
+    }
+
+    public static function userSignature( int $userId ): string {
+        $settings = self::getUserSettings( $userId );
+        return $settings ? (string) $settings->signature : '';
+    }
+
+    public static function userMobile( int $userId ): string {
+        return (string) get_user_meta( $userId, 'persian_oa_mobile', true );
+    }
+
+    /**
+     * @return string[]
+     */
+    public static function hiddenDashboardCards( int $userId ): array {
+        $settings = self::getUserSettings( $userId );
+        if ( ! $settings || empty( $settings->dashboard_layout ) ) {
+            return [];
+        }
+        $decoded = json_decode( (string) $settings->dashboard_layout, true );
+        return is_array( $decoded ) ? array_map( 'strval', $decoded ) : [];
     }
 
     /**

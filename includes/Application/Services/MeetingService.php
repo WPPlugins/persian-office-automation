@@ -126,7 +126,7 @@ class MeetingService {
         if ( $organizerId !== null ) {
             $is_owner       = (int) $meeting->getOrganizerId() === (int) $organizerId;
             $is_participant = $this->repository->isParticipant( (int) $meeting->getId(), (int) $organizerId );
-            if ( ! $is_owner && ! $is_participant && ! current_user_can( 'manage_options' ) ) {
+            if ( ! $is_owner && ! $is_participant && ! current_user_can( 'persian_oa_manage_all_letters' ) ) {
                 return null;
             }
         }
@@ -202,7 +202,7 @@ class MeetingService {
 
     public function saveMinutes( $id, $userId, $minutes, $decisions ) {
         $meeting = $this->repository->findById( $id );
-        if ( ! $meeting || ( (int) $meeting->getOrganizerId() !== (int) $userId && ! current_user_can( 'manage_options' ) ) ) {
+        if ( ! $meeting || ( (int) $meeting->getOrganizerId() !== (int) $userId && ! current_user_can( 'persian_oa_manage_all_letters' ) ) ) {
             return false;
         }
         $meeting->setMinutes( wp_kses_post( $minutes ) );

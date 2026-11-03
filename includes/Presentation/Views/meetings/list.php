@@ -151,7 +151,7 @@ $listMessages = [
                             <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-meetings&action=view&id=' . $meeting->getId() ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="font-size: 13px; text-align: center;">
                                 👁️ مشاهده
                             </a>
-                            <?php if ( (int) $meeting->getOrganizerId() === get_current_user_id() || current_user_can( 'manage_options' ) ) : ?>
+                            <?php if ( (int) $meeting->getOrganizerId() === get_current_user_id() || current_user_can( 'persian_oa_manage_all_letters' ) ) : ?>
                             <a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=persian-oa-meetings&action=edit&id=' . $meeting->getId() ), 'persian_oa_meeting_edit' ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="font-size: 13px; text-align: center;">
                                 ✏️ ویرایش
                             </a>

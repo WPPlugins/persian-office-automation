@@ -8,7 +8,53 @@
 namespace PersianOfficeAutomation\Application\Services;
 
 class RoleService {
-    
+
+    const CAP_VIEW_LETTER    = 'persian_oa_view_letter';
+    const CAP_TASKS          = 'persian_oa_access_tasks';
+    const CAP_MEETINGS       = 'persian_oa_access_meetings';
+    const CAP_SETTINGS       = 'persian_oa_manage_settings';
+    const CAP_USERS          = 'persian_oa_manage_users';
+    const CAP_MANAGE_LETTERS = 'persian_oa_manage_all_letters';
+
+    /**
+     * Administrators inherit every plugin capability without a separate role edit.
+     */
+    public static function register(): void {
+        add_filter( 'user_has_cap', [ self::class, 'grantAdministratorCaps' ] );
+    }
+
+    /**
+     * @param array<string, bool> $allcaps
+     * @return array<string, bool>
+     */
+    public static function grantAdministratorCaps( array $allcaps ): array {
+        if ( empty( $allcaps['manage_options'] ) ) {
+            return $allcaps;
+        }
+        foreach ( self::capabilitySlugs() as $cap ) {
+            $allcaps[ $cap ] = true;
+        }
+        return $allcaps;
+    }
+
+    /**
+     * @return string[]
+     */
+    public static function capabilitySlugs(): array {
+        return [
+            self::CAP_MANAGE_LETTERS,
+            'persian_oa_create_letter',
+            'persian_oa_edit_letter',
+            'persian_oa_delete_letter',
+            self::CAP_VIEW_LETTER,
+            'persian_oa_create_referral',
+            self::CAP_SETTINGS,
+            self::CAP_USERS,
+            self::CAP_TASKS,
+            self::CAP_MEETINGS,
+        ];
+    }
+
     /**
      * Create default roles and capabilities
      */
@@ -29,6 +75,8 @@ class RoleService {
             'persian_oa_create_referral' => true,
             'persian_oa_manage_settings' => true,
             'persian_oa_manage_users' => true,
+            'persian_oa_access_tasks' => true,
+            'persian_oa_access_meetings' => true,
         ]);
         
         // If role already exists, update capabilities
@@ -43,6 +91,8 @@ class RoleService {
                 $manager->add_cap('persian_oa_create_referral');
                 $manager->add_cap('persian_oa_manage_settings');
                 $manager->add_cap('persian_oa_manage_users');
+                $manager->add_cap('persian_oa_access_tasks');
+                $manager->add_cap('persian_oa_access_meetings');
             }
         }
         
@@ -55,6 +105,8 @@ class RoleService {
             'persian_oa_edit_letter' => true,
             'persian_oa_view_letter' => true,
             'persian_oa_create_referral' => true,
+            'persian_oa_access_tasks' => true,
+            'persian_oa_access_meetings' => true,
         ]);
         
         // If role already exists, update capabilities
@@ -65,6 +117,8 @@ class RoleService {
                 $staff->add_cap('persian_oa_edit_letter');
                 $staff->add_cap('persian_oa_view_letter');
                 $staff->add_cap('persian_oa_create_referral');
+                $staff->add_cap('persian_oa_access_tasks');
+                $staff->add_cap('persian_oa_access_meetings');
             }
         }
         
@@ -74,6 +128,8 @@ class RoleService {
             'edit_posts' => false,
             'delete_posts' => false,
             'persian_oa_view_letter' => true,
+            'persian_oa_access_tasks' => true,
+            'persian_oa_access_meetings' => true,
         ]);
         
         // If role already exists, update capabilities
@@ -81,6 +137,8 @@ class RoleService {
             $user = get_role('persian_oa_user');
             if ($user) {
                 $user->add_cap('persian_oa_view_letter');
+                $user->add_cap('persian_oa_access_tasks');
+                $user->add_cap('persian_oa_access_meetings');
             }
         }
         
@@ -95,6 +153,8 @@ class RoleService {
             $admin->add_cap('persian_oa_create_referral');
             $admin->add_cap('persian_oa_manage_settings');
             $admin->add_cap('persian_oa_manage_users');
+            $admin->add_cap('persian_oa_access_tasks');
+            $admin->add_cap('persian_oa_access_meetings');
         }
     }
     

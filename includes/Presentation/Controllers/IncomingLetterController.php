@@ -284,7 +284,9 @@ class IncomingLetterController {
             wp_die( 'شما مجوز ثبت نظر روی این نامه را ندارید.' );
         }
         if ( $comment !== '' ) {
-            $this->service->addLetterComment( $id, get_current_user_id(), $comment );
+            $parent_id  = isset( $_POST['parent_id'] ) ? absint( $_POST['parent_id'] ) : 0;
+            $is_private = ! empty( $_POST['is_private'] ) ? 1 : 0;
+            $this->service->addLetterComment( $id, get_current_user_id(), $comment, $is_private, $parent_id );
         }
         wp_safe_redirect( admin_url( CorrespondenceService::adminViewUrl( $letter ) ) );
         exit;

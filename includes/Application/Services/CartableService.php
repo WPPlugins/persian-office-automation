@@ -260,21 +260,59 @@ class CartableService {
         ));
         
         if ($exists) {
-            // Unstar
             return $wpdb->delete($table, [
                 'correspondence_id' => $correspondenceId,
                 'user_id' => $userId
             ]);
         } else {
-            // Star
-            return $wpdb->insert($table, [
-                'correspondence_id' => $correspondenceId,
-                'user_id' => $userId,
-                'color' => $color,
-                'note' => $note,
-                'created_at' => current_time('mysql')
-            ]);
+            return self::saveStar( $correspondenceId, $userId, $color, $note );
         }
+    }
+
+    public static function removeStar( $correspondenceId, $userId ) {
+        global $wpdb;
+        return $wpdb->delete(
+            $wpdb->prefix . 'persian_oa_starred',
+            [
+                'correspondence_id' => $correspondenceId,
+                'user_id'           => $userId,
+            ]
+        );
+    }
+
+    /**
+     * Create or update a star without removing it.
+     */
+    public static function saveStar( $correspondenceId, $userId, $color = 'gold', $note = null ) {
+        global $wpdb;
+        $allowed = [ 'gold', 'red', 'blue', 'green' ];
+        $color   = in_array( (string) $color, $allowed, true ) ? (string) $color : 'gold';
+        $note    = $note !== null ? sanitize_text_field( (string) $note ) : '';
+        $table   = $wpdb->prefix . 'persian_oa_starred';
+        $exists  = $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT id FROM $table WHERE correspondence_id = %d AND user_id = %d",
+                $correspondenceId,
+                $userId
+            )
+        );
+        if ( $exists ) {
+            return $wpdb->update(
+                $table,
+                [ 'color' => $color, 'note' => $note ],
+                [ 'correspondence_id' => $correspondenceId, 'user_id' => $userId ]
+            );
+        }
+        return $wpdb->insert(
+            $table,
+            [
+                'correspondence_id' => $correspondenceId,
+                'user_id'           => $userId,
+                'color'             => $color,
+                'note'              => $note,
+                'created_at'        => current_time( 'mysql' ),
+            ]
+        );
     }
     
     /**

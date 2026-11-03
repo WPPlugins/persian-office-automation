@@ -38,7 +38,7 @@ use PersianOfficeAutomation\Common\UIHelper;
 	</div>
 
 	<div class="persian-oa-card persian-oa-mb-4">
-		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="padding:20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;">
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="padding:20px;display:grid;gap:16px;max-width:720px;">
 			<input type="hidden" name="action" value="persian_oa_notification_settings">
 			<?php wp_nonce_field( 'persian_oa_notification_settings' ); ?>
 			<label style="display:flex;gap:8px;align-items:center;">
@@ -48,9 +48,56 @@ use PersianOfficeAutomation\Common\UIHelper;
 			<?php if ( ! $email_global ) : ?>
 				<small style="color:#94a3b8;">ارسال ایمیل از تنظیمات عمومی افزونه غیرفعال است.</small>
 			<?php endif; ?>
-			<button type="submit" class="persian-oa-btn persian-oa-btn-primary" <?php disabled( ! $email_global ); ?>>ذخیره</button>
+			<label style="display:flex;gap:8px;align-items:center;">
+				<input type="checkbox" id="persian-oa-desktop-notify" name="notification_desktop" value="1" <?php checked( $wants_desktop ); ?>>
+				اعلان دسکتاپ مرورگر هنگام رسیدن پیام جدید
+			</label>
+			<label style="display:flex;gap:8px;align-items:center;">
+				<input type="checkbox" name="notification_sms" value="1" <?php checked( $wants_sms ); ?> <?php disabled( ! $sms_global ); ?>>
+				ارسال پیامک
+			</label>
+			<?php if ( ! $sms_global ) : ?>
+				<small style="color:#94a3b8;">پیامک از تنظیمات پیشرفته افزونه فعال نشده است.</small>
+			<?php endif; ?>
+			<label>شماره موبایل
+				<input type="text" name="mobile" class="persian-oa-input" value="<?php echo esc_attr( $user_mobile ); ?>" inputmode="numeric" autocomplete="tel">
+			</label>
+			<label>پوسته صفحات افزونه
+				<select name="theme" class="persian-oa-select">
+					<option value="light" <?php selected( $user_theme, 'light' ); ?>>روشن</option>
+					<option value="dark" <?php selected( $user_theme, 'dark' ); ?>>تیره</option>
+				</select>
+			</label>
+			<label>امضای نامه
+				<textarea name="signature" class="persian-oa-textarea" rows="3"><?php echo esc_textarea( $user_signature ); ?></textarea>
+			</label>
+			<fieldset style="border:1px solid #e5e7eb;border-radius:8px;padding:12px;">
+				<legend>کارت‌های مخفی داشبورد</legend>
+				<?php
+				$card_labels = [
+					'total'     => 'کل نامه‌ها',
+					'incoming'  => 'نامه‌های وارده',
+					'outgoing'  => 'نامه‌های صادره',
+					'pending'   => 'در انتظار پاسخ',
+				];
+				foreach ( $card_labels as $card_key => $card_label ) :
+					?>
+					<label style="display:inline-flex;gap:6px;margin-left:12px;">
+						<input type="checkbox" name="hide_cards[]" value="<?php echo esc_attr( $card_key ); ?>" <?php checked( in_array( $card_key, $hidden_cards, true ) ); ?>>
+						<?php echo esc_html( $card_label ); ?>
+					</label>
+				<?php endforeach; ?>
+			</fieldset>
+			<button type="submit" class="persian-oa-btn persian-oa-btn-primary">ذخیره تنظیمات شخصی</button>
 		</form>
 	</div>
+	<script>
+	document.getElementById('persian-oa-desktop-notify') && document.getElementById('persian-oa-desktop-notify').addEventListener('change', function () {
+		if (this.checked && window.Notification && Notification.permission === 'default') {
+			Notification.requestPermission();
+		}
+	});
+	</script>
 
 	<div class="persian-oa-card">
 		<?php if ( empty( $notifications ) ) : ?>

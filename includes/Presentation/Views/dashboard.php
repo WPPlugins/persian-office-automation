@@ -5,6 +5,7 @@
  * phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only dashboard; no form submission.
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
+use PersianOfficeAutomation\Application\Services\NotificationService;
 use PersianOfficeAutomation\Common\JalaliDate;
 use PersianOfficeAutomation\Common\UIHelper;
 use PersianOfficeAutomation\Common\SettingsHelper;
@@ -73,6 +74,7 @@ $urlTotal    = admin_url( 'admin.php?page=persian-oa-incoming-letters' );
 $urlIncoming = admin_url( 'admin.php?page=persian-oa-incoming-letters' );
 $urlOutgoing = admin_url( 'admin.php?page=persian-oa-outgoing' );
 $urlPending  = admin_url( 'admin.php?page=persian-oa-cartable-pending' );
+$hidden_cards = NotificationService::hiddenDashboardCards( get_current_user_id() );
 ?>
 
 <div class="persian-oa-wrap">
@@ -104,6 +106,7 @@ $urlPending  = admin_url( 'admin.php?page=persian-oa-cartable-pending' );
     <!-- Beautiful Stats Grid -->
     <div class="persian-oa-stats-grid">
         <!-- Total -->
+        <?php if ( ! in_array( 'total', $hidden_cards, true ) ) : ?>
         <a href="<?php echo esc_url( $urlTotal ); ?>" class="persian-oa-stat-card" style="--stat-gradient: linear-gradient(135deg, #6366f1, #4f46e5); <?php echo esc_attr( $statCardStyle ); ?>">
             <div class="persian-oa-stat-icon">📋</div>
             <div class="persian-oa-stat-label">کل نامه‌ها</div>
@@ -120,8 +123,10 @@ $urlPending  = admin_url( 'admin.php?page=persian-oa-cartable-pending' );
                 ?>
             </span>
         </a>
+        <?php endif; ?>
 
         <!-- Incoming -->
+        <?php if ( ! in_array( 'incoming', $hidden_cards, true ) ) : ?>
         <a href="<?php echo esc_url( $urlIncoming ); ?>" class="persian-oa-stat-card" style="--stat-gradient: linear-gradient(135deg, #10b981, #059669); <?php echo esc_attr( $statCardStyle ); ?>">
             <div class="persian-oa-stat-icon">📥</div>
             <div class="persian-oa-stat-label">نامه‌های وارده</div>
@@ -138,8 +143,10 @@ $urlPending  = admin_url( 'admin.php?page=persian-oa-cartable-pending' );
                 ?>
             </span>
         </a>
+        <?php endif; ?>
 
         <!-- Outgoing -->
+        <?php if ( ! in_array( 'outgoing', $hidden_cards, true ) ) : ?>
         <a href="<?php echo esc_url( $urlOutgoing ); ?>" class="persian-oa-stat-card" style="--stat-gradient: linear-gradient(135deg, #f59e0b, #d97706); <?php echo esc_attr( $statCardStyle ); ?>">
             <div class="persian-oa-stat-icon">📤</div>
             <div class="persian-oa-stat-label">نامه‌های صادره</div>
@@ -156,8 +163,10 @@ $urlPending  = admin_url( 'admin.php?page=persian-oa-cartable-pending' );
                 ?>
             </span>
         </a>
+        <?php endif; ?>
 
         <!-- Pending -->
+        <?php if ( ! in_array( 'pending', $hidden_cards, true ) ) : ?>
         <a href="<?php echo esc_url( $urlPending ); ?>" class="persian-oa-stat-card" style="--stat-gradient: linear-gradient(135deg, #ef4444, #dc2626); <?php echo esc_attr( $statCardStyle ); ?>">
             <div class="persian-oa-stat-icon">⏳</div>
             <div class="persian-oa-stat-label">در انتظار پاسخ</div>
@@ -166,6 +175,7 @@ $urlPending  = admin_url( 'admin.php?page=persian-oa-cartable-pending' );
                 ⚠️ نیاز به اقدام
             </span>
         </a>
+        <?php endif; ?>
     </div>
 
     <!-- Charts & Activity -->

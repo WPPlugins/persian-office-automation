@@ -25,8 +25,8 @@ class ReportService {
      * 
      * @return array
      */
-    public function getDashboardStats() {
-        $rawStats = $this->repository->getCorrespondenceStats();
+    public function getDashboardStats( $from = null, $to = null ) {
+        $rawStats = $this->repository->getCorrespondenceStats( $from, $to );
         
         // Initialize summary structure
         $summary = [
@@ -59,9 +59,9 @@ class ReportService {
      * 
      * @return array
      */
-    public function getChartData() {
+    public function getChartData( $from = null, $to = null ) {
         // Priority Data – Persian labels, fixed order for consistent chart colors
-        $priorityStats = $this->repository->getCorrespondenceByPriority();
+        $priorityStats = $this->repository->getCorrespondenceByPriority( $from, $to );
         $priorityMap = [
             'low'       => 'کم',
             'medium'    => 'متوسط',
@@ -142,11 +142,12 @@ class ReportService {
      * 
      * @return array
      */
-    public function getTaskSummary() {
-        $stats = $this->repository->getTaskStats();
+    public function getTaskSummary( $from = null, $to = null ) {
+        $stats = $this->repository->getTaskStats( $from, $to );
         $summary = [
             'todo' => 0,
             'in_progress' => 0,
+            'review' => 0,
             'done' => 0,
             'total' => 0
         ];
@@ -158,6 +159,7 @@ class ReportService {
 
             if ($status === 'todo') $summary['todo'] += $count;
             if ($status === 'in_progress') $summary['in_progress'] += $count;
+            if ($status === 'review') $summary['review'] += $count;
             if ($status === 'done' || $status === 'completed') $summary['done'] += $count;
         }
         

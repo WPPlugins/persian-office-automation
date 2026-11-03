@@ -25,12 +25,14 @@ class ReportRepository {
      * 
      * @return array
      */
-    public function getCorrespondenceStats() {
-        $sql = "SELECT type, status, COUNT(*) as count 
+    public function getCorrespondenceStats( $from = null, $to = null ) {
+        $params = [];
+        $where  = '1=1' . $this->rangeClause( 'created_at', $from, $to, $params );
+        $sql    = "SELECT type, status, COUNT(*) as count 
                 FROM {$this->wpdb->prefix}persian_oa_correspondence 
+                WHERE {$where}
                 GROUP BY type, status";
-        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-        return $this->wpdb->get_results($sql, ARRAY_A);
+        return $this->run( $sql, $params );
     }
     
     /**
@@ -38,12 +40,14 @@ class ReportRepository {
      * 
      * @return array
      */
-    public function getCorrespondenceByPriority() {
-        $sql = "SELECT priority, COUNT(*) as count 
+    public function getCorrespondenceByPriority( $from = null, $to = null ) {
+        $params = [];
+        $where  = '1=1' . $this->rangeClause( 'created_at', $from, $to, $params );
+        $sql    = "SELECT priority, COUNT(*) as count 
                 FROM {$this->wpdb->prefix}persian_oa_correspondence 
+                WHERE {$where}
                 GROUP BY priority";
-        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-        return $this->wpdb->get_results($sql, ARRAY_A);
+        return $this->run( $sql, $params );
     }
 
     /**
@@ -70,12 +74,42 @@ class ReportRepository {
      * 
      * @return array
      */
-    public function getTaskStats() {
-        $sql = "SELECT status, COUNT(*) as count 
+    public function getTaskStats( $from = null, $to = null ) {
+        $params = [];
+        $where  = '1=1' . $this->rangeClause( 'created_at', $from, $to, $params );
+        $sql    = "SELECT status, COUNT(*) as count 
                 FROM {$this->wpdb->prefix}persian_oa_tasks 
+                WHERE {$where}
                 GROUP BY status";
-        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-        return $this->wpdb->get_results($sql, ARRAY_A);
+        return $this->run( $sql, $params );
+    }
+
+    /**
+     * @param array<int, string> $params
+     */
+    private function rangeClause( string $column, $from, $to, array &$params ): string {
+        $sql = '';
+        if ( is_string( $from ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $from ) ) {
+            $sql     .= " AND {$column} >= %s";
+            $params[] = $from . ' 00:00:00';
+        }
+        if ( is_string( $to ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $to ) ) {
+            $sql     .= " AND {$column} <= %s";
+            $params[] = $to . ' 23:59:59';
+        }
+        return $sql;
+    }
+
+    /**
+     * @param array<int, string> $params
+     * @return array<int, array<string, mixed>>
+     */
+    private function run( string $sql, array $params ) {
+        if ( $params ) {
+            $sql = $this->wpdb->prepare( $sql, $params );
+        }
+        $rows = $this->wpdb->get_results( $sql, ARRAY_A );
+        return is_array( $rows ) ? $rows : [];
     }
     
     /**

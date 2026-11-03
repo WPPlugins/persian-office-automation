@@ -198,8 +198,21 @@ class CartableController {
         if ( ! LetterAccessService::canView( $letter, $userId ) ) {
             wp_send_json_error(['message' => 'داده‌های نامعتبر']);
         }
-        
-        $result = CartableService::toggleStar($correspondenceId, $userId);
+
+        $color = isset( $_POST['color'] ) ? sanitize_key( wp_unslash( $_POST['color'] ) ) : 'gold';
+        $note  = isset( $_POST['note'] ) ? sanitize_text_field( wp_unslash( $_POST['note'] ) ) : '';
+        if ( ! empty( $_POST['remove'] ) ) {
+            $result = CartableService::removeStar( $correspondenceId, $userId );
+            if ( $result === false ) {
+                wp_send_json_error( [ 'message' => 'خطا در انجام عملیات' ] );
+            }
+            wp_send_json_success( [ 'message' => 'ستاره برداشته شد' ] );
+        }
+        if ( ! empty( $_POST['update'] ) ) {
+            $result = CartableService::saveStar( $correspondenceId, $userId, $color, $note );
+        } else {
+            $result = CartableService::toggleStar( $correspondenceId, $userId, $color, $note );
+        }
         
         if ($result !== false) {
             wp_send_json_success(['message' => 'با موفقیت انجام شد']);
