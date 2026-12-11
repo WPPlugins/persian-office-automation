@@ -51,22 +51,31 @@ class ReportRepository {
     }
 
     /**
-     * Get monthly correspondence stats for the last 6 months
-     * 
+     * Get monthly correspondence stats for the given range (or last 6 months).
+     *
+     * @param string|null $from Gregorian Y-m-d start date.
+     * @param string|null $to   Gregorian Y-m-d end date.
      * @return array
      */
-    public function getMonthlyStats() {
-        // Last 6 months
-        $sql = "SELECT 
+    public function getMonthlyStats( $from = null, $to = null ) {
+        $params = [];
+        $range  = $this->rangeClause( 'created_at', $from, $to, $params );
+        if ( $range === '' ) {
+            $since    = ( new \DateTimeImmutable( current_time( 'Y-m-01' ) . ' 00:00:00' ) )->modify( '-5 months' )->format( 'Y-m-d H:i:s' );
+            $where    = 'created_at >= %s';
+            $params[] = $since;
+        } else {
+            $where = '1=1' . $range;
+        }
+        $sql = "SELECT
                     DATE_FORMAT(created_at, '%Y-%m') as month,
                     type,
                     COUNT(*) as count
                 FROM {$this->wpdb->prefix}persian_oa_correspondence
-                WHERE created_at >= DATE_SUB(NOW(), INTERVAL 6 MONTH)
+                WHERE {$where}
                 GROUP BY month, type
                 ORDER BY month ASC";
-        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-        return $this->wpdb->get_results($sql, ARRAY_A);
+        return $this->run( $sql, $params );
     }
     
     /**
@@ -119,12 +128,14 @@ class ReportRepository {
      * @return array
      */
     public function getUpcomingMeetings($limit = 5) {
+        $now = current_time( 'mysql' );
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
         $sql = $this->wpdb->prepare(
             "SELECT * FROM {$this->wpdb->prefix}persian_oa_meetings 
-             WHERE meeting_date >= NOW() 
+             WHERE meeting_date >= %s 
              ORDER BY meeting_date ASC 
              LIMIT %d",
+            $now,
             $limit
         );
         return $this->wpdb->get_results($sql, ARRAY_A);

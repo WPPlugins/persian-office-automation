@@ -235,32 +235,6 @@ if ($formErrors) {
 </div>
 
 <?php
-wp_add_inline_style('persian-oa-admin', '
-.persian-oa-date-time-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.persian-oa-date-time-row .persian-oa-flex-1 { flex: 1; min-width: 140px; }
-.persian-oa-time-label { font-size: 13px; color: #64748b; white-space: nowrap; }
-.persian-oa-time-input { width: 100px; padding: 10px 12px; }
-.persian-oa-input-group { position: relative; display: flex; align-items: center; }
-.persian-oa-input-icon { position: absolute; right: 12px; color: #94a3b8; z-index: 1; }
-.persian-oa-input-group .persian-oa-input { padding-right: 36px; }
-.persian-oa-color-picker { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
-.persian-oa-color-option { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 6px 12px; border: 1px solid #e2e8f0; border-radius: 6px; transition: all 0.2s; }
-.persian-oa-color-option:hover { background: #f8fafc; border-color: #cbd5e1; }
-.persian-oa-color-option input { margin: 0; }
-.persian-oa-color-option .swatch { width: 16px; height: 16px; border-radius: 4px; }
-.persian-oa-color-option .name { font-size: 13px; color: #475569; }
-.persian-oa-checkbox-item { display: flex; align-items: center; gap: 12px; padding: 8px; border-bottom: 1px solid #f1f5f9; cursor: pointer; transition: background 0.1s; }
-.persian-oa-checkbox-item:last-child { border-bottom: none; }
-.persian-oa-checkbox-item:hover { background: #f8fafc; }
-.persian-oa-checkbox-item .avatar img { border-radius: 50%; vertical-align: middle; }
-.persian-oa-checkbox-item .name { font-weight: 500; color: #334155; }
-.persian-oa-checkbox-item .email { font-size: 12px; color: #94a3b8; margin-right: auto; }
-.persian-oa-description-toolbar { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
-.persian-oa-toolbar-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 13px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #475569; cursor: pointer; transition: all 0.2s; }
-.persian-oa-toolbar-btn:hover { background: #f1f5f9; border-color: #94a3b8; color: #334155; }
-.persian-oa-toolbar-btn .dashicons { font-size: 18px; width: 18px; height: 18px; }
-');
-
 wp_add_inline_script('persian-oa-admin', '
 jQuery(document).ready(function($) {
     function syncStartDateTime() {

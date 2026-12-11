@@ -94,32 +94,57 @@ class ReportService {
             $priorityData[] = $count;
         }
         
-        // Monthly Trends
-        $monthlyStats = $this->repository->getMonthlyStats();
+        // Monthly Trends (honors optional $from / $to date range, anchored to first of month to avoid 31st-day drift)
+        $monthlyStats = $this->repository->getMonthlyStats( $from, $to );
         $months = [];
         $datasets = [
             'incoming' => [],
             'outgoing' => [],
             'internal' => []
         ];
-        
-        // Pre-fill last 6 months to ensure continuity
-        for ($i = 5; $i >= 0; $i--) {
-            $date = gmdate( 'Y-m', strtotime( "-$i months" ) );
-            
-            // Convert to Jalali for label (F Y = Full month name + Year)
-            $label = JalaliDate::jdate('F Y', strtotime($date . '-01'));
-            
-            $months[$date] = $label;
-            $datasets['incoming'][$date] = 0;
-            $datasets['outgoing'][$date] = 0;
-            $datasets['internal'][$date] = 0;
+
+        $has_range = is_string( $from ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $from )
+            || is_string( $to ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $to );
+
+        try {
+            $todayFirst = new \DateTimeImmutable( current_time( 'Y-m-01' ) );
+            if ( $has_range ) {
+                $endMonth   = ( is_string( $to ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $to ) )
+                    ? new \DateTimeImmutable( substr( $to, 0, 7 ) . '-01' )
+                    : $todayFirst;
+                $startMonth = ( is_string( $from ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $from ) )
+                    ? new \DateTimeImmutable( substr( $from, 0, 7 ) . '-01' )
+                    : $endMonth->modify( '-5 months' );
+                if ( $startMonth > $endMonth ) {
+                    $tmp        = $startMonth;
+                    $startMonth = $endMonth;
+                    $endMonth   = $tmp;
+                }
+            } else {
+                $endMonth   = $todayFirst;
+                $startMonth = $endMonth->modify( '-5 months' );
+            }
+
+            $cursor = $startMonth;
+            $guard  = 0;
+            while ( $cursor <= $endMonth && $guard++ < 36 ) {
+                $key   = $cursor->format( 'Y-m' );
+                $label = JalaliDate::jdate( 'F Y', strtotime( $key . '-15' ) );
+                $months[ $key ]               = $label;
+                $datasets['incoming'][ $key ] = 0;
+                $datasets['outgoing'][ $key ] = 0;
+                $datasets['internal'][ $key ] = 0;
+                $cursor                       = $cursor->modify( '+1 month' );
+            }
+        } catch ( \Exception $e ) {
+            // Fallback below if date parsing fails
         }
-        
-        foreach ($monthlyStats as $stat) {
-            $month = $stat['month']; // YYYY-MM
-            if (isset($datasets[$stat['type']][$month])) {
-                $datasets[$stat['type']][$month] = (int)$stat['count'];
+
+        foreach ( $monthlyStats as $stat ) {
+            $month = (string) ( $stat['month'] ?? '' );
+            $type  = (string) ( $stat['type'] ?? '' );
+            if ( $month !== '' && isset( $datasets[ $type ][ $month ] ) ) {
+                $datasets[ $type ][ $month ] = (int) $stat['count'];
             }
         }
         

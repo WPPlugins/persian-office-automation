@@ -228,7 +228,7 @@ class NotificationService {
         $token = SettingsHelper::smsToken();
         $headers = [ 'Content-Type' => 'application/json; charset=utf-8' ];
         if ( $token !== '' ) {
-            $headers[] = 'Authorization: Bearer ' . $token;
+            $headers['Authorization'] = 'Bearer ' . $token;
         }
         wp_remote_post(
             $sms['webhook_url'],

@@ -150,7 +150,7 @@ class DailyNoteController {
             $gregorian = JalaliDate::jalaliToGregorianString( $jalali );
         }
         if ( empty( $gregorian ) ) {
-            $gregorian = gmdate( 'Y-m-d' );
+            $gregorian = current_time( 'Y-m-d' );
         }
 
         if ( trim( wp_strip_all_tags( $content ) ) === '' ) {

@@ -92,32 +92,37 @@ class SettingsController {
                     'size'     => isset( $file['size'] ) ? (int) $file['size'] : 0,
                 ] : [];
                 if ( ! empty( $file['tmp_name'] ) && is_uploaded_file( $file['tmp_name'] ) ) {
-                
-                // Delete old icon if exists
-                $old_icon_id = get_option('persian_oa_title_icon_attachment_id', 0);
-                if ($old_icon_id) {
-                    wp_delete_attachment($old_icon_id, true);
-                }
-                
-                $upload_service = new ProtectedUploadService();
-                $upload = $upload_service->handle_upload( $file, ProtectedUploadService::CONTEXT_ICONS, [
-                    'mimes' => ProtectedUploadService::get_allowed_mime_types( [ 'jpg', 'jpeg', 'png', 'gif', 'webp', 'svg' ] ),
-                ] );
-                
-                if ( ! isset( $upload['error'] ) ) {
+                    if ( $file['size'] > 2 * 1024 * 1024 ) {
+                        wp_die( 'حجم فایل آیکون نباید بیشتر از ۲ مگابایت باشد.' );
+                    }
+
+                    $upload_service = new ProtectedUploadService();
+                    $upload = $upload_service->handle_upload( $file, ProtectedUploadService::CONTEXT_ICONS, [
+                        'mimes' => ProtectedUploadService::get_allowed_mime_types( [ 'jpg', 'jpeg', 'png', 'gif', 'webp' ] ),
+                    ] );
+
+                    if ( isset( $upload['error'] ) ) {
+                        wp_die( esc_html( 'خطا در بارگذاری آیکون: ' . $upload['error'] ) );
+                    }
+
                     $original_filename = $file['name'];
-                    $attachment_id = wp_insert_attachment([
+                    $attachment_id = wp_insert_attachment( [
                         'post_mime_type' => sanitize_mime_type( $upload['type'] ),
-                        'post_title' => sanitize_file_name( pathinfo( $original_filename, PATHINFO_FILENAME ) ),
-                        'post_content' => '',
-                        'post_status' => 'inherit'
-                    ], $upload['file']);
+                        'post_title'     => sanitize_file_name( pathinfo( $original_filename, PATHINFO_FILENAME ) ),
+                        'post_content'   => '',
+                        'post_status'    => 'inherit',
+                    ], $upload['file'] );
                     if ( ! is_wp_error( $attachment_id ) ) {
+                        $old_icon_id = (int) get_option( 'persian_oa_title_icon_attachment_id', 0 );
                         $attach_data = wp_generate_attachment_metadata( $attachment_id, $upload['file'] );
                         wp_update_attachment_metadata( $attachment_id, $attach_data );
                         update_option( 'persian_oa_title_icon_attachment_id', $attachment_id );
+                        if ( $old_icon_id && $old_icon_id !== (int) $attachment_id ) {
+                            wp_delete_attachment( $old_icon_id, true );
+                        }
+                    } else {
+                        wp_delete_file( $upload['file'] );
                     }
-                }
                 } // end is_uploaded_file
         } // end $_FILES check
 

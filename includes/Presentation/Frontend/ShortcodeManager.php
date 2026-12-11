@@ -94,10 +94,17 @@ class ShortcodeManager {
             .persian-oa-wrap * {
                 font-family: "Vazirmatn", "Tahoma", "Iranian Sans", "Arial", sans-serif;
             }
+            .persian-oa-wrap .persian-oa-lh-basmala,
+            .persian-oa-wrap #prev_basmala {
+                font-family: "IranNastaliq", "Nastaliq", "Vazirmatn", serif !important;
+            }
         ');
         
+        // Dashicons for task/report icons on frontend
+        wp_enqueue_style( 'dashicons' );
+
         // Main CSS
-        wp_enqueue_style('persian-oa-admin', PERSIAN_OA_ASSETS_URL . 'css/admin.css', ['vazirmatn'], PERSIAN_OA_VERSION);
+        wp_enqueue_style('persian-oa-admin', PERSIAN_OA_ASSETS_URL . 'css/admin.css', ['vazirmatn', 'dashicons'], PERSIAN_OA_VERSION);
         
         // Fix for admin styles on frontend
         wp_add_inline_style('persian-oa-admin', '
@@ -111,7 +118,10 @@ class ShortcodeManager {
         ');
         
         // Chart.js (Local)
-        wp_enqueue_script('chartjs', PERSIAN_OA_ASSETS_URL . 'js/vendor/chart.umd.min.js', [], '4.4.0', true);
+        wp_enqueue_script('chartjs', PERSIAN_OA_ASSETS_URL . 'js/vendor/chart.umd.min.js', [], '4.4.7', true);
+
+        // Mermaid.js (Local - for letter circulation graph)
+        wp_enqueue_script('mermaid', PERSIAN_OA_ASSETS_URL . 'js/vendor/mermaid.min.js', [], '10.6.1', true);
         
         // Alpine.js (Local)
         wp_enqueue_script('alpinejs', PERSIAN_OA_ASSETS_URL . 'js/vendor/alpine.min.js', [], '3.15.9', true);
@@ -127,13 +137,23 @@ class ShortcodeManager {
         wp_enqueue_script('persian-oa-ckeditor-fa', PERSIAN_OA_ASSETS_URL . 'js/vendor/ckeditor-fa.js', ['persian-oa-ckeditor'], '41.2.0', true);
         
         // Main JS
-        wp_enqueue_script('persian-oa-admin', PERSIAN_OA_ASSETS_URL . 'js/admin.js', ['jquery', 'simple-persian-datepicker', 'persian-oa-ckeditor', 'persian-oa-ckeditor-fa'], PERSIAN_OA_VERSION, true);
+        wp_enqueue_script('persian-oa-admin', PERSIAN_OA_ASSETS_URL . 'js/admin.js', ['jquery', 'simple-persian-datepicker', 'persian-oa-ckeditor', 'persian-oa-ckeditor-fa', 'mermaid'], PERSIAN_OA_VERSION, true);
         
         wp_localize_script('persian-oa-admin', 'persianOaData', [
             'ajaxUrl' => admin_url('admin-ajax.php'),
             'nonce' => wp_create_nonce('persian_oa_nonce'),
             'cartable_nonce' => wp_create_nonce('persian_oa_cartable_nonce'),
         ]);
+
+        // View-specific assets on frontend (mirroring AssetManager)
+        $current_page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+        if ( $current_page === 'persian-oa-tasks' ) {
+            wp_enqueue_style( 'persian-oa-tasks', PERSIAN_OA_ASSETS_URL . 'css/tasks.css', [ 'persian-oa-admin' ], PERSIAN_OA_VERSION );
+            wp_enqueue_script( 'persian-oa-tasks', PERSIAN_OA_ASSETS_URL . 'js/tasks.js', [ 'jquery', 'simple-persian-datepicker', 'persian-oa-admin' ], PERSIAN_OA_VERSION, true );
+        }
+        if ( $current_page === 'persian-oa-reports' ) {
+            wp_enqueue_style( 'persian-oa-reports', PERSIAN_OA_ASSETS_URL . 'css/reports.css', [ 'persian-oa-admin', 'dashicons' ], PERSIAN_OA_VERSION );
+        }
     }
 
     /**
@@ -402,12 +422,18 @@ class ShortcodeManager {
                 // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- Using wp_parse_url().
                 $parts = wp_parse_url( $location );
                 parse_str( isset( $parts['query'] ) ? $parts['query'] : '', $query_args );
-                
-                // Construct new location: referer + query args
-                // Remove 'page' from query args if it's already in referer? 
-                // No, we want to force the 'page' arg to match what the controller intended.
-                
-                $new_location = add_query_arg($query_args, $referer);
+
+                // Strip stale plugin query params (action, id, error, etc.) from the referer,
+                // while preserving WordPress plain-permalink identifiers if present.
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- Using wp_parse_url().
+                $ref_parts = wp_parse_url( $referer );
+                $ref_query = [];
+                if ( is_array( $ref_parts ) && ! empty( $ref_parts['query'] ) ) {
+                    parse_str( (string) $ref_parts['query'], $ref_query );
+                }
+                $keep_ref_args = array_intersect_key( $ref_query, array_flip( [ 'p', 'page_id', 'post_type', 'preview' ] ) );
+                $base_referer  = strtok( $referer, '?' );
+                $new_location  = add_query_arg( array_merge( $keep_ref_args, $query_args ), $base_referer ?: $referer );
                 return $new_location;
             }
         }

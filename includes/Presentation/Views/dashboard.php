@@ -5,18 +5,34 @@
  * phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only dashboard; no form submission.
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
+use PersianOfficeAutomation\Application\Services\CartableService;
+use PersianOfficeAutomation\Application\Services\LetterAccessService;
 use PersianOfficeAutomation\Application\Services\NotificationService;
 use PersianOfficeAutomation\Common\JalaliDate;
 use PersianOfficeAutomation\Common\UIHelper;
 use PersianOfficeAutomation\Common\SettingsHelper;
+use PersianOfficeAutomation\Domain\Entity\Correspondence;
 use PersianOfficeAutomation\Infrastructure\Repository\CorrespondenceRepository;
 
+$current_user_id   = get_current_user_id();
+$can_view_letters  = current_user_can( 'persian_oa_view_letter' );
+$can_create_letter = current_user_can( 'persian_oa_create_letter' );
+$can_manage_users  = current_user_can( 'persian_oa_manage_users' );
+$can_manage_set    = current_user_can( 'persian_oa_manage_settings' );
+
 $repo = new CorrespondenceRepository();
-$counts = $repo->getDashboardCounts();
-$total    = $counts['total'];
-$incoming = $counts['incoming'];
-$outgoing = $counts['outgoing'];
-$pending  = $counts['pending'];
+if ( $can_view_letters ) {
+    $counts   = $repo->getDashboardCounts();
+    $total    = $counts['total'];
+    $incoming = $counts['incoming'];
+    $outgoing = $counts['outgoing'];
+    $pending  = $counts['pending'];
+} else {
+    $total    = CartableService::getInboxCount( $current_user_id );
+    $incoming = CartableService::getInboxCount( $current_user_id, true );
+    $outgoing = CartableService::getSentItemsCount( $current_user_id );
+    $pending  = CartableService::getPendingCount( $current_user_id );
+}
 
 // Calculate Monthly Stats (Last 6 Months)
 $chartLabels   = [];
@@ -30,25 +46,27 @@ $monthNames = [
 
 list($currentJY, $currentJM, $currentJD) = JalaliDate::gregorianToJalali( (int) gmdate( 'Y' ), (int) gmdate( 'm' ), (int) gmdate( 'd' ) );
 
-for ( $i = 5; $i >= 0; $i-- ) {
-    $m = $currentJM - $i;
-    $y = $currentJY;
-    if ( $m <= 0 ) {
-        $m += 12;
-        $y -= 1;
+if ( $can_view_letters ) {
+    for ( $i = 5; $i >= 0; $i-- ) {
+        $m = $currentJM - $i;
+        $y = $currentJY;
+        if ( $m <= 0 ) {
+            $m += 12;
+            $y -= 1;
+        }
+
+        list($startGY, $startGM, $startGD) = JalaliDate::jalaliToGregorian( $y, $m, 1 );
+        $startDate = sprintf( '%04d-%02d-%02d 00:00:00', $startGY, $startGM, $startGD );
+
+        $daysInMonth = JalaliDate::getDaysInJalaliMonth( $y, $m );
+        list($endGY, $endGM, $endGD) = JalaliDate::jalaliToGregorian( $y, $m, $daysInMonth );
+        $endDate = sprintf( '%04d-%02d-%02d 23:59:59', $endGY, $endGM, $endGD );
+
+        $monthCounts = $repo->getMonthlyCounts( $startDate, $endDate );
+        $chartLabels[]   = $monthNames[ $m ] . ' ' . JalaliDate::convertNumbers( (string) $y );
+        $chartIncoming[] = $monthCounts['incoming'];
+        $chartOutgoing[] = $monthCounts['outgoing'];
     }
-
-    list($startGY, $startGM, $startGD) = JalaliDate::jalaliToGregorian( $y, $m, 1 );
-    $startDate = sprintf( '%04d-%02d-%02d 00:00:00', $startGY, $startGM, $startGD );
-
-    $daysInMonth = JalaliDate::getDaysInJalaliMonth( $y, $m );
-    list($endGY, $endGM, $endGD) = JalaliDate::jalaliToGregorian( $y, $m, $daysInMonth );
-    $endDate = sprintf( '%04d-%02d-%02d 23:59:59', $endGY, $endGM, $endGD );
-
-    $monthCounts = $repo->getMonthlyCounts( $startDate, $endDate );
-    $chartLabels[]   = $monthNames[ $m ] . ' ' . JalaliDate::convertNumbers( (string) $y );
-    $chartIncoming[] = $monthCounts['incoming'];
-    $chartOutgoing[] = $monthCounts['outgoing'];
 }
 
 // Month-over-month percentage change (current month = last index, previous = second-to-last)
@@ -70,11 +88,11 @@ $pctTotal = $prevTotal > 0
     : ( $currTotal > 0 ? 100 : 0 );
 
 $statCardStyle = 'text-decoration: none; color: inherit; display: block; cursor: pointer;';
-$urlTotal    = admin_url( 'admin.php?page=persian-oa-incoming-letters' );
-$urlIncoming = admin_url( 'admin.php?page=persian-oa-incoming-letters' );
-$urlOutgoing = admin_url( 'admin.php?page=persian-oa-outgoing' );
+$urlTotal    = $can_view_letters ? admin_url( 'admin.php?page=persian-oa-incoming-letters' ) : admin_url( 'admin.php?page=persian-oa-cartable-inbox' );
+$urlIncoming = $can_view_letters ? admin_url( 'admin.php?page=persian-oa-incoming-letters' ) : admin_url( 'admin.php?page=persian-oa-cartable-inbox' );
+$urlOutgoing = $can_view_letters ? admin_url( 'admin.php?page=persian-oa-outgoing' ) : admin_url( 'admin.php?page=persian-oa-cartable-sent' );
 $urlPending  = admin_url( 'admin.php?page=persian-oa-cartable-pending' );
-$hidden_cards = NotificationService::hiddenDashboardCards( get_current_user_id() );
+$hidden_cards = NotificationService::hiddenDashboardCards( $current_user_id );
 ?>
 
 <div class="persian-oa-wrap">
@@ -92,14 +110,16 @@ $hidden_cards = NotificationService::hiddenDashboardCards( get_current_user_id()
                     امروز: <?php echo esc_html(JalaliDate::format(current_time('timestamp'), 'full')); ?>
                 </p>
             </div>
+            <?php if ( $can_create_letter ) : ?>
             <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-                <button class="persian-oa-btn persian-oa-btn-primary" onclick="location.href='?page=persian-oa-incoming'">
+                <a class="persian-oa-btn persian-oa-btn-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-incoming' ) ); ?>">
                     ➕ نامه وارده جدید
-                </button>
-                <button class="persian-oa-btn persian-oa-btn-outline" onclick="location.href='?page=persian-oa-outgoing'">
+                </a>
+                <a class="persian-oa-btn persian-oa-btn-outline" href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-outgoing&action=new' ) ); ?>">
                     📤 نامه صادره جدید
-                </button>
+                </a>
             </div>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -109,7 +129,7 @@ $hidden_cards = NotificationService::hiddenDashboardCards( get_current_user_id()
         <?php if ( ! in_array( 'total', $hidden_cards, true ) ) : ?>
         <a href="<?php echo esc_url( $urlTotal ); ?>" class="persian-oa-stat-card" style="--stat-gradient: linear-gradient(135deg, #6366f1, #4f46e5); <?php echo esc_attr( $statCardStyle ); ?>">
             <div class="persian-oa-stat-icon">📋</div>
-            <div class="persian-oa-stat-label">کل نامه‌ها</div>
+            <div class="persian-oa-stat-label"><?php echo esc_html( $can_view_letters ? 'کل نامه‌ها' : 'صندوق ورودی من' ); ?></div>
             <div class="persian-oa-stat-value"><?php echo esc_html( number_format( $total ) ); ?></div>
             <span class="persian-oa-stat-change <?php echo esc_attr( $pctTotal >= 0 ? 'up' : 'down' ); ?>">
                 <?php
@@ -129,7 +149,7 @@ $hidden_cards = NotificationService::hiddenDashboardCards( get_current_user_id()
         <?php if ( ! in_array( 'incoming', $hidden_cards, true ) ) : ?>
         <a href="<?php echo esc_url( $urlIncoming ); ?>" class="persian-oa-stat-card" style="--stat-gradient: linear-gradient(135deg, #10b981, #059669); <?php echo esc_attr( $statCardStyle ); ?>">
             <div class="persian-oa-stat-icon">📥</div>
-            <div class="persian-oa-stat-label">نامه‌های وارده</div>
+            <div class="persian-oa-stat-label"><?php echo esc_html( $can_view_letters ? 'نامه‌های وارده' : 'خوانده‌نشده' ); ?></div>
             <div class="persian-oa-stat-value"><?php echo esc_html( number_format( $incoming ) ); ?></div>
             <span class="persian-oa-stat-change <?php echo esc_attr( $pctIncoming >= 0 ? 'up' : 'down' ); ?>">
                 <?php
@@ -149,7 +169,7 @@ $hidden_cards = NotificationService::hiddenDashboardCards( get_current_user_id()
         <?php if ( ! in_array( 'outgoing', $hidden_cards, true ) ) : ?>
         <a href="<?php echo esc_url( $urlOutgoing ); ?>" class="persian-oa-stat-card" style="--stat-gradient: linear-gradient(135deg, #f59e0b, #d97706); <?php echo esc_attr( $statCardStyle ); ?>">
             <div class="persian-oa-stat-icon">📤</div>
-            <div class="persian-oa-stat-label">نامه‌های صادره</div>
+            <div class="persian-oa-stat-label"><?php echo esc_html( $can_view_letters ? 'نامه‌های صادره' : 'ارسالی‌های من' ); ?></div>
             <div class="persian-oa-stat-value"><?php echo esc_html( number_format( $outgoing ) ); ?></div>
             <span class="persian-oa-stat-change <?php echo esc_attr( $pctOutgoing >= 0 ? 'up' : 'down' ); ?>">
                 <?php
@@ -180,6 +200,7 @@ $hidden_cards = NotificationService::hiddenDashboardCards( get_current_user_id()
 
     <!-- Charts & Activity -->
     <div class="persian-oa-grid-2-1">
+        <?php if ( $can_view_letters ) : ?>
         <!-- Chart Card -->
         <div class="persian-oa-card">
             <div style="padding: 24px; border-bottom: 1px solid var(--persian-oa-gray-200);">
@@ -193,6 +214,7 @@ $hidden_cards = NotificationService::hiddenDashboardCards( get_current_user_id()
                 <canvas id="monthlyChart" style="max-height: 300px; width: 100%;"></canvas>
             </div>
         </div>
+        <?php endif; ?>
 
         <!-- Quick Actions -->
         <div class="persian-oa-card">
@@ -203,18 +225,27 @@ $hidden_cards = NotificationService::hiddenDashboardCards( get_current_user_id()
                 </h3>
             </div>
             <div style="padding: 24px; display: flex; flex-direction: column; gap: 16px;">
-                <a href="?page=persian-oa-incoming" class="persian-oa-btn persian-oa-btn-primary" style="width: 100%; justify-content: center;">
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-cartable-inbox' ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="width: 100%; justify-content: center;">
+                    💼 صندوق ورودی کارتابل
+                </a>
+                <?php if ( $can_create_letter ) : ?>
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-incoming' ) ); ?>" class="persian-oa-btn persian-oa-btn-primary" style="width: 100%; justify-content: center;">
                     📥 ثبت نامه وارده
                 </a>
-                <a href="?page=persian-oa-outgoing" class="persian-oa-btn persian-oa-btn-success" style="width: 100%; justify-content: center;">
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-outgoing&action=new' ) ); ?>" class="persian-oa-btn persian-oa-btn-success" style="width: 100%; justify-content: center;">
                     📤 ثبت نامه صادره
                 </a>
-                <a href="?page=persian-oa-users" class="persian-oa-btn persian-oa-btn-outline" style="width: 100%; justify-content: center;">
+                <?php endif; ?>
+                <?php if ( $can_manage_users ) : ?>
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-users' ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="width: 100%; justify-content: center;">
                     👥 مدیریت کاربران
                 </a>
-                <a href="?page=persian-oa-settings" class="persian-oa-btn persian-oa-btn-outline" style="width: 100%; justify-content: center;">
+                <?php endif; ?>
+                <?php if ( $can_manage_set ) : ?>
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-settings' ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="width: 100%; justify-content: center;">
                     ⚙️ تنظیمات
                 </a>
+                <?php endif; ?>
             </div>
         </div>
     </div>
@@ -242,38 +273,55 @@ $hidden_cards = NotificationService::hiddenDashboardCards( get_current_user_id()
                     </thead>
                     <tbody>
                         <?php
-                        $recent = $repo->getRecent( 10 );
+                        $recent_raw = $repo->getRecent( 30 );
+                        $recent     = [];
+                        foreach ( (array) $recent_raw as $candidate_row ) {
+                            $entity = Correspondence::fromArray( (array) $candidate_row );
+                            if ( LetterAccessService::canView( $entity, $current_user_id ) ) {
+                                $recent[] = $candidate_row;
+                                if ( count( $recent ) >= 10 ) {
+                                    break;
+                                }
+                            }
+                        }
                         if ( ! empty( $recent ) ) {
-                            foreach ($recent as $item) {
-                                $typeLabel = $item->type == 'incoming' ? '📥 وارده' : '📤 صادره';
-                                $statusColors = [
-                                    'pending' => 'warning',
-                                    'approved' => 'success',
-                                    'rejected' => 'danger',
-                                    'draft' => 'primary'
-                                ];
-                                $statusLabels = [
-                                    'pending' => 'در انتظار',
-                                    'approved' => 'تایید شده',
-                                    'rejected' => 'رد شده',
-                                    'draft' => 'پیش‌نویس'
-                                ];
-                                $statusClass = $statusColors[$item->status] ?? 'primary';
-                                $statusLabel = $statusLabels[$item->status] ?? 'نامشخص';
+                            $typeLabels = [
+                                'incoming' => '📥 وارده',
+                                'outgoing' => '📤 صادره',
+                                'internal' => '📝 داخلی',
+                            ];
+                            $statusColors = [
+                                'pending'  => 'warning',
+                                'approved' => 'success',
+                                'sent'     => 'success',
+                                'read'     => 'success',
+                                'rejected' => 'danger',
+                                'draft'    => 'primary',
+                                'archived' => 'secondary',
+                            ];
+                            $statusLabels = [
+                                'pending'  => 'در انتظار',
+                                'approved' => 'تایید شده',
+                                'sent'     => 'ارسال شده',
+                                'read'     => 'خوانده شده',
+                                'rejected' => 'رد شده',
+                                'draft'    => 'پیش‌نویس',
+                                'archived' => 'بایگانی شده',
+                            ];
+                            foreach ( $recent as $item ) {
+                                $typeLabel   = $typeLabels[ $item->type ] ?? '📄 نامه';
+                                $statusClass = $statusColors[ $item->status ] ?? 'primary';
+                                $statusLabel = $statusLabels[ $item->status ] ?? 'نامشخص';
                                 ?>
                                 <tr>
-                                    <td><strong style="color: var(--persian-oa-primary);">#<?php echo esc_html($item->number); ?></strong></td>
-                                    <td><strong><?php echo esc_html($item->subject); ?></strong></td>
-                                    <td><?php echo esc_html($typeLabel); ?></td>
-                                    <td><span class="persian-oa-badge persian-oa-badge-<?php echo esc_attr($statusClass); ?>"><?php echo esc_html($statusLabel); ?></span></td>
-                                    <td><?php echo esc_html(JalaliDate::format($item->created_at, 'date')); ?></td>
+                                    <td><strong style="color: var(--persian-oa-primary);">#<?php echo esc_html( $item->number ); ?></strong></td>
+                                    <td><strong><?php echo esc_html( $item->subject ); ?></strong></td>
+                                    <td><?php echo esc_html( $typeLabel ); ?></td>
+                                    <td><span class="persian-oa-badge persian-oa-badge-<?php echo esc_attr( $statusClass ); ?>"><?php echo esc_html( $statusLabel ); ?></span></td>
+                                    <td><?php echo esc_html( JalaliDate::format( $item->created_at, 'date' ) ); ?></td>
                                     <td>
-                                        <?php
-                                        $view_url = $item->type === 'incoming'
-                                            ? admin_url('admin.php?page=persian-oa-incoming-letters&action=view&id=' . absint($item->id))
-                                            : admin_url('admin.php?page=persian-oa-outgoing&action=view&id=' . absint($item->id));
-                                        ?>
-                                        <a href="<?php echo esc_url($view_url); ?>" class="persian-oa-btn persian-oa-btn-outline" style="padding: 6px 12px; font-size: 13px;">
+                                        <?php $view_url = UIHelper::letterViewUrl( (string) $item->type, absint( $item->id ) ); ?>
+                                        <a href="<?php echo esc_url( $view_url ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="padding: 6px 12px; font-size: 13px;">
                                             👁️ مشاهده
                                         </a>
                                     </td>

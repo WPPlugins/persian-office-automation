@@ -88,13 +88,20 @@ class NotificationController {
 		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ), 'persian_oa_notification_settings' ) ) {
 			wp_die( 'امنیت فرم تایید نشد.' );
 		}
-		$hide = isset( $_POST['hide_cards'] ) && is_array( $_POST['hide_cards'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['hide_cards'] ) ) : [];
+		$userId = get_current_user_id();
+		$hide   = isset( $_POST['hide_cards'] ) && is_array( $_POST['hide_cards'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['hide_cards'] ) ) : [];
+		$email  = SettingsHelper::isEmailEnabled()
+			? ! empty( $_POST['notification_email'] )
+			: NotificationService::userWantsEmail( $userId );
+		$sms    = SettingsHelper::isSmsEnabled()
+			? ! empty( $_POST['notification_sms'] )
+			: NotificationService::userWantsSms( $userId );
 		NotificationService::saveUserPreferences(
-			get_current_user_id(),
+			$userId,
 			[
-				'email'     => ! empty( $_POST['notification_email'] ),
+				'email'     => $email,
 				'desktop'   => ! empty( $_POST['notification_desktop'] ),
-				'sms'       => ! empty( $_POST['notification_sms'] ),
+				'sms'       => $sms,
 				'theme'     => isset( $_POST['theme'] ) ? sanitize_key( wp_unslash( $_POST['theme'] ) ) : 'light',
 				'signature' => isset( $_POST['signature'] ) ? sanitize_textarea_field( wp_unslash( $_POST['signature'] ) ) : '',
 				'mobile'    => isset( $_POST['mobile'] ) ? sanitize_text_field( wp_unslash( $_POST['mobile'] ) ) : '',

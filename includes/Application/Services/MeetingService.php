@@ -146,7 +146,8 @@ class MeetingService {
         }
 
         $meeting = $this->repository->findById($dto->id);
-        if (!$meeting || (int) $meeting->getOrganizerId() !== get_current_user_id()) {
+        $currentUserId = get_current_user_id();
+        if ( ! $meeting || ( (int) $meeting->getOrganizerId() !== $currentUserId && ! current_user_can( 'persian_oa_manage_all_letters' ) ) ) {
             return ['success' => false, 'errors' => ['general' => 'جلسه یافت نشد یا شما مجوز ویرایش آن را ندارید.']];
         }
 
@@ -179,10 +180,30 @@ class MeetingService {
             return ['success' => false, 'errors' => ['general' => 'خطا در به‌روزرسانی جلسه.']];
         }
 
-        $this->repository->removeParticipants($meeting->getId());
-        if (!empty($dto->participants)) {
-            foreach ($dto->participants as $userId) {
-                $this->repository->addParticipant($meeting->getId(), $userId);
+        // Sync participants by diff so existing attendance responses are preserved.
+        $existingRows = $this->repository->getParticipants( $meeting->getId() );
+        $existingIds  = [];
+        foreach ( (array) $existingRows as $row ) {
+            $uid = (int) ( is_object( $row ) ? $row->user_id : ( $row['user_id'] ?? 0 ) );
+            if ( $uid > 0 ) {
+                $existingIds[] = $uid;
+            }
+        }
+        $desiredIds = array_values( array_unique( array_filter( array_map( 'intval', (array) $dto->participants ) ) ) );
+
+        foreach ( array_diff( $existingIds, $desiredIds ) as $removedId ) {
+            $this->repository->removeParticipant( $meeting->getId(), $removedId );
+        }
+        foreach ( array_diff( $desiredIds, $existingIds ) as $addedId ) {
+            $this->repository->addParticipant( $meeting->getId(), $addedId );
+            if ( $addedId !== $currentUserId ) {
+                NotificationService::create(
+                    $addedId,
+                    NotificationService::TYPE_MEETING,
+                    'دعوت به جلسه',
+                    'به جلسه «' . $meeting->getTitle() . '» دعوت شده‌اید.',
+                    'admin.php?page=persian-oa-meetings&action=view&id=' . (int) $meeting->getId()
+                );
             }
         }
 
@@ -190,11 +211,11 @@ class MeetingService {
     }
 
     /**
-     * Delete meeting (only organizer)
+     * Delete meeting (organizer or correspondence manager)
      */
     public function deleteMeeting($id, $userId) {
         $meeting = $this->repository->findById($id);
-        if (!$meeting || (int) $meeting->getOrganizerId() !== (int) $userId) {
+        if ( ! $meeting || ( (int) $meeting->getOrganizerId() !== (int) $userId && ! user_can( (int) $userId, 'persian_oa_manage_all_letters' ) ) ) {
             return false;
         }
         return $this->repository->delete($id);

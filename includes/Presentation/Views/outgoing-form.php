@@ -24,7 +24,7 @@ $v_reference = $is_edit ? (string) $letter->getReferenceNumber() : ( $reply_sour
 $v_priority  = $is_edit ? (string) $letter->getPriority() : 'normal';
 $v_confidentiality = $is_edit ? (string) $letter->getConfidentiality() : 'normal';
 $v_method    = $is_edit ? (string) $letter->getDeliveryMethod() : '';
-$v_sent_at   = $is_edit && $letter->getSentAt() ? gmdate( 'Y-m-d', strtotime( $letter->getSentAt() ) ) : '';
+$v_sent_at   = $is_edit && $letter->getSentAt() ? substr( (string) $letter->getSentAt(), 0, 10 ) : '';
 $v_signer    = $is_edit ? (int) $letter->getPrimaryRecipient() : get_current_user_id();
 $cc_recipients = array_map( 'intval', $cc_recipients ?? [] );
 ?>
@@ -98,7 +98,7 @@ $cc_recipients = array_map( 'intval', $cc_recipients ?? [] );
                                value="<?php echo esc_attr( $is_edit && $letter->getLetterDate() ? JalaliDate::format( $letter->getLetterDate(), 'date' ) : JalaliDate::now( 'Y/m/d' ) ); ?>"
                                required readonly style="cursor: pointer; background-color: #ffffff;">
                         <input type="hidden" id="letter-date-gregorian" name="letter_date_gregorian"
-                               value="<?php echo esc_attr( $is_edit && $letter->getLetterDate() ? gmdate( 'Y-m-d', strtotime( $letter->getLetterDate() ) ) : current_time( 'Y-m-d' ) ); ?>">
+                               value="<?php echo esc_attr( $is_edit && $letter->getLetterDate() ? substr( (string) $letter->getLetterDate(), 0, 10 ) : current_time( 'Y-m-d' ) ); ?>">
                     </div>
 
                     <div class="persian-oa-form-group">
@@ -200,7 +200,9 @@ $cc_recipients = array_map( 'intval', $cc_recipients ?? [] );
 
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label">تاریخ ارسال</label>
-                        <input type="text" id="sent-at-jalali" name="sent_at" class="persian-oa-input" readonly placeholder="پس از تأیید خودکار ثبت می‌شود" style="cursor:pointer;background:#fff;">
+                        <input type="text" id="sent-at-jalali" name="sent_at" class="persian-oa-input"
+                               value="<?php echo esc_attr( $v_sent_at !== '' ? JalaliDate::format( $v_sent_at, 'date' ) : '' ); ?>"
+                               readonly placeholder="پس از تأیید خودکار ثبت می‌شود" style="cursor:pointer;background:#fff;">
                         <input type="hidden" id="sent-at-gregorian" name="sent_at_gregorian" value="<?php echo esc_attr( $v_sent_at ); ?>">
                     </div>
                 </div>
@@ -262,6 +264,7 @@ jQuery(document).ready(function($) {
             toolbar: [ 'heading', '|', 'bold', 'italic', 'link', 'bulletedList', 'numberedList', 'blockQuote', '|', 'undo', 'redo' ]
         }).then(function(editor) {
             editor.model.document.on('change:data', function() { source.value = editor.getData(); });
+            $('.persian-oa-letter-form').on('submit', function() { source.value = editor.getData(); });
         });
     }
 });

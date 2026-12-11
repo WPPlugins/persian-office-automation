@@ -7,6 +7,7 @@
 
 namespace PersianOfficeAutomation\Presentation\Controllers;
 
+use PersianOfficeAutomation\Application\Services\LetterAccessService;
 use PersianOfficeAutomation\Infrastructure\Repository\MeetingRepository;
 use PersianOfficeAutomation\Infrastructure\Repository\TaskRepository;
 use PersianOfficeAutomation\Infrastructure\Repository\CorrespondenceRepository;
@@ -112,13 +113,16 @@ class CalendarController {
                         'time' => JalaliDate::format($task->getDeadline(), 'H:i'),
                         'type' => 'task',
                         'color' => '#10b981', // Green
-                        'url' => admin_url('admin.php?page=persian-oa-tasks&action=edit&id=' . $task->getId())
+                        'url' => admin_url('admin.php?page=persian-oa-tasks&action=view&id=' . $task->getId())
                     ];
                 }
             }
         }
 
         foreach ($letters as $letter) {
+            if ( ! LetterAccessService::canView( $letter, $current_user_id ) ) {
+                continue;
+            }
             if ($letter->getDeadline()) {
                 $parts = $this->jalaliDateParts($letter->getDeadline());
                 if ( ! $parts ) {

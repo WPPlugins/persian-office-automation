@@ -97,7 +97,7 @@ $detail_rows = array_filter( [
                 <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-incoming-letters' ) ); ?>" class="persian-oa-btn persian-oa-btn-outline">
                     ← بازگشت
                 </a>
-                <a class="persian-oa-btn persian-oa-btn-outline" target="_blank" rel="noopener" href="<?php echo esc_url( \PersianOfficeAutomation\Presentation\Controllers\LetterActionController::exportUrl( (int) $letter->getId() ) ); ?>">خروجی رسمی</a>
+                <a class="persian-oa-btn persian-oa-btn-outline" data-persian-oa-export-link="1" target="_blank" rel="noopener" href="<?php echo esc_url( \PersianOfficeAutomation\Presentation\Controllers\LetterActionController::exportUrl( (int) $letter->getId() ) ); ?>">📄 خروجی رسمی / PDF</a>
                 <button class="persian-oa-btn persian-oa-btn-outline" onclick="window.print()">
                     🖨️ چاپ
                 </button>
@@ -186,6 +186,8 @@ $detail_rows = array_filter( [
                 </div>
             </div>
             <?php endif; ?>
+
+            <?php require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/partials/letterhead-footer.php'; ?>
         </div>
 
         <!-- Sidebar -->
@@ -329,51 +331,3 @@ $detail_rows = array_filter( [
         </div>
     </div>
 </div>
-
-<?php
-wp_add_inline_style('persian-oa-admin', '
-.persian-oa-view-container { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; margin-top: 24px; }
-@media (max-width: 1000px) { .persian-oa-view-container { grid-template-columns: 1fr; } }
-.persian-oa-paper { background: #fff; padding: 60px; border-radius: 2px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); min-height: 800px; position: relative; }
-.persian-oa-paper-header { border-bottom: 2px solid #000; padding-bottom: 20px; margin-bottom: 40px; }
-.persian-oa-paper-meta-row { display: flex; justify-content: space-between; font-size: 14px; }
-.persian-oa-paper-meta-item { display: flex; gap: 8px; }
-.persian-oa-meta-label { font-weight: bold; }
-.persian-oa-paper-subject { margin-top: 20px; font-size: 16px; }
-.persian-oa-paper-body { font-size: 16px; line-height: 2; text-align: justify; margin-bottom: 60px; white-space: pre-wrap; }
-.persian-oa-paper-footer { border-top: 1px solid #eee; padding-top: 20px; margin-top: auto; display: flex; gap: 24px; font-size: 13px; color: #666; }
-.persian-oa-attachments-section { margin-top: 40px; padding-top: 20px; border-top: 1px dashed #ccc; }
-.persian-oa-attachment-item { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 6px; margin-right: 8px; margin-bottom: 8px; text-decoration: none; color: #333; transition: all 0.2s; }
-.persian-oa-attachment-item:hover { background: #e9ecef; transform: translateY(-2px); }
-.persian-oa-workflow-timeline { position: relative; padding: 20px 0; }
-.persian-oa-workflow-timeline::before { content: ""; position: absolute; right: 20px; top: 0; bottom: 0; width: 2px; background: #e9ecef; }
-.persian-oa-timeline-item { position: relative; padding-right: 40px; margin-bottom: 24px; }
-.persian-oa-timeline-marker { position: absolute; right: 14px; top: 6px; width: 14px; height: 14px; background: #fff; border: 3px solid var(--persian-oa-primary); border-radius: 50%; z-index: 2; }
-.persian-oa-timeline-marker.start { border-color: var(--persian-oa-success); }
-.persian-oa-timeline-content { background: #f8f9fa; padding: 12px; border-radius: 8px; border: 1px solid #e9ecef; }
-.persian-oa-timeline-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 13px; }
-.persian-oa-timeline-date { font-size: 11px; color: #999; }
-.persian-oa-timeline-user { font-size: 12px; color: #666; }
-.persian-oa-timeline-message { margin-top: 8px; font-size: 13px; font-style: italic; color: #555; background: #fff; padding: 8px; border-radius: 4px; border-right: 3px solid var(--persian-oa-primary); }
-@media print {
-    .persian-oa-header, .persian-oa-sidebar, #adminmenuback, #adminmenuwrap, #wpadminbar, #wpfooter { display: none !important; }
-    #wpcontent, #wpbody-content { margin-left: 0 !important; padding: 0 !important; }
-    .persian-oa-wrap { padding: 0 !important; margin: 0 !important; background: white !important; }
-    .persian-oa-view-container { display: block !important; }
-    .persian-oa-paper { box-shadow: none !important; padding: 0 !important; border: none !important; }
-}
-.persian-oa-letterhead-mode { padding-top: 40px !important; }
-.persian-oa-letterhead-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 40px; padding-bottom: 20px; border-bottom: 2px solid #000; }
-.persian-oa-lh-right { display: flex; flex-direction: column; align-items: center; width: 200px; }
-.persian-oa-lh-logo { max-width: 80px; max-height: 80px; margin-bottom: 10px; }
-.persian-oa-lh-org-name { font-weight: bold; font-size: 16px; text-align: center; }
-.persian-oa-lh-center { flex: 1; display: flex; justify-content: center; padding-top: 20px; }
-.persian-oa-lh-basmala { font-family: "Nastaliq", "IranNastaliq", serif; font-size: 24px; }
-.persian-oa-lh-left { width: 200px; font-size: 14px; }
-.persian-oa-lh-meta-row { display: flex; justify-content: space-between; margin-bottom: 8px; }
-.persian-oa-letterhead-footer { border-top: 2px solid #000; margin-top: 60px; padding-top: 10px; text-align: center; font-size: 12px; color: #333; }
-.persian-oa-letterhead-mode .persian-oa-paper-header { border-bottom: none; margin-bottom: 20px; padding-bottom: 0; }
-.persian-oa-letterhead-mode .persian-oa-paper-meta-row:first-child { display: none; }
-.persian-oa-letterhead-mode .persian-oa-paper-footer { display: none; }
-');
-?>

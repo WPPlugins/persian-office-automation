@@ -315,7 +315,7 @@ jQuery(document).ready(function($) {
             task_id: taskId,
             nonce: nonce
         }, function(res) {
-            if(res.success) window.location.href = 'admin.php?page=persian-oa-tasks';
+            if(res.success) window.location.href = oaTaskData.tasksListUrl || 'admin.php?page=persian-oa-tasks';
             else alert(res.message);
         });
     });

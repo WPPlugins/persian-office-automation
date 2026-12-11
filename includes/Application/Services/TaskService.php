@@ -196,10 +196,27 @@ class TaskService {
             $task->setProgress($progress);
         }
         
-        if ($status === 'completed' && !$task->getCompletedAt()) {
-            $task->setCompletedAt(current_time('mysql'));
-            $task->setProgress(100);
-            $this->repository->addLog($id, get_current_user_id(), 'complete', 'وظیفه تکمیل شد');
+        if ( $status === 'completed' ) {
+            if ( ! $task->getCompletedAt() ) {
+                $task->setCompletedAt( current_time( 'mysql' ) );
+            }
+            $task->setProgress( 100 );
+            if ( $oldStatus !== 'completed' ) {
+                $this->repository->addLog( $id, get_current_user_id(), 'complete', 'وظیفه تکمیل شد' );
+            }
+        } elseif ( $oldStatus === 'completed' ) {
+            $task->setCompletedAt( null );
+            if ( $progress === null ) {
+                $items = json_decode( (string) $task->getChecklist(), true );
+                if ( is_array( $items ) && count( $items ) > 0 ) {
+                    $done = count( array_filter( $items, static function ( $item ) {
+                        return ! empty( $item['checked'] );
+                    } ) );
+                    $task->setProgress( (int) round( $done / count( $items ) * 100 ) );
+                } else {
+                    $task->setProgress( $status === 'todo' ? 0 : 50 );
+                }
+            }
         }
         
         $this->repository->update($task);
@@ -277,20 +294,23 @@ class TaskService {
      * @param string $endTime   Local datetime (Y-m-d H:i[:s]).
      */
     public function addTimeLog($taskId, $startTime, $endTime, $description = null) {
-        $start = strtotime($startTime);
-        $end = strtotime($endTime);
-        if ( ! $start || ! $end ) {
+        try {
+            $tz    = wp_timezone();
+            $start = new \DateTimeImmutable( (string) $startTime, $tz );
+            $end   = new \DateTimeImmutable( (string) $endTime, $tz );
+        } catch ( \Exception $e ) {
             return [ 'success' => false, 'message' => 'تاریخ یا ساعت نامعتبر است.' ];
         }
-        if ( $end <= $start ) {
+        $diff = $end->getTimestamp() - $start->getTimestamp();
+        if ( $diff <= 0 ) {
             return [ 'success' => false, 'message' => 'زمان پایان باید بعد از زمان شروع باشد.' ];
         }
-        if ( $end - $start > DAY_IN_SECONDS ) {
+        if ( $diff > DAY_IN_SECONDS ) {
             return [ 'success' => false, 'message' => 'هر ثبت زمان حداکثر ۲۴ ساعت می‌تواند باشد.' ];
         }
-        $duration = (int) round( ( $end - $start ) / 60 ); // minutes
-        $startTime = gmdate( 'Y-m-d H:i:s', $start );
-        $endTime   = gmdate( 'Y-m-d H:i:s', $end );
+        $duration  = (int) round( $diff / 60 ); // minutes
+        $startTime = $start->format( 'Y-m-d H:i:s' );
+        $endTime   = $end->format( 'Y-m-d H:i:s' );
 
         $result = $this->repository->addTimeLog($taskId, get_current_user_id(), $startTime, $endTime, $duration, $description);
         

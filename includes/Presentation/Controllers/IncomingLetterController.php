@@ -90,6 +90,7 @@ class IncomingLetterController {
         $result = $letter_id ? $this->service->updateIncomingLetter( $dto ) : $this->service->createIncomingLetter( $dto );
 
         if ( empty( $result['success'] ) ) {
+            AttachmentUploadService::deleteStoredFiles( $upload['attachments'] );
             $this->redirectWithErrors( $letter_id, (array) ( $result['errors'] ?? [] ) );
         }
 

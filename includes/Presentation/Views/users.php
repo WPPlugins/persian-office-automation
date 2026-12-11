@@ -9,6 +9,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 use PersianOfficeAutomation\Common\UIHelper;
 
+if ( ! current_user_can( 'persian_oa_manage_users' ) ) {
+	wp_die( 'شما مجوز مدیریت کاربران را ندارید.', '', [ 'response' => 403 ] );
+}
+
+$is_wp_admin     = current_user_can( 'manage_options' );
+$current_user_id = get_current_user_id();
+
 $search = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
 $paged  = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
 $args   = [
@@ -27,15 +34,22 @@ $total      = (int) $user_query->get_total();
 $total_pages = max( 1, (int) ceil( $total / 30 ) );
 $total_users = count_users();
 
-$plugin_roles = [
-	'administrator'      => 'مدیر وردپرس',
-	'persian_oa_manager' => 'مدیر دبیرخانه',
-	'persian_oa_staff'   => 'کارشناس دبیرخانه',
-	'persian_oa_user'    => 'کاربر دبیرخانه',
-	'editor'             => 'ویرایشگر',
-	'author'             => 'نویسنده',
-	'subscriber'         => 'مشترک',
-];
+$plugin_roles = $is_wp_admin
+	? [
+		'administrator'      => 'مدیر وردپرس',
+		'persian_oa_manager' => 'مدیر دبیرخانه',
+		'persian_oa_staff'   => 'کارشناس دبیرخانه',
+		'persian_oa_user'    => 'کاربر دبیرخانه',
+		'editor'             => 'ویرایشگر',
+		'author'             => 'نویسنده',
+		'subscriber'         => 'مشترک',
+	]
+	: [
+		'persian_oa_manager' => 'مدیر دبیرخانه',
+		'persian_oa_staff'   => 'کارشناس دبیرخانه',
+		'persian_oa_user'    => 'کاربر دبیرخانه',
+		'subscriber'         => 'مشترک',
+	];
 ?>
 
 <div class="persian-oa-wrap">
@@ -51,9 +65,11 @@ $plugin_roles = [
 					تخصیص نقش دبیرخانه و جستجو
 				</p>
 			</div>
+			<?php if ( current_user_can( 'create_users' ) ) : ?>
 			<button class="persian-oa-btn persian-oa-btn-primary" onclick="location.href='<?php echo esc_js( esc_url( admin_url( 'user-new.php' ) ) ); ?>'">
 				➕ کاربر جدید
 			</button>
+			<?php endif; ?>
 		</div>
 	</div>
 
@@ -87,15 +103,24 @@ $plugin_roles = [
 								<?php echo esc_html( $user->user_email ); ?> • <?php echo esc_html( $user->user_login ); ?>
 							</div>
 						</div>
-						<select name="user_role[<?php echo esc_attr( (string) $user->ID ); ?>]" class="persian-oa-select" style="min-width:200px;">
-							<?php foreach ( $plugin_roles as $slug => $label ) : ?>
-								<option value="<?php echo esc_attr( $slug ); ?>" <?php selected( $current_role, $slug ); ?>><?php echo esc_html( $label ); ?></option>
-							<?php endforeach; ?>
-							<?php if ( ! isset( $plugin_roles[ $current_role ] ) ) : ?>
-								<option value="<?php echo esc_attr( $current_role ); ?>" selected><?php echo esc_html( $current_role ); ?></option>
-							<?php endif; ?>
-						</select>
-						<a href="<?php echo esc_url( get_edit_user_link( $user->ID ) ); ?>" class="persian-oa-btn persian-oa-btn-outline">ویرایش پروفایل</a>
+						<?php $locked_user = ! $is_wp_admin && ( user_can( $user, 'manage_options' ) || (int) $user->ID === $current_user_id ); ?>
+						<?php if ( $locked_user ) : ?>
+							<select class="persian-oa-select" style="min-width:200px;" disabled>
+								<option selected><?php echo esc_html( $current_role === 'administrator' ? 'مدیر وردپرس' : ( $plugin_roles[ $current_role ] ?? $current_role ) ); ?></option>
+							</select>
+						<?php else : ?>
+							<select name="user_role[<?php echo esc_attr( (string) $user->ID ); ?>]" class="persian-oa-select" style="min-width:200px;">
+								<?php foreach ( $plugin_roles as $slug => $label ) : ?>
+									<option value="<?php echo esc_attr( $slug ); ?>" <?php selected( $current_role, $slug ); ?>><?php echo esc_html( $label ); ?></option>
+								<?php endforeach; ?>
+								<?php if ( ! isset( $plugin_roles[ $current_role ] ) ) : ?>
+									<option value="<?php echo esc_attr( $current_role ); ?>" selected><?php echo esc_html( $current_role ); ?></option>
+								<?php endif; ?>
+							</select>
+						<?php endif; ?>
+						<?php if ( current_user_can( 'edit_user', $user->ID ) ) : ?>
+							<a href="<?php echo esc_url( get_edit_user_link( $user->ID ) ); ?>" class="persian-oa-btn persian-oa-btn-outline">ویرایش پروفایل</a>
+						<?php endif; ?>
 					</div>
 				</div>
 			<?php endforeach; ?>

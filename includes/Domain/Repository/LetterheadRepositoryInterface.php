@@ -25,11 +25,13 @@ interface LetterheadRepositoryInterface {
 
     public function findDefault(): ?Letterhead;
 
+    public function findDefaultForType( string $type ): ?Letterhead;
+
     public function save( Letterhead $letterhead ): int;
 
     public function update( Letterhead $letterhead ): bool;
 
     public function delete( int $id ): bool;
 
-    public function clearDefault(): void;
+    public function clearDefault( ?string $apply_to = null ): void;
 }

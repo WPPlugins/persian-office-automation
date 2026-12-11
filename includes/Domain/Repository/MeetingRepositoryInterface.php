@@ -40,6 +40,7 @@ interface MeetingRepositoryInterface {
     public function isParticipant( $meetingId, $userId );
     public function updateAttendance( $meetingId, $userId, $attendance );
     public function addParticipant($meetingId, $userId);
+    public function removeParticipant($meetingId, $userId);
     public function removeParticipants($meetingId);
     public function getParticipants($meetingId);
 }

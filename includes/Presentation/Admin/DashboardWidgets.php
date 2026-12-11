@@ -12,6 +12,8 @@ use PersianOfficeAutomation\Application\Services\CartableService;
 use PersianOfficeAutomation\Application\Services\ReportService;
 use PersianOfficeAutomation\Application\Services\NotificationService;
 use PersianOfficeAutomation\Common\JalaliDate;
+use PersianOfficeAutomation\Infrastructure\Repository\MeetingRepository;
+use PersianOfficeAutomation\Infrastructure\Repository\TaskRepository;
 
 if (!defined('ABSPATH')) {
     exit;
@@ -100,6 +102,10 @@ class DashboardWidgets {
      * Register all dashboard widgets
      */
     public function registerWidgets() {
+        if ( ! is_user_logged_in() ) {
+            return;
+        }
+
         wp_add_dashboard_widget(
             'persian_oa_cartable_widget',
             '📥 صندوق ورودی اتوماسیون',
@@ -110,25 +116,29 @@ class DashboardWidgets {
             'high'
         );
 
-        wp_add_dashboard_widget(
-            'persian_oa_meetings_widget',
-            '📅 جلسات آینده',
-            [$this, 'renderMeetingsWidget'],
-            null,
-            null,
-            'side',
-            'core'
-        );
+        if ( current_user_can( 'persian_oa_access_meetings' ) ) {
+            wp_add_dashboard_widget(
+                'persian_oa_meetings_widget',
+                '📅 جلسات آینده من',
+                [$this, 'renderMeetingsWidget'],
+                null,
+                null,
+                'side',
+                'core'
+            );
+        }
 
-        wp_add_dashboard_widget(
-            'persian_oa_tasks_widget',
-            '☑️ وظایف من',
-            [$this, 'renderTasksWidget'],
-            null,
-            null,
-            'side',
-            'core'
-        );
+        if ( current_user_can( 'persian_oa_access_tasks' ) ) {
+            wp_add_dashboard_widget(
+                'persian_oa_tasks_widget',
+                '☑️ وظایف من',
+                [$this, 'renderTasksWidget'],
+                null,
+                null,
+                'side',
+                'core'
+            );
+        }
 
         wp_add_dashboard_widget(
             'persian_oa_notifications_widget',
@@ -140,35 +150,43 @@ class DashboardWidgets {
             'default'
         );
 
-        wp_add_dashboard_widget(
-            'persian_oa_correspondence_stats_widget',
-            '📊 آمار مکاتبات',
-            [$this, 'renderCorrespondenceStatsWidget'],
-            null,
-            null,
-            'normal',
-            'high'
-        );
+        if ( current_user_can( 'persian_oa_view_letter' ) ) {
+            wp_add_dashboard_widget(
+                'persian_oa_correspondence_stats_widget',
+                '📊 آمار مکاتبات',
+                [$this, 'renderCorrespondenceStatsWidget'],
+                null,
+                null,
+                'normal',
+                'high'
+            );
 
-        wp_add_dashboard_widget(
-            'persian_oa_mini_chart_widget',
-            '📈 روند ماهانه نامه‌ها',
-            [$this, 'renderMiniChartWidget'],
-            null,
-            null,
-            'normal',
-            'core'
-        );
+            wp_add_dashboard_widget(
+                'persian_oa_mini_chart_widget',
+                '📈 روند ماهانه نامه‌ها',
+                [$this, 'renderMiniChartWidget'],
+                null,
+                null,
+                'normal',
+                'core'
+            );
+        }
 
-        wp_add_dashboard_widget(
-            'persian_oa_quick_actions_widget',
-            '⚡ اقدامات سریع',
-            [$this, 'renderQuickActionsWidget'],
-            null,
-            null,
-            'side',
-            'low'
-        );
+        if (
+            current_user_can( 'persian_oa_create_letter' )
+            || current_user_can( 'persian_oa_access_tasks' )
+            || current_user_can( 'persian_oa_access_meetings' )
+        ) {
+            wp_add_dashboard_widget(
+                'persian_oa_quick_actions_widget',
+                '⚡ اقدامات سریع',
+                [$this, 'renderQuickActionsWidget'],
+                null,
+                null,
+                'side',
+                'low'
+            );
+        }
     }
 
     /**
@@ -210,11 +228,13 @@ class DashboardWidgets {
     }
 
     /**
-     * Upcoming meetings widget
+     * Upcoming meetings widget (scoped to current user)
      */
     public function renderMeetingsWidget() {
+        $userId = get_current_user_id();
         try {
-            $meetings = $this->reportService->getUpcomingMeetings(5);
+            $repo     = new MeetingRepository();
+            $meetings = array_slice( $repo->findUpcoming( $userId ), 0, 5 );
         } catch (\Throwable $e) {
             $meetings = [];
         }
@@ -231,10 +251,14 @@ class DashboardWidgets {
                     <?php foreach ($meetings as $m): ?>
                     <li class="persian-oa-dw-list-item">
                         <div class="persian-oa-dw-list-item-main">
-                            <strong><?php echo esc_html($m['title'] ?? '-'); ?></strong>
-                            <span class="persian-oa-dw-meta"><?php echo esc_html($m['formatted_date'] ?? JalaliDate::toJalaliDateTime($m['meeting_date'] ?? '')); ?></span>
-                            <?php if (!empty($m['location'])): ?>
-                            <span class="persian-oa-dw-location">📍 <?php echo esc_html($m['location']); ?></span>
+                            <strong>
+                                <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-meetings&action=view&id=' . (int) $m->getId() ) ); ?>" style="text-decoration:none;color:inherit;">
+                                    <?php echo esc_html( $m->getTitle() ?: '-' ); ?>
+                                </a>
+                            </strong>
+                            <span class="persian-oa-dw-meta"><?php echo esc_html( JalaliDate::format( $m->getMeetingDate(), 'datetime' ) ); ?></span>
+                            <?php if ( $m->getLocation() ): ?>
+                            <span class="persian-oa-dw-location">📍 <?php echo esc_html( $m->getLocation() ); ?></span>
                             <?php endif; ?>
                         </div>
                     </li>
@@ -247,18 +271,31 @@ class DashboardWidgets {
     }
 
     /**
-     * My tasks widget
+     * My tasks widget (scoped to current user's assigned tasks)
      */
     public function renderTasksWidget() {
+        $userId = get_current_user_id();
+        $todo = 0;
+        $inProgress = 0;
+        $done = 0;
+        $total = 0;
         try {
-            $taskStats = $this->reportService->getTaskSummary();
+            $repo  = new TaskRepository();
+            $tasks = $repo->findByAssignee( $userId );
+            foreach ( $tasks as $task ) {
+                $status = (string) $task->getStatus();
+                $total++;
+                if ( $status === 'todo' ) {
+                    $todo++;
+                } elseif ( $status === 'in_progress' || $status === 'review' ) {
+                    $inProgress++;
+                } elseif ( $status === 'completed' || $status === 'done' ) {
+                    $done++;
+                }
+            }
         } catch (\Throwable $e) {
-            $taskStats = ['todo' => 0, 'in_progress' => 0, 'done' => 0, 'total' => 0];
+            // Leave zeroes on error
         }
-        $todo = $taskStats['todo'] ?? 0;
-        $inProgress = $taskStats['in_progress'] ?? 0;
-        $done = $taskStats['done'] ?? 0;
-        $total = $taskStats['total'] ?? 0;
         $tasksUrl = admin_url('admin.php?page=persian-oa-tasks');
         ?>
         <div class="persian-oa-dw persian-oa-dw-tasks">
@@ -296,7 +333,7 @@ class DashboardWidgets {
             $notifications = [];
             $unreadCount = 0;
         }
-        $cartableUrl = admin_url('admin.php?page=persian-oa-cartable-inbox');
+        $notificationsUrl = admin_url( 'admin.php?page=persian-oa-notifications' );
         ?>
         <div class="persian-oa-dw persian-oa-dw-notifications">
             <?php if (empty($notifications)): ?>
@@ -308,9 +345,7 @@ class DashboardWidgets {
                 <ul class="persian-oa-dw-notif-list">
                     <?php foreach ($notifications as $n): ?>
                     <li class="persian-oa-dw-notif-item">
-                        <?php
-                        $notifLink = !empty($n->link) ? (strpos($n->link, 'http') === 0 ? $n->link : admin_url($n->link)) : $cartableUrl;
-                        ?>
+                        <?php $notifLink = NotificationService::openUrl( (int) $n->id ); ?>
                         <a href="<?php echo esc_url($notifLink); ?>">
                             <strong><?php echo esc_html($n->title ?? ''); ?></strong>
                             <span class="persian-oa-dw-notif-meta"><?php echo esc_html(JalaliDate::timeAgo($n->created_at ?? '')); ?></span>
@@ -320,7 +355,7 @@ class DashboardWidgets {
                 </ul>
             <?php endif; ?>
             <?php if ($unreadCount > 0): ?>
-            <a href="<?php echo esc_url($cartableUrl); ?>" class="persian-oa-dw-link">مشاهده <?php echo esc_html(number_format($unreadCount)); ?> اعلان →</a>
+            <a href="<?php echo esc_url($notificationsUrl); ?>" class="persian-oa-dw-link">مشاهده <?php echo esc_html(number_format($unreadCount)); ?> اعلان →</a>
             <?php endif; ?>
         </div>
         <?php
@@ -402,22 +437,28 @@ class DashboardWidgets {
     public function renderQuickActionsWidget() {
         ?>
         <div class="persian-oa-dw persian-oa-dw-actions">
+            <?php if ( current_user_can( 'persian_oa_create_letter' ) ) : ?>
             <a href="<?php echo esc_url(admin_url('admin.php?page=persian-oa-incoming')); ?>" class="persian-oa-dw-action persian-oa-dw-action-primary">
                 <span class="dashicons dashicons-email-alt"></span>
                 ثبت نامه وارده
             </a>
-            <a href="<?php echo esc_url(admin_url('admin.php?page=persian-oa-outgoing')); ?>" class="persian-oa-dw-action persian-oa-dw-action-success">
+            <a href="<?php echo esc_url(admin_url('admin.php?page=persian-oa-outgoing&action=new')); ?>" class="persian-oa-dw-action persian-oa-dw-action-success">
                 <span class="dashicons dashicons-editor-break"></span>
                 ثبت نامه صادره
             </a>
+            <?php endif; ?>
+            <?php if ( current_user_can( 'persian_oa_access_tasks' ) ) : ?>
             <a href="<?php echo esc_url(admin_url('admin.php?page=persian-oa-tasks&action=new')); ?>" class="persian-oa-dw-action persian-oa-dw-action-info">
                 <span class="dashicons dashicons-yes-alt"></span>
                 ایجاد وظیفه
             </a>
+            <?php endif; ?>
+            <?php if ( current_user_can( 'persian_oa_access_meetings' ) ) : ?>
             <a href="<?php echo esc_url(admin_url('admin.php?page=persian-oa-meetings&action=new')); ?>" class="persian-oa-dw-action persian-oa-dw-action-warning">
                 <span class="dashicons dashicons-calendar-alt"></span>
                 ثبت جلسه
             </a>
+            <?php endif; ?>
         </div>
         <?php
     }

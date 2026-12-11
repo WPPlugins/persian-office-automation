@@ -281,6 +281,7 @@ class InternalLetterController {
         $result = $letter_id ? $this->service->updateInternalDraft( $letter_id, $dto ) : $this->service->createInternalLetter( $dto );
 
         if ( empty( $result['success'] ) ) {
+            AttachmentUploadService::deleteStoredFiles( $upload['attachments'] );
             $errors_escaped = array_map( 'esc_html', (array) ( $result['errors'] ?? [] ) );
             wp_die( esc_html( 'خطا: ' . implode( ', ', $errors_escaped ) ) );
         }

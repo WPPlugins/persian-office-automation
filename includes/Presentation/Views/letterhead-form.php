@@ -44,6 +44,12 @@ $v_lh_id      = $is_edit ? $letterhead->getId() : 0;
         </div>
     </div>
 
+    <?php if ( ! empty( $error_message ) ) : ?>
+    <div class="persian-oa-alert persian-oa-alert-danger" style="margin-top: 16px;">
+        <?php echo esc_html( $error_message ); ?>
+    </div>
+    <?php endif; ?>
+
     <div style="display: grid; grid-template-columns: 1fr 400px; gap: 24px; margin-top: 24px; align-items: start;">
 
         <!-- Form -->
@@ -129,12 +135,12 @@ $v_lh_id      = $is_edit ? $letterhead->getId() : 0;
                                     <?php endif; ?>
                                 </div>
                                 <div>
-                                    <input type="file" name="lh_logo" id="lh_logo" accept="image/*"
+                                    <input type="file" name="lh_logo" id="lh_logo" accept="image/jpeg,image/png,image/gif,image/webp"
                                            style="display:none;" onchange="handleLhLogoPreview(this)">
                                     <label for="lh_logo" class="persian-oa-btn persian-oa-btn-outline" style="cursor:pointer; display:inline-block;">
                                         📷 انتخاب لوگو
                                     </label>
-                                    <p class="persian-oa-hint">JPG, PNG, SVG — حداکثر 2 مگابایت</p>
+                                    <p class="persian-oa-hint">JPG, PNG, WebP, GIF — حداکثر ۲ مگابایت</p>
                                 </div>
                             </div>
                         </div>
@@ -195,7 +201,7 @@ $v_lh_id      = $is_edit ? $letterhead->getId() : 0;
                 <div style="padding: 24px;">
                     <div id="lh_live_preview" style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; font-size: 13px; min-height: 200px;">
                         <!-- Preview header -->
-                        <div id="prev_header" style="display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 10px; border-bottom: 2px solid <?php echo esc_attr( $v_color ); ?>;" id="prev_header_wrap">
+                        <div id="prev_header" style="display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 10px; border-bottom: 2px solid <?php echo esc_attr( $v_color ); ?>;">
                             <div id="prev_right" style="display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100px;">
                                 <div id="prev_logo_wrap" style="<?php echo $v_show_logo && $v_logo_url ? '' : 'display:none;'; ?>">
                                     <img id="prev_logo" src="<?php echo esc_url( $v_logo_url ); ?>" alt="" style="max-width: 36px; max-height: 36px; object-fit: contain;">
@@ -228,10 +234,6 @@ $v_lh_id      = $is_edit ? $letterhead->getId() : 0;
 </div>
 
 <?php
-wp_add_inline_style( 'persian-oa-admin', '
-.persian-oa-hint { font-size: 12px; color: var(--persian-oa-gray-400); margin-top: 4px; }
-' );
-
 wp_add_inline_script( 'persian-oa-admin', "
 function updatePreview() {
     var orgName   = document.getElementById('lh_org_name').value || '" . esc_js( get_bloginfo( 'name' ) ) . "';
@@ -250,9 +252,10 @@ function updatePreview() {
 
     document.getElementById('prev_basmala').style.display     = showBas  ? '' : 'none';
     document.getElementById('prev_footer_wrap').style.display = showFoot ? '' : 'none';
-    if (!showLogo) {
-        document.getElementById('prev_logo_wrap').style.display = 'none';
-    }
+
+    var prevLogo = document.getElementById('prev_logo');
+    var hasLogo  = !!(prevLogo && prevLogo.getAttribute('src'));
+    document.getElementById('prev_logo_wrap').style.display = (showLogo && hasLogo) ? '' : 'none';
 
     document.getElementById('prev_header').style.borderBottomColor = color;
     document.getElementById('prev_footer_wrap').style.borderTopColor = color;
@@ -262,13 +265,15 @@ function handleLhLogoPreview(input) {
     if (input.files && input.files[0]) {
         var reader = new FileReader();
         reader.onload = function(e) {
+            document.getElementById('lh_logo_remove').value = '0';
             var wrap = document.getElementById('lh_logo_preview_wrap');
             wrap.innerHTML = '<div style=\"position:relative;display:inline-block;\">' +
                 '<img id=\"lh_logo_preview_img\" src=\"' + e.target.result + '\" alt=\"لوگو\" style=\"width:64px;height:64px;object-fit:contain;border:2px solid #ddd;border-radius:8px;padding:4px;background:#fff;\">' +
                 '<button type=\"button\" onclick=\"removeLhLogo()\" style=\"position:absolute;top:-8px;right:-8px;background:#dc2626;color:white;border:none;border-radius:50%;width:22px;height:22px;cursor:pointer;font-size:13px;line-height:1;\">×</button>' +
                 '</div>';
-            document.getElementById('prev_logo').src = e.target.result;
-            document.getElementById('prev_logo_wrap').style.display = '';
+            var prevLogo = document.getElementById('prev_logo');
+            prevLogo.setAttribute('src', e.target.result);
+            document.getElementById('prev_logo_wrap').style.display = document.getElementById('lh_show_logo').checked ? '' : 'none';
         };
         reader.readAsDataURL(input.files[0]);
     }
@@ -276,8 +281,11 @@ function handleLhLogoPreview(input) {
 
 function removeLhLogo() {
     document.getElementById('lh_logo_remove').value = '1';
-    document.getElementById('lh_logo_attachment_id').value = '0';
+    var fileInput = document.getElementById('lh_logo');
+    if (fileInput) { fileInput.value = ''; }
     document.getElementById('lh_logo_preview_wrap').innerHTML = '<div id=\"lh_logo_placeholder\" style=\"width:64px;height:64px;background:#f3f4f6;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:28px;\">🏛️</div>';
+    var prevLogo = document.getElementById('prev_logo');
+    if (prevLogo) { prevLogo.removeAttribute('src'); }
     document.getElementById('prev_logo_wrap').style.display = 'none';
 }
 " );

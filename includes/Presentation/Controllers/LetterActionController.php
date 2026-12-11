@@ -8,9 +8,17 @@
 
 namespace PersianOfficeAutomation\Presentation\Controllers;
 
+use PersianOfficeAutomation\Application\DTO\OutgoingLetterDTO;
 use PersianOfficeAutomation\Application\Services\CorrespondenceService;
 use PersianOfficeAutomation\Application\Services\LetterAccessService;
+use PersianOfficeAutomation\Application\Services\NotificationService;
+use PersianOfficeAutomation\Common\Constants;
+use PersianOfficeAutomation\Common\JalaliDate;
+use PersianOfficeAutomation\Common\SettingsHelper;
+use PersianOfficeAutomation\Common\UIHelper;
+use PersianOfficeAutomation\Common\UserDirectory;
 use PersianOfficeAutomation\Infrastructure\Repository\CorrespondenceRepository;
+use PersianOfficeAutomation\Infrastructure\Repository\LetterheadRepository;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -37,8 +45,12 @@ class LetterActionController {
 		return wp_nonce_url( admin_url( 'admin-post.php?action=persian_oa_delete_letter_attachment&id=' . $attachmentId ), 'persian_oa_delete_attachment_' . $attachmentId );
 	}
 
-	public static function exportUrl( int $letterId ): string {
-		return wp_nonce_url( admin_url( 'admin-post.php?action=persian_oa_letter_export&id=' . $letterId ), 'persian_oa_letter_export_' . $letterId );
+	public static function exportUrl( int $letterId, int $letterheadId = 0 ): string {
+		$url = admin_url( 'admin-post.php?action=persian_oa_letter_export&id=' . $letterId );
+		if ( $letterheadId > 0 ) {
+			$url = add_query_arg( 'letterhead_id', $letterheadId, $url );
+		}
+		return wp_nonce_url( $url, 'persian_oa_letter_export_' . $letterId );
 	}
 
 	private static function listPage( string $type ): string {
@@ -162,7 +174,7 @@ class LetterActionController {
 	}
 
 	/**
-	 * Printable official copy. The browser save-as-PDF dialog is the PDF export.
+	 * Printable official copy with letterhead support. The browser Save-as-PDF dialog produces the PDF export.
 	 */
 	public function handleExport(): void {
 		$id = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Verified below.
@@ -174,19 +186,107 @@ class LetterActionController {
 			wp_die( 'شما مجوز مشاهده این نامه را ندارید.', '', [ 'response' => 403 ] );
 		}
 
-		$org = \PersianOfficeAutomation\Common\SettingsHelper::getOrgName();
+		$letter_type = (string) $letter->getType();
+		if ( ! in_array( $letter_type, [ 'incoming', 'outgoing', 'internal' ], true ) ) {
+			$letter_type = 'incoming';
+		}
+
+		$lh_repo     = new LetterheadRepository();
+		$letterheads = $lh_repo->findByApplyTo( $letter_type );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce verified above.
+		$requested_lh_raw = isset( $_GET['letterhead_id'] ) ? sanitize_key( wp_unslash( $_GET['letterhead_id'] ) ) : null;
+		$selected_lh      = null;
+
+		if ( $requested_lh_raw === 'none' || $requested_lh_raw === '0' ) {
+			$selected_lh = null;
+		} elseif ( $requested_lh_raw !== null && $requested_lh_raw !== '' ) {
+			$requested_lh_id = absint( $requested_lh_raw );
+			foreach ( $letterheads as $candidate ) {
+				if ( (int) $candidate->getId() === $requested_lh_id ) {
+					$selected_lh = $candidate;
+					break;
+				}
+			}
+			if ( ! $selected_lh && ! empty( $letterheads ) ) {
+				$selected_lh = $letterheads[0];
+			}
+		} elseif ( ! empty( $letterheads ) ) {
+			$selected_lh = $letterheads[0];
+		}
+
+		$letter_date_raw = $letter->getLetterDate();
+		if ( empty( $letter_date_raw ) || $letter_date_raw === '0000-00-00' || $letter_date_raw === '0000-00-00 00:00:00' ) {
+			$letter_date_raw = $letter->getCreatedAt();
+		}
+
+		$attachments = $this->service->getAttachments( $id );
+		$cc_ids      = $this->service->getCcRecipientIds( $id );
+		$cc_names    = [];
+		foreach ( $cc_ids as $uid ) {
+			$name = UserDirectory::displayName( (int) $uid );
+			if ( $name !== '' ) {
+				$cc_names[] = $name;
+			}
+		}
+
+		$primary_recipient_name = $letter->getPrimaryRecipient() ? UserDirectory::displayName( (int) $letter->getPrimaryRecipient() ) : '';
+		$creator_name           = $letter->getCreatedBy() ? UserDirectory::displayName( (int) $letter->getCreatedBy() ) : '';
+
+		$sender_display    = '';
+		$recipient_display = '';
+		$signer_name       = '';
+		$signer_signature  = '';
+		$delivery_label    = '';
+
+		if ( $letter_type === 'incoming' ) {
+			$sender_parts   = array_filter( [ (string) $letter->getSender(), (string) $letter->getSenderDepartment() ] );
+			$sender_display = implode( ' — ', $sender_parts );
+			$recipient_display = $primary_recipient_name;
+		} elseif ( $letter_type === 'outgoing' ) {
+			$recipient_display = (string) $letter->getRecipient();
+			$signer_name       = $primary_recipient_name;
+			$signer_signature  = $letter->getPrimaryRecipient() ? NotificationService::userSignature( (int) $letter->getPrimaryRecipient() ) : '';
+			$delivery_label    = OutgoingLetterDTO::DELIVERY_METHODS[ (string) $letter->getDeliveryMethod() ] ?? '';
+		} else {
+			$sender_display    = $creator_name;
+			$recipient_display = $primary_recipient_name;
+			$signer_name       = $creator_name;
+			$signer_signature  = $letter->getCreatedBy() ? NotificationService::userSignature( (int) $letter->getCreatedBy() ) : '';
+		}
+
+		$type_labels = [
+			'incoming' => 'نامه وارده',
+			'outgoing' => 'نامه صادره',
+			'internal' => 'مکاتبه داخلی',
+		];
+
+		$export_data = [
+			'letter'                => $letter,
+			'letter_type'           => $letter_type,
+			'type_label'            => $type_labels[ $letter_type ] ?? 'نامه',
+			'letter_number'         => JalaliDate::convertNumbers( (string) $letter->getNumber() ),
+			'letter_date'           => JalaliDate::format( $letter_date_raw, 'date' ),
+			'reference_number'      => $letter->getReferenceNumber() ? JalaliDate::convertNumbers( (string) $letter->getReferenceNumber() ) : '',
+			'confidentiality_label' => Constants::CONFIDENTIALITY_LEVELS[ (string) $letter->getConfidentiality() ] ?? 'عادی',
+			'priority_label'        => UIHelper::priorityLabel( $letter->getPriority() ),
+			'sender_display'        => $sender_display,
+			'recipient_display'     => $recipient_display,
+			'signer_name'           => $signer_name,
+			'signer_signature'      => $signer_signature,
+			'delivery_label'        => $delivery_label,
+			'cc_names'              => $cc_names,
+			'attachments'           => $attachments,
+			'body_raw'              => (string) ( $letter->getContent() ?: $letter->getDescription() ),
+			'org_fallback'          => SettingsHelper::getOrgName(),
+			'letterheads'           => $letterheads,
+			'selected_lh'           => $selected_lh,
+			'vazirmatn_css_url'     => PERSIAN_OA_ASSETS_URL . 'fonts/vazirmatn/style.css',
+		];
+
 		nocache_headers();
 		header( 'Content-Type: text/html; charset=UTF-8' );
-		echo '<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>';
-		echo esc_html( $letter->getNumber() . ' — ' . $letter->getSubject() );
-		echo '</title><style>body{font-family:Tahoma,sans-serif;margin:40px;color:#111}h1{font-size:18px} .meta{display:flex;gap:24px;flex-wrap:wrap;margin:16px 0;font-size:14px} .body{line-height:2;margin-top:24px} @media print {.no-print{display:none}}</style></head><body>';
-		echo '<button class="no-print" onclick="window.print()">ذخیره PDF / چاپ</button>';
-		echo '<h1>' . esc_html( $org ) . '</h1>';
-		echo '<div class="meta"><span>شماره: ' . esc_html( $letter->getNumber() ) . '</span>';
-		echo '<span>موضوع: ' . esc_html( $letter->getSubject() ) . '</span>';
-		echo '<span>محرمانگی: ' . esc_html( (string) $letter->getConfidentiality() ) . '</span></div>';
-		echo '<div class="body">' . wp_kses_post( wpautop( (string) $letter->getContent() ) ) . '</div>';
-		echo '</body></html>';
+		require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/letter-export.php';
 		exit;
 	}
 }

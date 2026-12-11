@@ -90,6 +90,9 @@
             }, observerOptions);
 
             document.querySelectorAll('.persian-oa-card, .persian-oa-stat-card').forEach(function(card) {
+                if (card.classList.contains('persian-oa-paper')) {
+                    return;
+                }
                 card.style.opacity = '0';
                 card.style.transform = 'translateY(30px)';
                 card.style.transition = 'all 0.6s cubic-bezier(0.16, 1, 0.3, 1)';
@@ -197,7 +200,7 @@
         }
     }
     // --- Settings Page Logic ---
-    if ($('#persian-oa-icon-preview').length) {
+    if ($('#persian_oa_icon_preview').length) {
         window.handleIconPreview = function(input) {
             if (input.files && input.files[0]) {
                 var reader = new FileReader();
@@ -421,41 +424,58 @@
 
         window.refreshWorkflowList = function() {
             const tbody = document.getElementById('workflow-list-body');
+            const table = document.getElementById('workflow-list-table');
+            const emptyState = document.getElementById('workflow-empty-state');
+            if (!tbody) {
+                return;
+            }
             tbody.innerHTML = '';
+
+            if (emptyState) {
+                emptyState.style.display = currentWorkflows.length === 0 ? '' : 'none';
+            }
+            if (table) {
+                table.style.display = currentWorkflows.length === 0 ? 'none' : '';
+            }
+
+            const escHtml = function (text) {
+                return String(text || '').replace(/[&<>"']/g, function (ch) {
+                    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+                });
+            };
             
             currentWorkflows.forEach(wf => {
                 const status = wf.is_active ? 
                     '<span class="persian-oa-badge persian-oa-badge-success">فعال</span>' : 
                     '<span class="persian-oa-badge persian-oa-badge-danger">غیرفعال</span>';
-                
-                // Note: Using a template string with onclick passing object can be tricky with quotes.
-                // Best to store data in a map or use data attributes.
-                // But for now recreating exactly what was there.
-                // We need to be careful with JSON.stringify inside the onclick attribute.
-                // A safer way is to use data-id and attach event listener, or escape properly.
-                // Since this is admin trusted area, basic escaping is ok, but single quotes in JSON will break it.
-                // Let's use a global map or simply fetch from currentWorkflows by ID.
+                const safeId = escHtml(wf.id);
+                const safeName = escHtml(wf.name);
+                const stepsCount = Array.isArray(wf.steps) ? wf.steps.length : 0;
+                const safeSla = parseInt(wf.sla, 10) || 24;
                 
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
-                    <td style="padding: 15px;"><strong>${wf.name}</strong></td>
-                    <td style="padding: 15px;"><code>${wf.id}</code></td>
-                    <td style="padding: 15px;">${wf.steps.length} مرحله</td>
-                    <td style="padding: 15px;">${wf.sla}</td>
+                    <td style="padding: 15px;"><strong>${safeName}</strong></td>
+                    <td style="padding: 15px;"><code>${safeId}</code></td>
+                    <td style="padding: 15px;">${stepsCount} مرحله</td>
+                    <td style="padding: 15px;">${safeSla}</td>
                     <td style="padding: 15px;">${status}</td>
                     <td style="padding: 15px; text-align: left;">
-                        <button type="button" class="button edit-wf-btn" data-id="${wf.id}">ویرایش</button>
-                        <button type="button" class="button button-link-delete" onclick="deleteWorkflow('${wf.id}')">حذف</button>
+                        <button type="button" class="button edit-wf-btn" data-id="${safeId}">ویرایش</button>
+                        <button type="button" class="button button-link-delete delete-wf-btn" data-id="${safeId}">حذف</button>
                     </td>
                 `;
                 tbody.appendChild(tr);
             });
             
-            // Re-attach listeners for edit buttons
-            $('.edit-wf-btn').click(function() {
-                const id = $(this).data('id');
-                const wf = currentWorkflows.find(w => w.id === id);
+            // Re-attach listeners for edit & delete buttons
+            $('.edit-wf-btn').off('click').on('click', function() {
+                const id = String($(this).data('id'));
+                const wf = currentWorkflows.find(w => String(w.id) === id);
                 if (wf) editWorkflow(wf);
+            });
+            $('.delete-wf-btn').off('click').on('click', function() {
+                deleteWorkflow(String($(this).data('id')));
             });
         };
 
@@ -505,7 +525,10 @@ window.toggleLetterheadMode = function( paperId, toggleBtnId ) {
             btn.classList.remove( 'persian-oa-btn-outline' );
         }
         if ( header ) { header.style.display = 'flex'; }
-        if ( footer ) { footer.style.display = 'block'; }
+        if ( footer ) {
+            var shouldShowFooter = footer.getAttribute( 'data-show-footer' ) !== '0';
+            footer.style.display = shouldShowFooter ? 'block' : 'none';
+        }
     } else {
         if ( btn ) {
             btn.innerHTML = '📝 سربرگ';
@@ -526,40 +549,67 @@ window.switchLetterhead = function( lhId, paperId ) {
     if ( ! lh ) { return; }
 
     paperId = paperId || 'persian-oa-paper-content';
+    var paper  = document.getElementById( paperId );
     var header = document.getElementById( paperId + '-lh-header' );
     var footer = document.getElementById( paperId + '-lh-footer' );
     if ( ! header ) { return; }
 
     // Update logo
     var logoImg = header.querySelector( '.persian-oa-lh-logo' );
-    if ( lh.show_logo && lh.logo_url ) {
-        if ( logoImg ) {
-            logoImg.src = lh.logo_url;
+    if ( logoImg ) {
+        if ( lh.show_logo && lh.logo_url ) {
+            logoImg.setAttribute( 'src', lh.logo_url );
             logoImg.style.display = '';
+        } else {
+            logoImg.removeAttribute( 'src' );
+            logoImg.style.display = 'none';
         }
-    } else if ( logoImg ) {
-        logoImg.style.display = 'none';
     }
 
     // Update text fields
     var orgNameEl = header.querySelector( '.persian-oa-lh-org-name' );
-    if ( orgNameEl ) { orgNameEl.textContent = lh.org_name; }
-    var orgSubEl  = header.querySelector( '.persian-oa-lh-org-subtitle' );
-    if ( orgSubEl ) { orgSubEl.textContent = lh.org_sub; orgSubEl.style.display = lh.org_sub ? '' : 'none'; }
+    if ( orgNameEl ) { orgNameEl.textContent = lh.org_name || ''; }
+
+    var orgSubEl = header.querySelector( '.persian-oa-lh-org-subtitle' );
+    if ( orgSubEl ) {
+        orgSubEl.textContent = lh.org_sub || '';
+        orgSubEl.style.display = lh.org_sub ? '' : 'none';
+    }
+
     var basmalaEl = header.querySelector( '.persian-oa-lh-basmala' );
-    if ( basmalaEl ) { basmalaEl.textContent = lh.basmala; basmalaEl.closest( '.persian-oa-lh-center' ).style.display = lh.show_basmala ? '' : 'none'; }
+    if ( basmalaEl ) {
+        basmalaEl.textContent = lh.basmala || '';
+        var centerWrap = basmalaEl.closest( '.persian-oa-lh-center' );
+        if ( centerWrap ) {
+            centerWrap.style.display = lh.show_basmala ? '' : 'none';
+        }
+    }
 
     // Update colors
+    var color = lh.color || '#000000';
     var divider = header.querySelector( '.persian-oa-lh-divider' );
-    if ( divider ) { divider.style.borderColor = lh.color; }
-    if ( footer )  { footer.style.borderTopColor = lh.color; }
+    if ( divider ) { divider.style.borderColor = color; }
 
     // Update footer
     if ( footer ) {
+        footer.style.borderTopColor = color;
+        footer.setAttribute( 'data-show-footer', lh.show_footer ? '1' : '0' );
         var footerTxt = footer.querySelector( '.persian-oa-lh-footer-content' );
-        if ( footerTxt ) { footerTxt.textContent = lh.footer_text; }
-        footer.style.display = ( lh.show_footer && document.getElementById( paperId ).classList.contains( 'persian-oa-letterhead-mode' ) ) ? 'block' : 'none';
+        if ( footerTxt ) { footerTxt.textContent = lh.footer_text || ''; }
+        var isActive = paper && paper.classList.contains( 'persian-oa-letterhead-mode' );
+        footer.style.display = ( lh.show_footer && isActive ) ? 'block' : 'none';
     }
+
+    // Sync official export / PDF link with the selected letterhead
+    document.querySelectorAll( '[data-persian-oa-export-link]' ).forEach( function( link ) {
+        try {
+            var url = new URL( link.href, window.location.origin );
+            url.searchParams.set( 'letterhead_id', String( lhId ) );
+            link.href = url.toString();
+        } catch ( err ) {
+            // Ignore malformed URLs
+        }
+    } );
 };
 
 // ===== Add CSS animations

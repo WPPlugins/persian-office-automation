@@ -104,14 +104,16 @@ class MeetingRepository implements MeetingRepositoryInterface {
 
     public function findUpcoming($userId) {
         global $wpdb;
+        $now     = current_time( 'mysql' );
         $results = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT DISTINCT m.* FROM {$this->table} m
                  LEFT JOIN {$this->participantsTable} p ON p.meeting_id = m.id
-                 WHERE (m.organizer_id = %d OR p.user_id = %d) AND m.meeting_date >= NOW()
+                 WHERE (m.organizer_id = %d OR p.user_id = %d) AND m.meeting_date >= %s
                  ORDER BY m.meeting_date ASC LIMIT 20",
                 $userId,
-                $userId
+                $userId,
+                $now
             ),
             ARRAY_A
         );
@@ -209,7 +211,22 @@ class MeetingRepository implements MeetingRepositoryInterface {
     }
 
     /**
-     * Remove all participants for a meeting (used before update or delete)
+     * Remove a single participant from a meeting (preserving other participants' attendance).
+     */
+    public function removeParticipant( $meetingId, $userId ) {
+        global $wpdb;
+        $wpdb->delete(
+            $this->participantsTable,
+            [
+                'meeting_id' => (int) $meetingId,
+                'user_id'    => (int) $userId,
+            ],
+            [ '%d', '%d' ]
+        );
+    }
+
+    /**
+     * Remove all participants for a meeting (used before delete)
      */
     public function removeParticipants($meetingId) {
         global $wpdb;

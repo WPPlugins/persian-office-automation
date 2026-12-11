@@ -116,7 +116,7 @@ $lh_toggle_btn_id = 'persian-oa-outgoing-lh-toggle';
                 <a href="<?php echo esc_url(admin_url('admin.php?page=persian-oa-outgoing')); ?>" class="persian-oa-btn persian-oa-btn-outline">
                     ← بازگشت
                 </a>
-                <a class="persian-oa-btn persian-oa-btn-outline" target="_blank" rel="noopener" href="<?php echo esc_url( LetterActionController::exportUrl( (int) $letter->getId() ) ); ?>">خروجی رسمی</a>
+                <a class="persian-oa-btn persian-oa-btn-outline" data-persian-oa-export-link="1" target="_blank" rel="noopener" href="<?php echo esc_url( LetterActionController::exportUrl( (int) $letter->getId() ) ); ?>">📄 خروجی رسمی / PDF</a>
                 <button class="persian-oa-btn persian-oa-btn-outline" onclick="window.print()">
                     🖨️ چاپ
                 </button>
@@ -124,16 +124,16 @@ $lh_toggle_btn_id = 'persian-oa-outgoing-lh-toggle';
         </div>
     </div>
 
-    <div class="persian-oa-view-container">
-        <div class="persian-oa-card" id="persian-oa-outgoing-paper" style="position: relative;">
+    <div class="persian-oa-view-container persian-oa-outgoing-view-container">
+        <div class="persian-oa-paper" id="persian-oa-outgoing-paper" style="position: relative;">
             <?php require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/partials/letterhead-header.php'; ?>
-            <div style="padding: 32px;">
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 24px; padding-bottom: 24px; border-bottom: 2px solid var(--persian-oa-gray-200);">
-                    <div>
+            <div class="persian-oa-outgoing-paper-inner">
+                <div class="persian-oa-outgoing-meta-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 24px; padding-bottom: 24px; border-bottom: 2px solid var(--persian-oa-gray-200);">
+                    <div class="persian-oa-lh-dup-meta">
                         <div style="font-size: 12px; color: var(--persian-oa-gray-500); margin-bottom: 4px;">شماره نامه</div>
                         <strong style="font-size: 18px; color: var(--persian-oa-primary);"><?php echo esc_html(JalaliDate::convertNumbers($letter->getNumber())); ?></strong>
                     </div>
-                    <div>
+                    <div class="persian-oa-lh-dup-meta">
                         <div style="font-size: 12px; color: var(--persian-oa-gray-500); margin-bottom: 4px;">تاریخ</div>
                         <strong><?php echo esc_html(JalaliDate::format($letterDate, 'date')); ?></strong>
                     </div>
@@ -180,7 +180,7 @@ $lh_toggle_btn_id = 'persian-oa-outgoing-lh-toggle';
                 </div>
 
                 <?php if ( $can_approve ) : ?>
-                <div style="margin-bottom:24px;padding:20px;border:2px solid #f59e0b;border-radius:12px;background:#fffbeb;">
+                <div class="persian-oa-no-print" style="margin-bottom:24px;padding:20px;border:2px solid #f59e0b;border-radius:12px;background:#fffbeb;">
                     <h3 style="margin:0 0 12px;">✍️ تأیید و امضای نامه</h3>
                     <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
                         <input type="hidden" name="action" value="persian_oa_outgoing_decision">
@@ -213,7 +213,7 @@ $lh_toggle_btn_id = 'persian-oa-outgoing-lh-toggle';
                 </div>
 
                 <?php if (!empty($letter->getNotes())) { ?>
-                <div style="padding: 16px; background: #fef3c7; border-radius: 8px; border-right: 4px solid #f59e0b;">
+                <div class="persian-oa-no-print" style="padding: 16px; background: #fef3c7; border-radius: 8px; border-right: 4px solid #f59e0b;">
                     <div style="font-size: 12px; color: #92400e; margin-bottom: 8px;">📝 یادداشت‌های داخلی</div>
                     <div><?php echo wp_kses_post(nl2br(esc_html($letter->getNotes()))); ?></div>
                 </div>
@@ -238,22 +238,14 @@ $lh_toggle_btn_id = 'persian-oa-outgoing-lh-toggle';
                 </div>
                 <?php } ?>
             </div>
-            <!-- Letterhead Footer rendered by partials/letterhead-header.php above -->
+            <?php require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/partials/letterhead-footer.php'; ?>
         </div>
-        <?php
-        $view_page = $view_page ?? 'persian-oa-outgoing';
-        require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/partials/letter-comments.php';
-        require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/partials/referral-panel.php';
-        ?>
+        <div class="persian-oa-sidebar persian-oa-letter-extras">
+            <?php
+            $view_page = $view_page ?? 'persian-oa-outgoing';
+            require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/partials/letter-comments.php';
+            require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/partials/referral-panel.php';
+            ?>
+        </div>
     </div>
 </div>
-<?php
-wp_add_inline_style( 'persian-oa-admin', '
-#persian-oa-outgoing-paper.persian-oa-letterhead-mode { padding-top: 20px; }
-#persian-oa-outgoing-paper .persian-oa-letterhead-header { flex-wrap: wrap; gap: 8px; }
-@media print {
-    #persian-oa-outgoing-paper .persian-oa-letterhead-header { display: flex !important; }
-    #persian-oa-outgoing-paper .persian-oa-letterhead-footer { display: block !important; }
-}
-' );
-?>

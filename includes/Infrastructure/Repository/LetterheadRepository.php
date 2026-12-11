@@ -40,7 +40,11 @@ class LetterheadRepository implements LetterheadRepositoryInterface {
     public function findByApplyTo( string $apply_to ): array {
         global $wpdb;
         $rows = $wpdb->get_results(
-            $wpdb->prepare( "SELECT * FROM {$this->table} WHERE apply_to = %s OR apply_to = 'all' ORDER BY is_default DESC, id ASC", $apply_to ),
+            $wpdb->prepare(
+                "SELECT * FROM {$this->table} WHERE apply_to = %s OR apply_to = 'all' ORDER BY is_default DESC, (apply_to = %s) DESC, id ASC",
+                $apply_to,
+                $apply_to
+            ),
             ARRAY_A
         );
         return array_map( fn( $r ) => new Letterhead( $r ), $rows ?: [] );
@@ -50,6 +54,11 @@ class LetterheadRepository implements LetterheadRepositoryInterface {
         global $wpdb;
         $row = $wpdb->get_row( "SELECT * FROM {$this->table} WHERE is_default = 1 LIMIT 1", ARRAY_A );
         return $row ? new Letterhead( $row ) : null;
+    }
+
+    public function findDefaultForType( string $type ): ?Letterhead {
+        $list = $this->findByApplyTo( $type );
+        return ! empty( $list ) ? $list[0] : null;
     }
 
     public function save( Letterhead $letterhead ): int {
@@ -73,9 +82,13 @@ class LetterheadRepository implements LetterheadRepositoryInterface {
         return (bool) $wpdb->delete( $this->table, [ 'id' => $id ] );
     }
 
-    public function clearDefault(): void {
+    public function clearDefault( ?string $apply_to = null ): void {
         global $wpdb;
-        $wpdb->update( $this->table, [ 'is_default' => 0 ], [ 'is_default' => 1 ] );
+        $where = [ 'is_default' => 1 ];
+        if ( $apply_to !== null && $apply_to !== '' ) {
+            $where['apply_to'] = $apply_to;
+        }
+        $wpdb->update( $this->table, [ 'is_default' => 0 ], $where );
     }
 }
 // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter

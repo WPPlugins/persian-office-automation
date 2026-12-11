@@ -58,7 +58,9 @@ class AttachmentUploadService {
 			}
 			$stored = self::storeOne( $file, $context );
 			if ( isset( $stored['error'] ) ) {
-				$result['error'] = $stored['error'];
+				self::deleteStoredFiles( $result['attachments'] );
+				$result['attachments'] = [];
+				$result['error']       = $stored['error'];
 				return $result;
 			}
 			$result['attachments'][] = $stored;
@@ -146,6 +148,19 @@ class AttachmentUploadService {
 		$safe = ( new ProtectedUploadService() )->resolve_safe_path( $path );
 		if ( $safe !== '' && is_file( $safe ) ) {
 			wp_delete_file( $safe );
+		}
+	}
+
+	/**
+	 * Remove a batch of stored attachment arrays returned by fromRequest().
+	 *
+	 * @param array<int, array<string, mixed>> $attachments Stored attachment payloads.
+	 */
+	public static function deleteStoredFiles( array $attachments ): void {
+		foreach ( $attachments as $item ) {
+			if ( is_array( $item ) && ! empty( $item['path'] ) ) {
+				self::deleteStoredFile( (string) $item['path'] );
+			}
 		}
 	}
 }

@@ -61,6 +61,7 @@ class OutgoingLetterController {
             'subject' => isset($_POST['subject']) ? sanitize_text_field(wp_unslash($_POST['subject'])) : '',
             'content' => isset($_POST['content']) ? wp_kses_post(wp_unslash($_POST['content'])) : '',
             'priority' => isset($_POST['priority']) ? sanitize_text_field(wp_unslash($_POST['priority'])) : 'normal',
+            'confidentiality' => isset($_POST['confidentiality']) ? sanitize_key(wp_unslash($_POST['confidentiality'])) : 'normal',
             'notes' => isset($_POST['notes']) ? sanitize_textarea_field(wp_unslash($_POST['notes'])) : '',
             'reference_number' => isset( $_POST['reference_number'] ) ? sanitize_text_field( wp_unslash( $_POST['reference_number'] ) ) : '',
             'cc_recipients' => isset( $_POST['cc_recipients'] ) && is_array( $_POST['cc_recipients'] ) ? UserDirectory::filterOfficeIds( wp_unslash( $_POST['cc_recipients'] ) ) : [], // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- IDs cast in filterOfficeIds().
@@ -74,6 +75,7 @@ class OutgoingLetterController {
 
         $result = $letter_id ? $this->service->updateOutgoingLetter( $dto ) : $this->service->createOutgoingLetter( $dto );
         if ( empty( $result['success'] ) ) {
+            AttachmentUploadService::deleteStoredFiles( $upload['attachments'] );
             $this->redirectWithErrors( $letter_id, (array) ( $result['errors'] ?? [] ) );
         }
 

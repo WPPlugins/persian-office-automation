@@ -24,8 +24,8 @@ class MeetingController {
      * Handle create meeting form submission
      */
     public function handleCreate() {
-        if (!current_user_can('read')) {
-            wp_die('شما مجوز دسترسی به این بخش را ندارید.');
+        if ( ! current_user_can( 'persian_oa_access_meetings' ) ) {
+            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
         }
         if (!isset($_POST['persian_oa_meeting_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['persian_oa_meeting_nonce'])), 'persian_oa_create_meeting')) {
             wp_die('امنیت فرم تایید نشد.');
@@ -95,6 +95,9 @@ class MeetingController {
      * Render Meeting List (paginated, 15 per page)
      */
     public function renderList() {
+        if ( ! current_user_can( 'persian_oa_access_meetings' ) ) {
+            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
+        }
         $this->verify_meetings_list_get_nonce();
 
         $current_user_id = get_current_user_id();
@@ -124,6 +127,9 @@ class MeetingController {
      * Render Create Meeting Form
      */
     public function renderCreate() {
+        if ( ! current_user_can( 'persian_oa_access_meetings' ) ) {
+            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
+        }
         require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/meetings/create.php';
     }
 
@@ -131,6 +137,9 @@ class MeetingController {
      * Render Edit Meeting Form (GET must include _wpnonce from wp_nonce_url(..., 'persian_oa_meeting_edit')).
      */
     public function renderEdit() {
+        if ( ! current_user_can( 'persian_oa_access_meetings' ) ) {
+            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
+        }
         check_admin_referer( 'persian_oa_meeting_edit' );
         $id = isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0;
         if (!$id) {
@@ -151,6 +160,9 @@ class MeetingController {
     }
 
     public function renderView() {
+        if ( ! current_user_can( 'persian_oa_access_meetings' ) ) {
+            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
+        }
         $id = isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0;
         if ( ! $id ) {
             wp_safe_redirect( admin_url( 'admin.php?page=persian-oa-meetings' ) );
@@ -166,6 +178,9 @@ class MeetingController {
     }
 
     public function handleSaveMinutes() {
+        if ( ! current_user_can( 'persian_oa_access_meetings' ) ) {
+            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
+        }
         if ( ! isset( $_POST['persian_oa_minutes_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['persian_oa_minutes_nonce'] ) ), 'persian_oa_save_minutes' ) ) {
             wp_die( 'امنیت فرم تایید نشد.' );
         }
@@ -184,6 +199,9 @@ class MeetingController {
     }
 
     public function handleAttendance() {
+        if ( ! current_user_can( 'persian_oa_access_meetings' ) ) {
+            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
+        }
         if ( ! isset( $_POST['persian_oa_attendance_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['persian_oa_attendance_nonce'] ) ), 'persian_oa_meeting_attendance' ) ) {
             wp_die( 'امنیت فرم تایید نشد.' );
         }
@@ -204,8 +222,8 @@ class MeetingController {
      * Handle update meeting form submission
      */
     public function handleEdit() {
-        if (!current_user_can('read')) {
-            wp_die('شما مجوز دسترسی به این بخش را ندارید.');
+        if ( ! current_user_can( 'persian_oa_access_meetings' ) ) {
+            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
         }
         if (!isset($_POST['persian_oa_meeting_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['persian_oa_meeting_nonce'])), 'persian_oa_update_meeting')) {
             wp_die('امنیت فرم تایید نشد.');
@@ -251,8 +269,8 @@ class MeetingController {
      * Handle delete meeting (GET with nonce)
      */
     public function handleDelete() {
-        if (!current_user_can('read')) {
-            wp_die('شما مجوز دسترسی به این بخش را ندارید.');
+        if ( ! current_user_can( 'persian_oa_access_meetings' ) ) {
+            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
         }
         if (!isset($_GET['id']) || !isset($_GET['_wpnonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['_wpnonce'])), 'persian_oa_delete_meeting_' . absint($_GET['id']))) {
             wp_die('امنیت عملیات تایید نشد.');

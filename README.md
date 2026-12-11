@@ -113,6 +113,12 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 - **Jalali date:** Full support for Persian (Jalali) dates in forms and lists.
 - **UI:** Persian dashboard and menu with a responsive layout.
 
+### Added in version 3.3.0
+
+- New features were added to the letterheads section.
+- Bug fixes.
+- امکانات جدید به بخش سربرگ‌ها اضافه شد و باگ‌ها رفع شد.
+
 ### Added in version 3.2.0
 
 - WordPress 7.1.4 compatibility. Menus use plugin capabilities, and administrators keep full access.
@@ -194,6 +200,12 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 ---
 
 ## Changelog
+
+### 3.3.0
+
+- New features were added to the letterheads section.
+- Bug fixes.
+- امکانات جدید به بخش سربرگ‌ها اضافه شد و باگ‌ها رفع شد.
 
 ### 3.2.0
 

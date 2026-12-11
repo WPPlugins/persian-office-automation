@@ -244,6 +244,9 @@ class FileAccessService {
 	 */
 	private function should_inline( string $path, string $hint ): bool {
 		$mime = $this->detect_mime( $path, $hint );
+		if ( $mime === 'image/svg+xml' ) {
+			return false;
+		}
 		return (bool) preg_match( '#^(image/|application/pdf)#', $mime );
 	}
 
@@ -308,6 +311,9 @@ class FileAccessService {
 			$ascii = 'download';
 		}
 
+		if ( $mime === 'image/svg+xml' ) {
+			$inline = false;
+		}
 		$disposition = $inline ? 'inline' : 'attachment';
 
 		nocache_headers();

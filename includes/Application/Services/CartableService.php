@@ -210,7 +210,7 @@ class CartableService {
         $users_table = $wpdb->users;
         $sql = "
             SELECT c.*,
-                   DATEDIFF(c.deadline, NOW()) as days_remaining,
+                   DATEDIFF(c.deadline, %s) as days_remaining,
                    COALESCE(NULLIF(c.sender, ''), u.display_name) as sender
             FROM $table c
             LEFT JOIN $users_table u ON u.ID = c.created_by
@@ -219,7 +219,7 @@ class CartableService {
             LIMIT %d OFFSET %d
         ";
         
-        return $wpdb->get_results($wpdb->prepare($sql, $userId, $perPage, $offset));
+        return $wpdb->get_results($wpdb->prepare($sql, current_time('mysql'), $userId, $perPage, $offset));
     }
     
     /**
@@ -461,8 +461,9 @@ class CartableService {
         $table = $wpdb->prefix . 'persian_oa_correspondence';
         
         return (int) $wpdb->get_var($wpdb->prepare(
-            "SELECT COUNT(*) FROM $table WHERE created_by = %d AND DATE(created_at) = CURDATE()",
-            $userId
+            "SELECT COUNT(*) FROM $table WHERE created_by = %d AND DATE(created_at) = %s",
+            $userId,
+            current_time('Y-m-d')
         ));
     }
     
@@ -475,8 +476,9 @@ class CartableService {
         $table = $wpdb->prefix . 'persian_oa_correspondence';
         
         return (int) $wpdb->get_var($wpdb->prepare(
-            "SELECT COUNT(*) FROM $table WHERE primary_recipient = %d AND deadline < NOW() AND replied_at IS NULL AND status NOT IN ('draft', 'archived', 'approved', 'rejected')",
-            $userId
+            "SELECT COUNT(*) FROM $table WHERE primary_recipient = %d AND deadline < %s AND replied_at IS NULL AND status NOT IN ('draft', 'archived', 'approved', 'rejected')",
+            $userId,
+            current_time('mysql')
         ));
     }
 }

@@ -4,7 +4,7 @@ Tags: automation, office, correspondence, dabirkhane, letter-management
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 3.2.0
+Stable tag: 3.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -41,6 +41,11 @@ Office automation for WordPress: mailroom, letters, cartable, letterheads, daily
 * **اعلان‌ها:** صفحهٔ اعلان‌ها، نشان زنده در منو و نوار مدیریت، علامت‌گذاری خوانده‌شده، ترجیح ایمیل هر کاربر و یادآوری مهلت.
 * **آمادهٔ چندزبانگی:** بستهٔ ترجمه و Text Domain استاندارد برای توسعهٔ آینده.
 * **حفاظت از فایل‌های آپلودشده:** پیوست نامه‌ها، فایل وظایف، لوگو و آیکون در پوشهٔ خصوصی ذخیره می‌شوند و فقط کاربر لاگین‌شده با مجوز مجاز می‌تواند آن‌ها را دانلود کند.
+
+**امکانات نسخه ۳.۳.۰**
+
+* امکانات جدید به بخش سربرگ‌ها اضافه شد.
+* باگ‌ها رفع شد.
 
 **امکانات نسخه ۳.۲.۰**
 
@@ -93,6 +98,11 @@ Office automation for WordPress: mailroom, letters, cartable, letterheads, daily
 * **Notifications:** A notifications page, a live menu badge, mark-as-read, a per-user e-mail preference and deadline reminders.
 * **Translation-ready:** Text domain and languages folder for i18n.
 * **Protected uploads:** Letter attachments, task files, letterhead logos and title icons are stored privately and downloaded only by logged-in users with permission.
+
+**Added in version 3.3.0**
+
+* New features were added to the letterheads section.
+* Bug fixes.
 
 **Added in version 3.2.0**
 
@@ -166,6 +176,12 @@ No. Since 3.0.19, plugin uploads are stored in a private folder (`wp-content/upl
 2. **ثبت نامه / Letter registration:** رابط کاربری برای ثبت نامه وارده یا صادره با فیلدهای استاندارد دبیرخانه / Standard mailroom fields for incoming or outgoing letters.
 
 == Changelog ==
+
+= 3.3.0 =
+* New features were added to the letterheads section.
+* امکانات جدید به بخش سربرگ‌ها اضافه شد.
+* Bug fixes.
+* رفع باگ‌ها.
 
 = 3.2.0 =
 * Confirmed compatibility with WordPress 7.1.4. `Tested up to` stays 7.1, which covers the 7.1.4 security release.
@@ -269,6 +285,10 @@ No. Since 3.0.19, plugin uploads are stored in a private folder (`wp-content/upl
 *   Fixed Jalali date picker issues.
 
 == Upgrade Notice ==
+
+= 3.3.0 =
+New letterhead features and bug fixes. Back up the site before updating on production.
+امکانات جدید سربرگ و رفع باگ. پیش از به‌روزرسانی روی سایت اصلی پشتیبان بگیرید.
 
 = 3.2.0 =
 WordPress 7.1.4 compatibility, stricter menu capabilities, yearly letter numbers, report CSV, and optional SMS. Back up the site before updating on production. Administrators keep full access.

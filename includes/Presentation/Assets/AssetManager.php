@@ -34,6 +34,10 @@ class AssetManager {
             body, .persian-oa-wrap, .persian-oa-wrap * {
                 font-family: "Vazirmatn", "Tahoma", "Iranian Sans", "Arial", sans-serif !important;
             }
+            .persian-oa-wrap .persian-oa-lh-basmala,
+            .persian-oa-wrap #prev_basmala {
+                font-family: "IranNastaliq", "Nastaliq", "Vazirmatn", serif !important;
+            }
         ');
         
         // Main CSS

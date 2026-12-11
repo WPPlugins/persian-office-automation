@@ -124,8 +124,8 @@ class TaskController {
      * Handle create task form submission
      */
     public function handleCreate() {
-        if (!current_user_can('read')) {
-            wp_die('شما مجوز دسترسی به این بخش را ندارید.');
+        if ( ! current_user_can( 'persian_oa_access_tasks' ) ) {
+            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
         }
         if (!isset($_POST['persian_oa_task_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['persian_oa_task_nonce'])), 'persian_oa_create_task')) {
             wp_die('امنیت فرم تایید نشد.');
@@ -156,6 +156,9 @@ class TaskController {
      * Handle edit task form submission
      */
     public function handleEdit() {
+        if ( ! current_user_can( 'persian_oa_access_tasks' ) ) {
+            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
+        }
         if (!isset($_POST['persian_oa_task_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['persian_oa_task_nonce'])), 'persian_oa_edit_task')) {
             wp_die('امنیت فرم تایید نشد.');
         }
@@ -184,6 +187,9 @@ class TaskController {
      * Render Task List (Kanban or List). GET params for display only; nonce not required for read.
      */
     public function renderList() {
+        if ( ! current_user_can( 'persian_oa_access_tasks' ) ) {
+            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
+        }
         $action = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : '';
         $get_id = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
         if ( $action === 'view' && $get_id ) {
@@ -256,6 +262,9 @@ class TaskController {
      * Render Create Task Form
      */
     public function renderCreate() {
+        if ( ! current_user_can( 'persian_oa_access_tasks' ) ) {
+            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
+        }
         $users           = UserDirectory::officeUsers();
         $errors          = $this->takeErrors();
         $prefill_parent  = isset( $_GET['parent_id'] ) ? absint( $_GET['parent_id'] ) : 0;
@@ -324,6 +333,9 @@ class TaskController {
      */
     private function ajaxTask( string $permission ) {
         check_ajax_referer( 'persian_oa_task_nonce', 'nonce' );
+        if ( ! current_user_can( 'persian_oa_access_tasks' ) ) {
+            wp_send_json( [ 'success' => false, 'message' => 'شما مجوز دسترسی به بخش وظایف را ندارید.' ] );
+        }
         $taskId = isset( $_POST['task_id'] ) ? absint( $_POST['task_id'] ) : 0;
         $task   = $taskId ? $this->service->getTask( $taskId ) : null;
         $userId = get_current_user_id();

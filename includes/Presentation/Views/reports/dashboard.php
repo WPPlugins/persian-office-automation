@@ -5,7 +5,11 @@
  * @package OfficeAutomation
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
+use PersianOfficeAutomation\Common\JalaliDate;
 use PersianOfficeAutomation\Common\UIHelper;
+
+$report_from_jalali = ! empty( $report_from ) ? JalaliDate::format( $report_from, 'date' ) : '';
+$report_to_jalali   = ! empty( $report_to ) ? JalaliDate::format( $report_to, 'date' ) : '';
 ?>
 
 <div class="persian-oa-wrap persian-oa-reports-page">
@@ -27,11 +31,14 @@ use PersianOfficeAutomation\Common\UIHelper;
                 <form method="get" action="" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                     <input type="hidden" name="page" value="persian-oa-reports">
                     <?php wp_nonce_field( 'persian_oa_reports_filter', 'persian_oa_reports_nonce', false ); ?>
-                    <input type="text" id="report-date-from-jalali" class="persian-oa-input" placeholder="از تاریخ" readonly style="width:140px;background:#fff;">
+                    <input type="text" id="report-date-from-jalali" class="persian-oa-input" placeholder="از تاریخ" readonly value="<?php echo esc_attr( $report_from_jalali ); ?>" style="width:140px;background:#fff;">
                     <input type="hidden" id="report-date-from" name="date_from" value="<?php echo esc_attr( (string) ( $report_from ?? '' ) ); ?>">
-                    <input type="text" id="report-date-to-jalali" class="persian-oa-input" placeholder="تا تاریخ" readonly style="width:140px;background:#fff;">
+                    <input type="text" id="report-date-to-jalali" class="persian-oa-input" placeholder="تا تاریخ" readonly value="<?php echo esc_attr( $report_to_jalali ); ?>" style="width:140px;background:#fff;">
                     <input type="hidden" id="report-date-to" name="date_to" value="<?php echo esc_attr( (string) ( $report_to ?? '' ) ); ?>">
                     <button class="persian-oa-reports-header__print-btn" type="submit">اعمال بازه</button>
+                    <?php if ( ! empty( $report_from ) || ! empty( $report_to ) ) : ?>
+                        <a class="persian-oa-reports-header__print-btn" href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-reports' ) ); ?>" style="text-decoration:none;">پاک کردن</a>
+                    <?php endif; ?>
                 </form>
                 <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
                     <input type="hidden" name="action" value="persian_oa_export_reports">

@@ -54,9 +54,13 @@ class CronService {
 
 	private static function spawnRecurringTasks(): void {
 		global $wpdb;
-		$table = $wpdb->prefix . 'persian_oa_tasks';
-		$rows  = $wpdb->get_results(
-			"SELECT * FROM {$table} WHERE is_recurring = 1 AND recurrence_pattern IN ('daily','weekly','monthly') AND deadline IS NOT NULL AND deadline <= NOW() LIMIT 50",
+		$table   = $wpdb->prefix . 'persian_oa_tasks';
+		$now_sql = current_time( 'mysql' );
+		$rows    = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT * FROM {$table} WHERE is_recurring = 1 AND recurrence_pattern IN ('daily','weekly','monthly') AND deadline IS NOT NULL AND deadline <= %s LIMIT 50",
+				$now_sql
+			),
 			ARRAY_A
 		);
 		if ( ! $rows ) {
@@ -70,10 +74,13 @@ class CronService {
 				continue;
 			}
 			try {
-				$next = new \DateTime( $row['deadline'] );
-				$now  = new \DateTime( current_time( 'mysql' ) );
-				while ( $next <= $now ) {
+				$orig_deadline = new \DateTime( $row['deadline'] );
+				$next          = clone $orig_deadline;
+				$now           = new \DateTime( $now_sql );
+				$steps         = 0;
+				while ( $next <= $now && $steps < 1000 ) {
 					$next->modify( $interval );
+					$steps++;
 				}
 			} catch ( \Exception $e ) {
 				continue;
@@ -88,7 +95,7 @@ class CronService {
 				)
 			);
 			if ( $exists > 0 ) {
-				$wpdb->update( $table, [ 'deadline' => $next_sql ], [ 'id' => (int) $row['id'] ] );
+				$wpdb->update( $table, [ 'is_recurring' => 0 ], [ 'id' => (int) $row['id'] ] );
 				continue;
 			}
 
@@ -99,39 +106,47 @@ class CronService {
 			$clone->setProgress( 0 );
 			$clone->setCompletedAt( null );
 			$clone->setSpentTime( 0 );
-			$clone->setIsRecurring( 0 );
-			$clone->setRecurrencePattern( '' );
+			$clone->setIsRecurring( 1 );
+			$clone->setRecurrencePattern( (string) $row['recurrence_pattern'] );
 			$clone->setDeadline( $next_sql );
 			if ( ! empty( $row['start_date'] ) ) {
 				try {
-					$start = new \DateTime( $row['start_date'] );
-					$start->modify( $interval );
-					$clone->setStartDate( $start->format( 'Y-m-d H:i:s' ) );
+					$orig_start = new \DateTime( $row['start_date'] );
+					$offset_sec = $orig_deadline->getTimestamp() - $orig_start->getTimestamp();
+					$new_start  = ( clone $next )->modify( ( $offset_sec >= 0 ? '-' : '+' ) . abs( $offset_sec ) . ' seconds' );
+					$clone->setStartDate( $new_start->format( 'Y-m-d H:i:s' ) );
 				} catch ( \Exception $e ) {
 					$clone->setStartDate( $next_sql );
 				}
 			}
 
 			$id = $repo->save( $clone );
-			$wpdb->update( $table, [ 'deadline' => $next_sql ], [ 'id' => (int) $row['id'] ] );
-
-			if ( $id ) {
-				NotificationService::create(
-					(int) $row['assigned_to'],
-					NotificationService::TYPE_TASK_ASSIGNED,
-					'وظیفه تکرارشونده جدید',
-					'نوبت بعدی «' . $row['title'] . '» ایجاد شد.',
-					'admin.php?page=persian-oa-tasks&action=view&id=' . (int) $id
-				);
+			if ( ! $id ) {
+				continue;
 			}
+
+			// Hand off recurrence to the newly spawned task and preserve this occurrence's deadline history.
+			$wpdb->update( $table, [ 'is_recurring' => 0 ], [ 'id' => (int) $row['id'] ] );
+
+			NotificationService::create(
+				(int) $row['assigned_to'],
+				NotificationService::TYPE_TASK_ASSIGNED,
+				'وظیفه تکرارشونده جدید',
+				'نوبت بعدی «' . $row['title'] . '» ایجاد شد.',
+				'admin.php?page=persian-oa-tasks&action=view&id=' . (int) $id
+			);
 		}
 	}
 
 	private static function spawnRecurringMeetings(): void {
 		global $wpdb;
-		$table = $wpdb->prefix . 'persian_oa_meetings';
-		$rows  = $wpdb->get_results(
-			"SELECT * FROM {$table} WHERE recurrence IN ('daily','weekly','monthly') AND meeting_date <= NOW() LIMIT 50",
+		$table   = $wpdb->prefix . 'persian_oa_meetings';
+		$now_sql = current_time( 'mysql' );
+		$rows    = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT * FROM {$table} WHERE recurrence IN ('daily','weekly','monthly') AND meeting_date <= %s LIMIT 50",
+				$now_sql
+			),
 			ARRAY_A
 		);
 		if ( ! $rows ) {

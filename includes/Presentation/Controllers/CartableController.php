@@ -305,10 +305,12 @@ class CartableController {
             wp_die( esc_html__( 'امنیت نامعتبر است.', 'persian-office-automation' ), 403 );
         }
         NotificationService::markAllAsRead( get_current_user_id() );
-        $redirect = isset( $_GET['redirect'] ) ? sanitize_url( wp_unslash( $_GET['redirect'] ) ) : admin_url( 'admin.php?page=persian-oa-cartable-inbox' );
-        if ( ! $redirect || strpos( $redirect, admin_url() ) !== 0 ) {
-            $redirect = admin_url( 'admin.php?page=persian-oa-cartable-inbox' );
+        $fallback = admin_url( 'admin.php?page=persian-oa-notifications' );
+        $raw_redirect = isset( $_GET['redirect'] ) ? esc_url_raw( wp_unslash( $_GET['redirect'] ) ) : '';
+        if ( $raw_redirect !== '' && strpos( $raw_redirect, '/' ) === 0 ) {
+            $raw_redirect = home_url( $raw_redirect );
         }
+        $redirect = wp_validate_redirect( $raw_redirect, $fallback );
         wp_safe_redirect( $redirect );
         exit;
     }

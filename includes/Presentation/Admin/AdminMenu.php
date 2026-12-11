@@ -286,13 +286,18 @@ class AdminMenu {
             wp_die( 'امنیت فرم تایید نشد.' );
         }
         if ( ! current_user_can( 'persian_oa_manage_users' ) ) {
-            wp_die( 'شما مجوز مدیریت کاربران را ندارید.' );
+            wp_die( 'شما مجوز مدیریت کاربران را ندارید.', '', [ 'response' => 403 ] );
         }
 
-        $allowed = [ 'administrator', 'persian_oa_manager', 'persian_oa_staff', 'persian_oa_user', 'editor', 'author', 'subscriber' ];
+        $is_wp_admin = current_user_can( 'manage_options' );
+        $allowed     = $is_wp_admin
+            ? [ 'administrator', 'persian_oa_manager', 'persian_oa_staff', 'persian_oa_user', 'editor', 'author', 'subscriber' ]
+            : [ 'persian_oa_manager', 'persian_oa_staff', 'persian_oa_user', 'subscriber' ];
+
         // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Values sanitized below.
         $roles = isset( $_POST['user_role'] ) ? wp_unslash( $_POST['user_role'] ) : [];
         if ( is_array( $roles ) ) {
+            $current_user_id = get_current_user_id();
             foreach ( $roles as $user_id => $role ) {
                 $user_id = (int) $user_id;
                 $role    = sanitize_key( (string) $role );
@@ -303,7 +308,12 @@ class AdminMenu {
                 if ( ! $user ) {
                     continue;
                 }
-                if ( (int) $user_id === get_current_user_id() && user_can( $user, 'manage_options' ) && $role !== 'administrator' ) {
+                // Non-WP-admins cannot modify WordPress administrators or their own role.
+                if ( ! $is_wp_admin && ( user_can( $user, 'manage_options' ) || $user_id === $current_user_id ) ) {
+                    continue;
+                }
+                // Prevent a WordPress administrator from demoting themselves here.
+                if ( $user_id === $current_user_id && user_can( $user, 'manage_options' ) && $role !== 'administrator' ) {
                     continue;
                 }
                 $user->set_role( $role );

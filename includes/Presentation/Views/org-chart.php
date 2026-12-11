@@ -160,11 +160,3 @@ if ( ! function_exists( 'persian_oa_render_org_branch' ) ) {
 		</div>
 	</div>
 </div>
-
-<?php
-wp_add_inline_style(
-	'persian-oa-admin',
-	'.persian-oa-org-tree,.persian-oa-org-tree ul{list-style:none;padding-right:20px;margin:0;}
-	.persian-oa-org-card{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 14px;margin:8px 0;display:inline-flex;flex-direction:column;gap:2px;}
-	.persian-oa-org-card small{color:#64748b;}'
-);

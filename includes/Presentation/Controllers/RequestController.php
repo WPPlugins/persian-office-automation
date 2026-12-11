@@ -20,8 +20,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 class RequestController {
 
 	public function render(): void {
-		if ( ! is_user_logged_in() ) {
-			wp_die( 'لطفاً وارد شوید.' );
+		if ( ! is_user_logged_in() || ! current_user_can( 'persian_oa_view_letter' ) ) {
+			wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
 		}
 		if ( ! BusinessProcessHelper::isEnabled() ) {
 			wp_die( 'مدیریت فرآیندهای کسب و کار غیرفعال است.' );
@@ -59,8 +59,8 @@ class RequestController {
 		if ( ! isset( $_POST['persian_oa_request_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['persian_oa_request_nonce'] ) ), 'persian_oa_create_request' ) ) {
 			wp_die( 'امنیت فرم تایید نشد.' );
 		}
-		if ( ! is_user_logged_in() || ! BusinessProcessHelper::isEnabled() ) {
-			wp_die( 'دسترسی مجاز نیست.' );
+		if ( ! is_user_logged_in() || ! current_user_can( 'persian_oa_view_letter' ) || ! BusinessProcessHelper::isEnabled() ) {
+			wp_die( 'دسترسی مجاز نیست.', '', [ 'response' => 403 ] );
 		}
 
 		$from = '';
@@ -123,8 +123,8 @@ class RequestController {
 		if ( ! isset( $_POST['persian_oa_request_decide_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['persian_oa_request_decide_nonce'] ) ), 'persian_oa_decide_request' ) ) {
 			wp_die( 'امنیت فرم تایید نشد.' );
 		}
-		if ( ! is_user_logged_in() ) {
-			wp_die( 'دسترسی مجاز نیست.' );
+		if ( ! is_user_logged_in() || ! current_user_can( 'persian_oa_view_letter' ) || ! BusinessProcessHelper::isEnabled() ) {
+			wp_die( 'دسترسی مجاز نیست.', '', [ 'response' => 403 ] );
 		}
 
 		$id       = isset( $_POST['request_id'] ) ? absint( $_POST['request_id'] ) : 0;

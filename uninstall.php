@@ -10,25 +10,59 @@ if (!defined('WP_UNINSTALL_PLUGIN')) {
     exit;
 }
 
-// Include Schema to drop tables
+// Include Schema and RoleService for full cleanup.
 require_once plugin_dir_path(__FILE__) . 'includes/Infrastructure/Database/Schema.php';
+require_once plugin_dir_path(__FILE__) . 'includes/Application/Services/RoleService.php';
 
-// Drop all custom tables
+// Drop all custom tables.
 \PersianOfficeAutomation\Infrastructure\Database\Schema::dropTables();
 
-// Delete options
-delete_option('persian_oa_db_version');
-delete_option('persian_oa_business_process_settings');
-delete_option('persian_oa_protected_uploads_migrated');
-delete_option('persian_oa_numbering_formats');
-delete_option('persian_oa_number_seq_incoming');
-delete_option('persian_oa_number_seq_outgoing');
-delete_option('persian_oa_number_seq_internal');
-delete_option('persian_oa_general_settings');
-delete_option('persian_oa_advanced_settings');
-delete_option('persian_oa_workflow_definitions');
-delete_option('persian_oa_workflow_general_settings');
-delete_option('persian_oa_task_estimate_minutes');
+// Clear scheduled cron events.
+wp_clear_scheduled_hook('persian_oa_daily_maintenance');
 
-// Delete user meta if any (optional, be careful)
-// delete_metadata('user', 0, 'persian_oa_some_meta_key', '', true);
+// Remove custom roles and plugin capabilities from administrator.
+\PersianOfficeAutomation\Application\Services\RoleService::removeRoles();
+$persian_oa_admin_role = get_role('administrator');
+if ($persian_oa_admin_role) {
+    foreach (\PersianOfficeAutomation\Application\Services\RoleService::capabilitySlugs() as $persian_oa_cap) {
+        $persian_oa_admin_role->remove_cap($persian_oa_cap);
+    }
+}
+
+// Delete plugin options.
+$persian_oa_options = [
+    'persian_oa_db_version',
+    'persian_oa_business_process_settings',
+    'persian_oa_protected_uploads_migrated',
+    'persian_oa_numbering_formats',
+    'persian_oa_number_seq_incoming',
+    'persian_oa_number_seq_outgoing',
+    'persian_oa_number_seq_internal',
+    'persian_oa_general_settings',
+    'persian_oa_advanced_settings',
+    'persian_oa_workflow_definitions',
+    'persian_oa_workflow_general_settings',
+    'persian_oa_task_estimate_minutes',
+    'persian_oa_sms_settings',
+    'persian_oa_sms_token',
+    'persian_oa_departments',
+    'persian_oa_org_vacancies',
+    'persian_oa_incoming_categories',
+    'persian_oa_allowed_types',
+    'persian_oa_max_upload_size',
+    'persian_oa_title_icon_attachment_id',
+];
+foreach ($persian_oa_options as $persian_oa_option) {
+    delete_option($persian_oa_option);
+}
+
+// Delete plugin user meta.
+$persian_oa_user_meta_keys = [
+    'persian_oa_manager_id',
+    'persian_oa_department',
+    'persian_oa_job_title',
+    'persian_oa_mobile',
+];
+foreach ($persian_oa_user_meta_keys as $persian_oa_meta_key) {
+    delete_metadata('user', 0, $persian_oa_meta_key, '', true);
+}

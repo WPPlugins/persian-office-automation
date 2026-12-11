@@ -97,12 +97,6 @@ $referral_status       = [ 'pending' => 'در انتظار پاسخ', 'responded
 	</div>
 </div>
 <?php
-wp_add_inline_style(
-	'persian-oa-admin',
-	'.persian-oa-ref-modal{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.5);overflow:auto;}
-	.persian-oa-ref-modal-content{background:#fff;margin:6% auto;padding:28px;width:min(520px,92%);border-radius:12px;box-shadow:0 10px 25px rgba(0,0,0,.2);}
-	.persian-oa-ref-close{float:left;font-size:28px;cursor:pointer;color:#999;}'
-);
 wp_add_inline_script(
 	'persian-oa-admin',
 	"window.persianOaOpenReferral = function () { document.getElementById('persian-oa-referral-modal').style.display = 'block'; };

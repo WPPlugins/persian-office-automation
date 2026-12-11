@@ -67,7 +67,8 @@ wp_add_inline_script('persian-oa-admin', "
         id: " . (int) $task->getId() . ",
         nonce: '" . esc_js( wp_create_nonce( 'persian_oa_task_nonce' ) ) . "',
         status: '" . esc_js( $task->getStatus() ) . "',
-        ajaxUrl: '" . esc_js( esc_url( admin_url( 'admin-ajax.php' ) ) ) . "'
+        ajaxUrl: '" . esc_js( esc_url( admin_url( 'admin-ajax.php' ) ) ) . "',
+        tasksListUrl: '" . esc_js( esc_url( admin_url( 'admin.php?page=persian-oa-tasks' ) ) ) . "'
     };
 ");
 

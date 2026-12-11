@@ -79,9 +79,10 @@ class AdminBarNotifications {
 		}
 
 		// Footer: View all + Mark all read
-		$viewAllUrl = admin_url( 'admin.php?page=persian-oa-notifications' );
-		$redirect = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : $viewAllUrl;
-		$markAllUrl = wp_nonce_url(
+		$viewAllUrl  = admin_url( 'admin.php?page=persian-oa-notifications' );
+		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+		$redirect    = $request_uri !== '' ? home_url( $request_uri ) : $viewAllUrl;
+		$markAllUrl  = wp_nonce_url(
 			admin_url( 'admin-ajax.php?action=persian_oa_mark_all_notifications_read&redirect=' . rawurlencode( $redirect ) ),
 			'persian_oa_cartable_nonce',
 			'nonce'
