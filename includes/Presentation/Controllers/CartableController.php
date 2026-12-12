@@ -41,15 +41,22 @@ class CartableController {
         return '';
     }
     
+    private static function requireOfficeAccess(): void {
+        if ( ! current_user_can( 'persian_oa_access' ) ) {
+            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
+        }
+    }
+
     /**
      * Render inbox view
      */
     public function renderInbox() {
+        self::requireOfficeAccess();
         $userId = get_current_user_id();
         
         $has_filter = isset($_GET['priority']) || isset($_GET['status']) || isset($_GET['unread']) || isset($_GET['starred']) || isset($_GET['s']);
-        if ( $has_filter ) {
-            if ( ! isset( $_GET['persian_oa_filter_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['persian_oa_filter_nonce'] ) ), 'persian_oa_filter_inbox' ) ) {
+        if ( isset( $_GET['persian_oa_filter_nonce'] ) && $_GET['persian_oa_filter_nonce'] !== '' ) {
+            if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['persian_oa_filter_nonce'] ) ), 'persian_oa_filter_inbox' ) ) {
                 wp_die( esc_html__( 'Security check failed.', 'persian-office-automation' ) );
             }
         }
@@ -87,6 +94,7 @@ class CartableController {
      * Render sent items view (15 per page with pagination)
      */
     public function renderSent() {
+        self::requireOfficeAccess();
         $userId = get_current_user_id();
         $perPage = 15;
         $page = self::requestedPage();
@@ -109,6 +117,7 @@ class CartableController {
      * Render replied items view
      */
     public function renderReplied() {
+        self::requireOfficeAccess();
         $userId     = get_current_user_id();
         $pagination = UIHelper::paginate( self::requestedPage(), CartableService::getRepliedCount( $userId ), self::PER_PAGE );
         $items      = CartableService::getRepliedItems( $userId, $pagination['page'], self::PER_PAGE );
@@ -121,6 +130,7 @@ class CartableController {
      * Render pending items view
      */
     public function renderPending() {
+        self::requireOfficeAccess();
         $userId = get_current_user_id();
         $perPage = 20;
         $totalCount = CartableService::getPendingCount($userId);
@@ -135,6 +145,7 @@ class CartableController {
      * Render starred items view
      */
     public function renderStarred() {
+        self::requireOfficeAccess();
         $userId     = get_current_user_id();
         $pagination = UIHelper::paginate( self::requestedPage(), CartableService::getStarredCount( $userId ), self::PER_PAGE );
         $items      = CartableService::getStarredItems( $userId, $pagination['page'], self::PER_PAGE );
@@ -147,11 +158,12 @@ class CartableController {
      * Render archive view
      */
     public function renderArchive() {
+        self::requireOfficeAccess();
         $userId = get_current_user_id();
         
         $has_filter = isset($_GET['date_from']) || isset($_GET['date_to']) || isset($_GET['category']) || isset($_GET['s']);
-        if ( $has_filter ) {
-            if ( ! isset( $_GET['persian_oa_filter_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['persian_oa_filter_nonce'] ) ), 'persian_oa_filter_archive' ) ) {
+        if ( isset( $_GET['persian_oa_filter_nonce'] ) && $_GET['persian_oa_filter_nonce'] !== '' ) {
+            if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['persian_oa_filter_nonce'] ) ), 'persian_oa_filter_archive' ) ) {
                 wp_die( esc_html__( 'Security check failed.', 'persian-office-automation' ) );
             }
         }
@@ -248,6 +260,10 @@ class CartableController {
      * Handle AJAX - Get unread count
      */
     public function ajaxGetUnreadCount() {
+        check_ajax_referer( 'persian_oa_cartable_nonce', 'nonce' );
+        if ( ! current_user_can( 'persian_oa_access' ) ) {
+            wp_send_json_error( [ 'message' => 'دسترسی غیرمجاز' ], 403 );
+        }
         wp_send_json_success([
             'count'               => CartableService::getInboxCount( get_current_user_id(), true ),
             'notifications_count' => NotificationService::getUnreadCount( get_current_user_id() ),
@@ -258,6 +274,10 @@ class CartableController {
      * Handle AJAX - Get notifications
      */
     public function ajaxGetNotifications() {
+        check_ajax_referer( 'persian_oa_cartable_nonce', 'nonce' );
+        if ( ! current_user_can( 'persian_oa_access' ) ) {
+            wp_send_json_error( [ 'message' => 'دسترسی غیرمجاز' ], 403 );
+        }
         $userId = get_current_user_id();
         
         $notifications = NotificationService::getUnread($userId, 10);

@@ -126,11 +126,23 @@ class MeetingService {
         if ( $organizerId !== null ) {
             $is_owner       = (int) $meeting->getOrganizerId() === (int) $organizerId;
             $is_participant = $this->repository->isParticipant( (int) $meeting->getId(), (int) $organizerId );
-            if ( ! $is_owner && ! $is_participant && ! current_user_can( 'persian_oa_manage_all_letters' ) ) {
+            if ( ! $is_owner && ! $is_participant && ! user_can( (int) $organizerId, 'persian_oa_manage_meetings' ) && ! user_can( (int) $organizerId, 'manage_options' ) ) {
                 return null;
             }
         }
         return $meeting;
+    }
+
+    /**
+     * Whether the given user can edit/manage the meeting (organizer or meeting manager).
+     */
+    public function canManageMeeting( $meeting, int $userId ): bool {
+        if ( ! $meeting instanceof Meeting || $userId <= 0 ) {
+            return false;
+        }
+        return (int) $meeting->getOrganizerId() === $userId
+            || user_can( $userId, 'persian_oa_manage_meetings' )
+            || user_can( $userId, 'manage_options' );
     }
 
     /**
@@ -147,7 +159,7 @@ class MeetingService {
 
         $meeting = $this->repository->findById($dto->id);
         $currentUserId = get_current_user_id();
-        if ( ! $meeting || ( (int) $meeting->getOrganizerId() !== $currentUserId && ! current_user_can( 'persian_oa_manage_all_letters' ) ) ) {
+        if ( ! $this->canManageMeeting( $meeting, $currentUserId ) ) {
             return ['success' => false, 'errors' => ['general' => 'جلسه یافت نشد یا شما مجوز ویرایش آن را ندارید.']];
         }
 
@@ -215,7 +227,7 @@ class MeetingService {
      */
     public function deleteMeeting($id, $userId) {
         $meeting = $this->repository->findById($id);
-        if ( ! $meeting || ( (int) $meeting->getOrganizerId() !== (int) $userId && ! user_can( (int) $userId, 'persian_oa_manage_all_letters' ) ) ) {
+        if ( ! $this->canManageMeeting( $meeting, (int) $userId ) ) {
             return false;
         }
         return $this->repository->delete($id);
@@ -223,7 +235,7 @@ class MeetingService {
 
     public function saveMinutes( $id, $userId, $minutes, $decisions ) {
         $meeting = $this->repository->findById( $id );
-        if ( ! $meeting || ( (int) $meeting->getOrganizerId() !== (int) $userId && ! current_user_can( 'persian_oa_manage_all_letters' ) ) ) {
+        if ( ! $this->canManageMeeting( $meeting, (int) $userId ) ) {
             return false;
         }
         $meeting->setMinutes( wp_kses_post( $minutes ) );

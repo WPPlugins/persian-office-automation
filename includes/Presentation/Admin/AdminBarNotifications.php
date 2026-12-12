@@ -33,7 +33,7 @@ class AdminBarNotifications {
 	 */
 	public function addNotificationsToAdminBar( $wp_admin_bar ) {
 		$userId = get_current_user_id();
-		if ( ! $userId ) {
+		if ( ! $userId || ! current_user_can( 'persian_oa_access' ) ) {
 			return;
 		}
 
@@ -71,7 +71,7 @@ class AdminBarNotifications {
 					'href'   => esc_url( $href ),
 					'meta'   => [
 						'class' => 'persian-oa-ab-notification-item',
-						'title' => esc_attr( wp_strip_all_tags( $n->message ) ),
+						'title' => esc_attr( wp_strip_all_tags( (string) ( $n->message ?? '' ) ) ),
 						'html'  => true,
 					],
 				] );
@@ -121,9 +121,9 @@ class AdminBarNotifications {
 	 * Build a single notification list item HTML.
 	 */
 	private function buildNotificationItemTitle( object $n ): string {
-		$timeAgo = JalaliDate::timeAgo( $n->created_at );
-		$title = esc_html( $n->title );
-		$msg = wp_trim_words( wp_strip_all_tags( $n->message ), 8 );
+		$timeAgo = JalaliDate::timeAgo( $n->created_at ?? '' );
+		$title = esc_html( (string) ( $n->title ?? '' ) );
+		$msg = wp_trim_words( wp_strip_all_tags( (string) ( $n->message ?? '' ) ), 8 );
 		return '<span class="persian-oa-ab-notification-title">' . $title . '</span><span class="persian-oa-ab-notification-meta">' . esc_html( $timeAgo ) . '</span><span class="persian-oa-ab-notification-preview">' . esc_html( $msg ) . '</span>';
 	}
 
@@ -131,6 +131,9 @@ class AdminBarNotifications {
 	 * Enqueue styles and script in admin.
 	 */
 	public function enqueueAssets( $hook ) {
+		if ( ! current_user_can( 'persian_oa_access' ) ) {
+			return;
+		}
 		$this->enqueueAdminBarAssets();
 	}
 
@@ -138,7 +141,7 @@ class AdminBarNotifications {
 	 * Enqueue on frontend when admin bar is showing.
 	 */
 	public function enqueueAssetsFrontend() {
-		if ( ! is_admin_bar_showing() ) {
+		if ( ! is_admin_bar_showing() || ! current_user_can( 'persian_oa_access' ) ) {
 			return;
 		}
 		$this->enqueueAdminBarAssets();

@@ -56,6 +56,17 @@ foreach ($persian_oa_options as $persian_oa_option) {
     delete_option($persian_oa_option);
 }
 
+// Delete dynamic per-year / per-secretariat numbering sequence options.
+global $wpdb;
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+$wpdb->query(
+    $wpdb->prepare(
+        "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+        $wpdb->esc_like('persian_oa_number_seq_') . '%',
+        $wpdb->esc_like('persian_oa_numbering_migrated_') . '%'
+    )
+);
+
 // Delete plugin user meta.
 $persian_oa_user_meta_keys = [
     'persian_oa_manager_id',

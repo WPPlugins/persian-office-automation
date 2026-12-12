@@ -31,6 +31,9 @@ class InternalLetterController {
     }
 
     public function renderList() {
+        if ( ! current_user_can( 'persian_oa_view_letter' ) && ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html( 'شما مجوز دسترسی به این بخش را ندارید.' ), '', [ 'response' => 403 ] );
+        }
         $action = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : 'list';
         
         switch ( $action ) {
@@ -53,17 +56,10 @@ class InternalLetterController {
     }
     
     private function verify_internal_list_get_nonce(): void {
-        if ( isset( $_GET['persian_oa_list_nonce'] ) ) {
+        if ( isset( $_GET['persian_oa_list_nonce'] ) && $_GET['persian_oa_list_nonce'] !== '' ) {
             if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['persian_oa_list_nonce'] ) ), 'persian_oa_internal_list' ) ) {
                 wp_die( esc_html__( 'Security check failed.', 'persian-office-automation' ), '', [ 'response' => 403 ] );
             }
-            return;
-        }
-        if (
-            ( isset( $_GET['message'] ) && $_GET['message'] !== '' )
-            || ( isset( $_GET['s'] ) && (string) $_GET['s'] !== '' )
-        ) {
-            wp_die( esc_html__( 'Security check failed.', 'persian-office-automation' ), '', [ 'response' => 403 ] );
         }
     }
 
@@ -94,6 +90,9 @@ class InternalLetterController {
     }
 
     private function renderCreate() {
+        if ( ! current_user_can( 'persian_oa_create_letter' ) && ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html( 'شما مجوز ایجاد مکاتبه داخلی ندارید.' ), '', [ 'response' => 403 ] );
+        }
         $is_reply                 = false;
         $reply_to_id              = 0;
         $reply_original           = null;
@@ -218,7 +217,8 @@ class InternalLetterController {
 
         $letter_comments  = $this->service->getLetterComments( $id );
         $letter_audit     = $this->service->getAuditLog( $id );
-        $pending_referral = $this->service->getPendingReferralForUser( $id, $currentUserId );
+        $pending_referrals = $this->service->getPendingReferralsForUser( $id, $currentUserId );
+        $pending_referral  = $pending_referrals[0] ?? null;
         $referrals        = $this->service->getReferrals( $id );
         $can_refer        = LetterAccessService::canRefer( $letter, $currentUserId );
         $can_delete       = LetterAccessService::canDelete( $letter, $currentUserId );
@@ -234,11 +234,24 @@ class InternalLetterController {
             wp_die('امنیت فرم تایید نشد.');
         }
 
+        if ( ! is_user_logged_in() ) {
+            wp_die( esc_html( 'لطفاً وارد شوید.' ), '', [ 'response' => 403 ] );
+        }
+
+        $user_id     = get_current_user_id();
         $letter_id   = isset( $_POST['letter_id'] ) ? absint( $_POST['letter_id'] ) : 0;
         $reply_to_id = isset( $_POST['reply_to_id'] ) ? absint( wp_unslash( $_POST['reply_to_id'] ) ) : 0;
         $reference_number = '';
 
-        if ( $reply_to_id ) {
+        if ( $letter_id ) {
+            $existing = $this->service->getInternalLetter( $letter_id );
+            if ( ! LetterAccessService::canEdit( $existing, $user_id ) ) {
+                wp_die( esc_html( 'پیش‌نویس یافت نشد یا شما مجوز ویرایش آن را ندارید.' ), '', [ 'response' => 403 ] );
+            }
+        } elseif ( $reply_to_id ) {
+            if ( ! current_user_can( 'persian_oa_view_letter' ) && ! current_user_can( 'manage_options' ) ) {
+                wp_die( esc_html( 'شما مجوز پاسخ به این نامه را ندارید.' ), '', [ 'response' => 403 ] );
+            }
             $original = $this->service->getInternalLetter( $reply_to_id );
             if ( ! $original ) {
                 wp_die( esc_html( 'نامه اصلی برای پاسخ یافت نشد.' ) );
@@ -246,10 +259,12 @@ class InternalLetterController {
             if ( $original->getStatus() === 'draft' ) {
                 wp_die( esc_html( 'امکان پاسخ به پیش‌نویس وجود ندارد.' ) );
             }
-            if ( ! $this->service->userCanReplyToInternal( $original, get_current_user_id() ) ) {
-                wp_die( esc_html( 'شما مجوز پاسخ به این نامه را ندارید.' ) );
+            if ( ! $this->service->userCanReplyToInternal( $original, $user_id ) ) {
+                wp_die( esc_html( 'شما مجوز پاسخ به این نامه را ندارید.' ), '', [ 'response' => 403 ] );
             }
             $reference_number = (string) $original->getNumber();
+        } elseif ( ! current_user_can( 'persian_oa_create_letter' ) && ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html( 'شما مجوز ایجاد مکاتبه داخلی ندارید.' ), '', [ 'response' => 403 ] );
         }
 
         $submit_action = isset( $_POST['submit_action'] ) && $_POST['submit_action'] === 'draft' ? 'draft' : 'send';

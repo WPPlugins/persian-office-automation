@@ -24,6 +24,9 @@ class NotificationController {
 	}
 
 	public function render(): void {
+		if ( ! current_user_can( 'persian_oa_access' ) ) {
+			wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
+		}
 		$userId = get_current_user_id();
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Pagination only.
 		$requested     = isset( $_GET['paged'] ) ? absint( $_GET['paged'] ) : 1;
@@ -48,6 +51,9 @@ class NotificationController {
 	 * Mark a notification read, then go to its target page.
 	 */
 	public function handleOpen(): void {
+		if ( ! current_user_can( 'persian_oa_access' ) ) {
+			wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
+		}
 		$id = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Verified below.
 		if ( ! isset( $_GET['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'persian_oa_open_notification_' . $id ) ) {
 			wp_die( 'لینک اعلان منقضی شده است.' );
@@ -66,6 +72,9 @@ class NotificationController {
 	}
 
 	public function handleDelete(): void {
+		if ( ! current_user_can( 'persian_oa_access' ) ) {
+			wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
+		}
 		$id = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Verified below.
 		if ( ! isset( $_GET['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'persian_oa_delete_notification_' . $id ) ) {
 			wp_die( 'امنیت عملیات تایید نشد.' );
@@ -76,6 +85,9 @@ class NotificationController {
 	}
 
 	public function handleMarkAll(): void {
+		if ( ! current_user_can( 'persian_oa_access' ) ) {
+			wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
+		}
 		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ), 'persian_oa_notifications_mark_all' ) ) {
 			wp_die( 'امنیت فرم تایید نشد.' );
 		}
@@ -85,6 +97,9 @@ class NotificationController {
 	}
 
 	public function handleSettings(): void {
+		if ( ! current_user_can( 'persian_oa_access' ) ) {
+			wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
+		}
 		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ), 'persian_oa_notification_settings' ) ) {
 			wp_die( 'امنیت فرم تایید نشد.' );
 		}

@@ -2,9 +2,9 @@
 Contributors: syeedalireza
 Tags: automation, office, correspondence, dabirkhane, letter-management
 Requires at least: 6.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.3.0
+Stable tag: 3.5.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,7 +26,7 @@ Office automation for WordPress: mailroom, letters, cartable, letterheads, daily
 
 **قابلیت‌ها و امکانات اصلی (خلاصهٔ کاربردی)**
 
-* **کارتابل و دبیرخانه:** صندوق ورودی، ارسال‌شده، در انتظار، ستاره‌دار و آرشیو؛ دریافت، ارجاع و پیگیری نامه در یک گردش کار واحد.
+* **کارتابل و دبیرخانه:** صندوق ورودی، ارسال‌شده، در انتظار، ستاره‌دار و آرشیو؛ دریافت، ارجاع و پیگیری نامه در یک گردش کار واحد، همراه با پشتیبانی از **چند دبیرخانه**.
 * **نامه وارده و صادره:** ثبت شماره، مرجع، موضوع، فرستنده/گیرنده، اولویت، تاریخ و ضمیمه؛ جستجو و آرشیو برای مرور سریع سوابق.
 * **مکاتبات داخلی:** تبادل یادداشت و مکاتبهٔ داخلی بین کاربران و واحدها، به‌همراه **پاسخ به نامه** و ثبت سابقه در کارتابل.
 * **مدیریت وظایف (Tasks):** ایجاد وظیفه، تخصیص به کاربر، وضعیت در نمای فهرست یا کانبان، چک‌لیست، ثبت زمان و نظرات برای هماهنگی تیمی.
@@ -41,6 +41,12 @@ Office automation for WordPress: mailroom, letters, cartable, letterheads, daily
 * **اعلان‌ها:** صفحهٔ اعلان‌ها، نشان زنده در منو و نوار مدیریت، علامت‌گذاری خوانده‌شده، ترجیح ایمیل هر کاربر و یادآوری مهلت.
 * **آمادهٔ چندزبانگی:** بستهٔ ترجمه و Text Domain استاندارد برای توسعهٔ آینده.
 * **حفاظت از فایل‌های آپلودشده:** پیوست نامه‌ها، فایل وظایف، لوگو و آیکون در پوشهٔ خصوصی ذخیره می‌شوند و فقط کاربر لاگین‌شده با مجوز مجاز می‌تواند آن‌ها را دانلود کند.
+
+**امکانات نسخه ۳.۵.۴**
+
+* **سازگاری با وردپرس ۷.۲ و PHP 8.6:** به‌روزرسانی کامل کد برای سازگاری با آخرین نسخهٔ PHP (جایگزینی `__wakeup()` منسوخ‌شده با `__unserialize()` و ایمن‌سازی توابع رشته‌ای، تاریخ و آرایه در برابر مقادیر `null`) و وردپرس ۷.۲ (انتقال بررسی دسترسی مدیر به `admin_init`).
+* **مدیریت چند دبیرخانه:** تعریف چندین دبیرخانه با کد اختصاصی، مدیران، اعضا، سربرگ و دنبالهٔ شماره‌گذاری جداگانه برای هر دبیرخانه.
+* **خروجی CSV نامه‌ها و بهبود سربرگ‌ها:** امکان خروجی CSV فهرست نامه‌ها و بهبود بارگذاری و پیش‌نمایش لوگوی سربرگ.
 
 **امکانات نسخه ۳.۳.۰**
 
@@ -83,7 +89,7 @@ Office automation for WordPress: mailroom, letters, cartable, letterheads, daily
 
 **Major features**
 
-* **Cartable / inbox workflow:** Inbox, sent, pending, starred and archive views—receive, refer and track letters end-to-end.
+* **Cartable & multi-secretariat workflow:** Inbox, sent, pending, starred and archive views—receive, refer and track letters end-to-end across one or multiple secretariats.
 * **Incoming & outgoing letters:** Register reference data, subject, parties, priority, dates and attachments; search and archive historical records.
 * **Internal correspondence:** Exchange internal notes between users/teams alongside formal mail.
 * **Task management:** Assign work, track status (list/kanban), checklists, time notes and comments.
@@ -98,6 +104,12 @@ Office automation for WordPress: mailroom, letters, cartable, letterheads, daily
 * **Notifications:** A notifications page, a live menu badge, mark-as-read, a per-user e-mail preference and deadline reminders.
 * **Translation-ready:** Text domain and languages folder for i18n.
 * **Protected uploads:** Letter attachments, task files, letterhead logos and title icons are stored privately and downloaded only by logged-in users with permission.
+
+**Added in version 3.5.4**
+
+* **WordPress 7.2 & PHP 8.6 compatibility:** Replaced PHP 8.5+ deprecated `__wakeup()` with `__unserialize()`, hardened nullable string/date/array handling for PHP 8.1–8.6, and deferred administrator capability sync to `admin_init` for WordPress 7.2.
+* **Multi-secretariat management:** Configure multiple secretariats with dedicated codes, managers, members, letterheads and isolated yearly letter numbering sequences.
+* **Letters CSV export & letterhead improvements:** Export letter lists to CSV and improved letterhead logo upload and live preview.
 
 **Added in version 3.3.0**
 
@@ -160,7 +172,7 @@ The plugin is **translation-ready** (text domain: `persian-office-automation`). 
 
 = What are the minimum requirements? =
 
-**WordPress 6.0+** (tested with **7.1.4**), **PHP 7.4+**, and a compatible **MySQL/MariaDB** version as noted in the main plugin header/README.
+**WordPress 6.0+** (tested up to **7.2**), **PHP 7.4+** (compatible up to **PHP 8.6**), and a compatible **MySQL/MariaDB** version as noted in the main plugin header/README.
 
 = آیا فایل‌های پیوست برای عموم قابل دانلود است؟ =
 
@@ -176,6 +188,14 @@ No. Since 3.0.19, plugin uploads are stored in a private folder (`wp-content/upl
 2. **ثبت نامه / Letter registration:** رابط کاربری برای ثبت نامه وارده یا صادره با فیلدهای استاندارد دبیرخانه / Standard mailroom fields for incoming or outgoing letters.
 
 == Changelog ==
+
+= 3.5.4 =
+* Full compatibility with WordPress 7.2 (`Tested up to: 7.2`) and PHP 8.6 (replaced PHP 8.5+ deprecated `__wakeup()` with `__unserialize()`, hardened nullable string/date/array handling, and moved admin capability checks to `admin_init`).
+* سازگاری کامل با وردپرس ۷.۲ و PHP 8.6 (جایگزینی `__wakeup()` با `__unserialize()`، ایمن‌سازی توابع رشته‌ای/تاریخ/آرایه و انتقال بررسی دسترسی مدیر به `admin_init`).
+* Added multi-secretariat management with dedicated codes, managers, members, letterheads and per-secretariat yearly numbering sequences.
+* افزودن مدیریت چند دبیرخانه با کد اختصاصی، مدیران، اعضا، سربرگ و شماره‌گذاری سالانه مجزا.
+* Added CSV export for letters and improved letterhead logo upload/preview handling.
+* افزودن خروجی CSV برای نامه‌ها و بهبود بارگذاری و پیش‌نمایش لوگوی سربرگ.
 
 = 3.3.0 =
 * New features were added to the letterheads section.
@@ -285,6 +305,10 @@ No. Since 3.0.19, plugin uploads are stored in a private folder (`wp-content/upl
 *   Fixed Jalali date picker issues.
 
 == Upgrade Notice ==
+
+= 3.5.4 =
+WordPress 7.2 and PHP 8.6 compatibility, multi-secretariat management, and letters CSV export. Back up the site before updating on production.
+سازگاری کامل با وردپرس ۷.۲ و PHP 8.6، مدیریت چند دبیرخانه و خروجی CSV نامه‌ها. پیش از به‌روزرسانی روی سایت اصلی پشتیبان بگیرید.
 
 = 3.3.0 =
 New letterhead features and bug fixes. Back up the site before updating on production.

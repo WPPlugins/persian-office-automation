@@ -20,7 +20,7 @@ if ( ! $request ) {
 }
 
 $requester = get_userdata( (int) $request->requester_id );
-$can_decide = $request->status === 'pending' && ( (int) $request->current_approver === get_current_user_id() || current_user_can( 'persian_oa_manage_settings' ) );
+$can_decide = $request->status === 'pending' && ( (int) $request->current_approver === get_current_user_id() || current_user_can( 'persian_oa_manage_workflows' ) );
 $status_labels = [
 	'pending'  => 'در انتظار',
 	'approved' => 'تأیید شده',

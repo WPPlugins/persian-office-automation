@@ -224,15 +224,33 @@ class CorrespondenceRepository implements CorrespondenceRepositoryInterface {
     }
 
     /**
-     * Get dashboard counts (total, incoming, outgoing, pending)
+     * Get dashboard counts (total, incoming, outgoing, pending).
+     * When $excludeConfidentialFor is set, excludes confidential letters and other users' internal letters.
      *
+     * @param int|null $excludeConfidentialFor User ID to scope counts for, or null for supervisors.
      * @return array{total: int, incoming: int, outgoing: int, pending: int}
      */
-    public function getDashboardCounts() {
-        $total    = (int) $this->wpdb->get_var("SELECT COUNT(*) FROM {$this->table}");
-        $incoming = (int) $this->wpdb->get_var("SELECT COUNT(*) FROM {$this->table} WHERE type = 'incoming'");
-        $outgoing = (int) $this->wpdb->get_var("SELECT COUNT(*) FROM {$this->table} WHERE type = 'outgoing'");
-        $pending  = (int) $this->wpdb->get_var("SELECT COUNT(*) FROM {$this->table} WHERE status = 'pending'");
+    public function getDashboardCounts( ?int $excludeConfidentialFor = null ) {
+        $scope = "status <> 'cancelled'";
+        if ( $excludeConfidentialFor !== null && $excludeConfidentialFor > 0 ) {
+            $uid   = (int) $excludeConfidentialFor;
+            $cc    = $this->wpdb->prefix . 'persian_oa_cc_recipients';
+            $ref   = $this->wpdb->prefix . 'persian_oa_referrals';
+            $scope .= $this->wpdb->prepare(
+                " AND (
+                    (type <> 'internal' AND (confidentiality NOT IN ('confidential','highly_confidential') OR confidentiality IS NULL))
+                    OR created_by = %d
+                    OR primary_recipient = %d
+                    OR id IN (SELECT correspondence_id FROM {$cc} WHERE user_id = %d)
+                    OR id IN (SELECT correspondence_id FROM {$ref} WHERE to_user = %d OR from_user = %d)
+                )",
+                $uid, $uid, $uid, $uid, $uid
+            );
+        }
+        $total    = (int) $this->wpdb->get_var( "SELECT COUNT(*) FROM {$this->table} WHERE {$scope}" );
+        $incoming = (int) $this->wpdb->get_var( "SELECT COUNT(*) FROM {$this->table} WHERE type = 'incoming' AND {$scope}" );
+        $outgoing = (int) $this->wpdb->get_var( "SELECT COUNT(*) FROM {$this->table} WHERE type = 'outgoing' AND {$scope}" );
+        $pending  = (int) $this->wpdb->get_var( "SELECT COUNT(*) FROM {$this->table} WHERE status = 'pending' AND {$scope}" );
         return compact('total', 'incoming', 'outgoing', 'pending');
     }
 
@@ -275,11 +293,44 @@ class CorrespondenceRepository implements CorrespondenceRepositoryInterface {
      */
     private function buildTypeWhere( string $type, array $filters ): string {
         $where = $this->wpdb->prepare( 'WHERE type = %s', $type );
+        if ( ! empty( $filters['secretariat_id'] ) ) {
+            $where .= $this->wpdb->prepare( ' AND secretariat_id = %d', (int) $filters['secretariat_id'] );
+        }
+        if ( ! empty( $filters['secretariat_ids'] ) && is_array( $filters['secretariat_ids'] ) ) {
+            $secIds = array_values( array_filter( array_map( 'intval', $filters['secretariat_ids'] ) ) );
+            if ( ! empty( $secIds ) ) {
+                $placeholders = implode( ',', array_fill( 0, count( $secIds ), '%d' ) );
+                $uid          = isset( $filters['exclude_confidential_for'] ) ? (int) $filters['exclude_confidential_for'] : 0;
+                if ( $uid > 0 ) {
+                    $where .= $this->wpdb->prepare(
+                        " AND (secretariat_id IN ({$placeholders}) OR created_by = %d OR primary_recipient = %d
+                            OR id IN (SELECT correspondence_id FROM {$this->wpdb->prefix}persian_oa_cc_recipients WHERE user_id = %d)
+                            OR id IN (SELECT correspondence_id FROM {$this->wpdb->prefix}persian_oa_referrals WHERE to_user = %d OR from_user = %d))",
+                        array_merge( $secIds, [ $uid, $uid, $uid, $uid, $uid ] )
+                    );
+                } else {
+                    $where .= $this->wpdb->prepare( " AND secretariat_id IN ({$placeholders})", $secIds );
+                }
+            }
+        }
         if ( ! empty( $filters['status'] ) ) {
             $where .= $this->wpdb->prepare( ' AND status = %s', $filters['status'] );
         }
         if ( ! empty( $filters['priority'] ) ) {
-            $where .= $this->wpdb->prepare( ' AND priority = %s', $filters['priority'] );
+            if ( in_array( $filters['priority'], [ 'medium', 'normal' ], true ) ) {
+                $where .= " AND priority IN ('medium','normal')";
+            } else {
+                $where .= $this->wpdb->prepare( ' AND priority = %s', $filters['priority'] );
+            }
+        }
+        if ( ! empty( $filters['category'] ) ) {
+            $where .= $this->wpdb->prepare( ' AND category = %s', $filters['category'] );
+        }
+        if ( ! empty( $filters['date_from'] ) ) {
+            $where .= $this->wpdb->prepare( ' AND letter_date >= %s', $filters['date_from'] );
+        }
+        if ( ! empty( $filters['date_to'] ) ) {
+            $where .= $this->wpdb->prepare( ' AND letter_date <= %s', $filters['date_to'] );
         }
         if ( ! empty( $filters['search'] ) ) {
             $like   = '%' . $this->wpdb->esc_like( $filters['search'] ) . '%';
@@ -291,10 +342,11 @@ class CorrespondenceRepository implements CorrespondenceRepositoryInterface {
         if ( ! empty( $filters['exclude_confidential_for'] ) ) {
             $uid    = (int) $filters['exclude_confidential_for'];
             $where .= $this->wpdb->prepare(
-                " AND ( confidentiality NOT IN ('confidential','highly_confidential') OR confidentiality IS NULL OR created_by = %d OR primary_recipient = %d
+                " AND ( status <> 'draft' OR created_by = %d )
+                  AND ( confidentiality NOT IN ('confidential','highly_confidential') OR confidentiality IS NULL OR created_by = %d OR primary_recipient = %d
                     OR id IN (SELECT correspondence_id FROM {$this->wpdb->prefix}persian_oa_cc_recipients WHERE user_id = %d)
                     OR id IN (SELECT correspondence_id FROM {$this->wpdb->prefix}persian_oa_referrals WHERE to_user = %d OR from_user = %d) )",
-                $uid, $uid, $uid, $uid, $uid
+                $uid, $uid, $uid, $uid, $uid, $uid
             );
         }
         return $where;

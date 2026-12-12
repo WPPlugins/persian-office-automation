@@ -30,8 +30,8 @@
 
 ---
 
-[![WordPress](https://img.shields.io/badge/WordPress-6.0%2B-21759B?logo=wordpress)](https://wordpress.org/plugins/persian-office-automation/)
-[![PHP](https://img.shields.io/badge/PHP-7.4%2B-777BB4?logo=php)](https://php.net)
+[![WordPress](https://img.shields.io/badge/WordPress-6.0%20–%207.2-21759B?logo=wordpress)](https://wordpress.org/plugins/persian-office-automation/)
+[![PHP](https://img.shields.io/badge/PHP-7.4%20–%208.6-777BB4?logo=php)](https://php.net)
 [![License](https://img.shields.io/badge/License-GPLv2-green.svg)](https://www.gnu.org/licenses/gpl-2.0.html)
 
 **سیستم جامع دبیرخانه، مکاتبات و اتوماسیون اداری برای وردپرس**  
@@ -59,7 +59,7 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 
 ### ویژگی‌های کلیدی
 
-- **صندوق ورودی (دبیرخانه):** دریافت، ارجاع و پیگیری نامه‌ها با صندوق ورودی، ارسالی‌های من، در انتظار، ستاره‌دار و آرشیو.
+- **صندوق ورودی و چند دبیرخانه:** دریافت، ارجاع و پیگیری نامه‌ها با صندوق ورودی، ارسالی‌های من، در انتظار، ستاره‌دار و آرشیو، همراه با امکان تعریف چندین دبیرخانه با شماره‌گذاری مجزا.
 - **نامه‌های وارده و صادره:** ثبت شماره، مرجع، موضوع، فرستنده/گیرنده، اولویت، تاریخ و ضمیمه با پشتیبانی آرشیو و جستجو.
 - **مکاتبات داخلی:** ارسال و دریافت یادداشت‌های داخلی بین واحدها و کاربران.
 - **وظایف (Tasks):** ایجاد وظیفه، اختصاص به کاربر، وضعیت (لیست/کانبان)، چک‌لیست، ثبت زمان و نظرات.
@@ -73,6 +73,16 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 - **اعلان‌ها:** صفحه اعلان‌ها، نشان زنده، ترجیح ایمیل هر کاربر و یادآوری مهلت.
 - **تاریخ شمسی (جلالی):** پشتیبانی کامل از تاریخ جلالی در فرم‌ها و لیست‌ها.
 - **رابط کاربری:** داشبورد و منوی فارسی با طراحی واکنش‌گرا.
+
+### امکانات نسخه ۳.۴.۰
+
+- سازگاری کامل با **وردپرس ۷.۲** و **PHP 8.6** (جایگزینی `__wakeup()` منسوخ‌شده در PHP 8.5+ با `__unserialize()`، ایمن‌سازی توابع رشته‌ای/تاریخ/آرایه و انتقال بررسی دسترسی مدیر به `admin_init`).
+- مدیریت **چند دبیرخانه** با کد اختصاصی، مدیران، اعضا، سربرگ و دنبالهٔ شماره‌گذاری سالانه مجزا.
+- خروجی CSV برای فهرست نامه‌ها و بهبود بارگذاری و پیش‌نمایش لوگوی سربرگ.
+
+### امکانات نسخه ۳.۳.۰
+
+- امکانات جدید به بخش سربرگ‌ها اضافه شد و باگ‌ها رفع شد.
 
 ### امکانات نسخه ۳.۲.۰
 
@@ -98,7 +108,7 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 
 ### Key capabilities
 
-- **Cartable (Inbox):** Receive, refer and track letters via Inbox, Sent, Pending, Starred and Archive.
+- **Cartable & Multi-Secretariat:** Receive, refer and track letters via Inbox, Sent, Pending, Starred and Archive across one or multiple secretariats with isolated numbering.
 - **Incoming & outgoing letters:** Register number, reference, subject, sender/recipient, priority, date and attachments with archive and search.
 - **Internal correspondence:** Send and receive internal memos between departments and users.
 - **Tasks:** Create tasks, assign to users, status (list/kanban), checklists, time logging and comments.
@@ -112,6 +122,12 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 - **Notifications:** Notifications page, live badge, per-user e-mail preference and deadline reminders.
 - **Jalali date:** Full support for Persian (Jalali) dates in forms and lists.
 - **UI:** Persian dashboard and menu with a responsive layout.
+
+### Added in version 3.5.4
+
+- Full compatibility with **WordPress 7.2** and **PHP 8.6** (replaced PHP 8.5+ deprecated `__wakeup()` with `__unserialize()`, hardened nullable string/date/array handling, and deferred admin capability sync to `admin_init`).
+- **Multi-secretariat management** with dedicated codes, managers, members, letterheads and per-secretariat yearly numbering sequences.
+- CSV export for letters and improved letterhead logo upload and live preview.
 
 ### Added in version 3.3.0
 
@@ -142,6 +158,7 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 | Feature | فارسی | English |
 |--------|--------|---------|
 | Cartable (Inbox, Sent, Pending, Starred, Archive) | ✅ | ✅ |
+| Multi-secretariat management & per-secretariat numbering | ✅ | ✅ |
 | Incoming letters (register, view, edit, referral) | ✅ | ✅ |
 | Outgoing letters (register, view, edit) | ✅ | ✅ |
 | Internal letters | ✅ | ✅ |
@@ -165,8 +182,8 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 
 ## Requirements
 
-- **WordPress:** 6.0 or higher, tested with 7.1.4  
-- **PHP:** 7.4 or higher  
+- **WordPress:** 6.0 or higher (tested up to **7.2**)  
+- **PHP:** 7.4 or higher (compatible up to **8.6**)  
 - **MySQL:** 5.6+ / MariaDB 10.1+
 
 ---
@@ -200,6 +217,13 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 ---
 
 ## Changelog
+
+### 3.5.4
+
+- Full compatibility with WordPress 7.2 (`Tested up to: 7.2`) and PHP 8.6 (replaced PHP 8.5+ deprecated `__wakeup()` with `__unserialize()`, hardened nullable string/date/array handling, and moved admin capability checks to `admin_init`).
+- Added multi-secretariat management with dedicated codes, managers, members, letterheads and isolated yearly numbering sequences.
+- Added CSV export for letters and improved letterhead logo upload/preview handling.
+- سازگاری کامل با وردپرس ۷.۲ و PHP 8.6، مدیریت چند دبیرخانه با شماره‌گذاری مجزا، خروجی CSV نامه‌ها و بهبود پیش‌نمایش سربرگ.
 
 ### 3.3.0
 
@@ -266,12 +290,14 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 persian-office-automation/
 ├── assets/                 # CSS, JS, fonts
 ├── includes/
-│   ├── Application/       # DTOs, Services (business logic)
+│   ├── Application/        # DTOs, Services (business logic)
+│   ├── Common/             # Helpers (JalaliDate, NumberingHelper, SettingsHelper, UIHelper, etc.)
 │   ├── Core/               # Plugin bootstrap (Plugin.php)
-│   ├── Domain/             # Interfaces
-│   ├── Infrastructure/     # Database, Repositories
-│   └── Presentation/      # Admin (Controllers, Views, Assets), Frontend (Shortcodes)
+│   ├── Domain/             # Entities & Repository interfaces
+│   ├── Infrastructure/     # Database schema, Repositories
+│   └── Presentation/       # Admin (Controllers, Views, Assets), Frontend (Shortcodes)
 ├── languages/              # .pot and translations
+├── tests/                  # Unit / policy tests
 ├── office-automation.php   # Main plugin file
 ├── uninstall.php           # Uninstall cleanup
 ├── readme.txt              # WordPress.org readme

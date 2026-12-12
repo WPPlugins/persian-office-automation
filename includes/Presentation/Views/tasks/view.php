@@ -349,8 +349,12 @@ $time_log_total = array_sum( array_map( static function ( $log ) {
                                         <tr>
                                             <td><?php echo esc_html( UserDirectory::displayName( (int) $log['user_id'] ) ); ?></td>
                                             <td><?php echo esc_html( JalaliDate::format( $log['start_time'], 'date' ) ); ?></td>
-                                            <td><?php echo esc_html( JalaliDate::convertNumbers( gmdate( 'H:i', strtotime( $log['start_time'] ) ) ) ); ?></td>
-                                            <td><?php echo esc_html( $log['end_time'] ? JalaliDate::convertNumbers( gmdate( 'H:i', strtotime( $log['end_time'] ) ) ) : '—' ); ?></td>
+                                            <?php
+                                            $start_ts = ! empty( $log['start_time'] ) ? strtotime( (string) $log['start_time'] ) : false;
+                                            $end_ts   = ! empty( $log['end_time'] ) ? strtotime( (string) $log['end_time'] ) : false;
+                                            ?>
+                                            <td><?php echo esc_html( $start_ts !== false ? JalaliDate::convertNumbers( gmdate( 'H:i', $start_ts ) ) : '—' ); ?></td>
+                                            <td><?php echo esc_html( $end_ts !== false ? JalaliDate::convertNumbers( gmdate( 'H:i', $end_ts ) ) : '—' ); ?></td>
                                             <td><?php echo esc_html( $format_minutes( (int) $log['duration'] ) ); ?></td>
                                             <td><?php echo esc_html( (string) $log['description'] ); ?></td>
                                         </tr>
@@ -490,11 +494,13 @@ $time_log_total = array_sum( array_map( static function ( $log ) {
             </button>
 
             <!-- Actions -->
+            <?php if ( current_user_can( 'persian_oa_create_tasks' ) ) : ?>
             <div class="persian-oa-side-actions">
                  <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-tasks&action=new&parent_id=' . $task->getId() ) ); ?>" class="persian-oa-link-btn">
                     + افزودن زیر وظیفه
                 </a>
             </div>
+            <?php endif; ?>
 
         </div>
     </div>

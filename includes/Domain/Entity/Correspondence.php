@@ -10,6 +10,7 @@ namespace PersianOfficeAutomation\Domain\Entity;
 class Correspondence {
     
     private $id;
+    private $secretariatId = 1;
     private $type;
     private $number;
     private $referenceNumber;
@@ -49,6 +50,7 @@ class Correspondence {
     
     // Getters
     public function getId() { return $this->id; }
+    public function getSecretariatId() { return (int) ( $this->secretariatId ?: 1 ); }
     public function getType() { return $this->type; }
     public function getNumber() { return $this->number; }
     public function getReferenceNumber() { return $this->referenceNumber; }
@@ -88,6 +90,7 @@ class Correspondence {
     
     // Setters
     public function setId($id) { $this->id = $id; }
+    public function setSecretariatId($secretariatId) { $this->secretariatId = max( 1, (int) $secretariatId ); }
     public function setType($type) { $this->type = $type; }
     public function setNumber($number) { $this->number = $number; }
     public function setReferenceNumber($referenceNumber) { $this->referenceNumber = $referenceNumber; }
@@ -131,6 +134,7 @@ class Correspondence {
     public function toArray() {
         return [
             'id' => $this->id,
+            'secretariat_id' => $this->getSecretariatId(),
             'type' => $this->type,
             'number' => $this->number,
             'reference_number' => $this->referenceNumber,
@@ -177,6 +181,7 @@ class Correspondence {
         $entity = new self();
         
         if (isset($data['id'])) $entity->setId($data['id']);
+        if (isset($data['secretariat_id'])) $entity->setSecretariatId($data['secretariat_id']);
         if (isset($data['type'])) $entity->setType($data['type']);
         if (isset($data['number'])) $entity->setNumber($data['number']);
         if (isset($data['reference_number'])) $entity->setReferenceNumber($data['reference_number']);

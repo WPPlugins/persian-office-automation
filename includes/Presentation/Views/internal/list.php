@@ -28,7 +28,11 @@ $message = isset( $message ) ? (string) $message : '';
         </div>
     <?php elseif ($message === 'deleted'): ?>
         <div class="persian-oa-alert persian-oa-alert-success" style="margin-bottom: 20px;">
-            نامه حذف شد.
+            پیش‌نویس حذف شد.
+        </div>
+    <?php elseif ($message === 'cancelled'): ?>
+        <div class="persian-oa-alert persian-oa-alert-info" style="margin-bottom: 20px;">
+            نامه باطل شد و در سوابق ثبت گردید.
         </div>
     <?php endif; ?>
 
@@ -45,9 +49,13 @@ $message = isset( $message ) ? (string) $message : '';
                 </p>
             </div>
             <div style="display: flex; gap: 12px;">
+                <?php if ( current_user_can( 'persian_oa_create_letter' ) ) : ?>
+                <?php if ( current_user_can( 'persian_oa_create_letter' ) || current_user_can( 'manage_options' ) ) : ?>
                 <button class="persian-oa-btn persian-oa-btn-primary" onclick="location.href='?page=persian-oa-internal&action=new'">
                     ➕ نامه جدید
                 </button>
+                <?php endif; ?>
+                <?php endif; ?>
                 <button class="persian-oa-btn persian-oa-btn-outline" onclick="location.reload()">
                     🔄 بروزرسانی
                 </button>

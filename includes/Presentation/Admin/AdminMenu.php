@@ -24,6 +24,7 @@ use PersianOfficeAutomation\Presentation\Controllers\DailyNoteController;
 use PersianOfficeAutomation\Presentation\Controllers\RequestController;
 use PersianOfficeAutomation\Presentation\Controllers\LetterActionController;
 use PersianOfficeAutomation\Presentation\Controllers\NotificationController;
+use PersianOfficeAutomation\Presentation\Controllers\SecretariatController;
 use PersianOfficeAutomation\Application\Services\NotificationService;
 use PersianOfficeAutomation\Common\BusinessProcessHelper;
 
@@ -44,6 +45,7 @@ class AdminMenu {
     private $requestController;
     private $letterActionController;
     private $notificationController;
+    private $secretariatController;
     
     public function __construct() {
         $this->incomingController = new IncomingLetterController();
@@ -61,6 +63,7 @@ class AdminMenu {
         $this->requestController    = new RequestController();
         $this->letterActionController = new LetterActionController();
         $this->notificationController = new NotificationController();
+        $this->secretariatController  = new SecretariatController();
         
         add_action('admin_menu', [$this, 'registerMenus']);
         add_action('admin_post_persian_oa_save_incoming_letter', [$this->incomingController, 'handleSubmit']);
@@ -98,10 +101,13 @@ class AdminMenu {
         add_action('admin_post_persian_oa_create_internal_letter', [$this->internalController, 'handleCreate']);
         add_action('admin_post_persian_oa_save_letterhead', [$this->letterheadController, 'handleSave']);
         add_action('admin_post_persian_oa_delete_letterhead', [$this->letterheadController, 'handleDelete']);
+        add_action('admin_post_persian_oa_save_secretariat', [$this->secretariatController, 'handleSave']);
+        add_action('admin_post_persian_oa_delete_secretariat', [$this->secretariatController, 'handleDelete']);
         add_action('admin_post_persian_oa_save_daily_note', [$this->dailyNoteController, 'handleSave']);
         add_action('admin_post_persian_oa_delete_daily_note', [$this->dailyNoteController, 'handleDelete']);
-        add_action('admin_post_persian_oa_letter_export', [$this->letterActionController, 'handleExport']);
-        add_action('admin_post_persian_oa_export_reports', [$this->reportController, 'exportCsv']);
+		add_action('admin_post_persian_oa_letter_export', [$this->letterActionController, 'handleExport']);
+		add_action('admin_post_persian_oa_export_letters_csv', [$this->letterActionController, 'handleExportCsv']);
+		add_action('admin_post_persian_oa_export_reports', [$this->reportController, 'exportCsv']);
         
         // AJAX actions for cartable
         add_action('wp_ajax_persian_oa_toggle_star', [$this->cartableController, 'ajaxToggleStar']);
@@ -126,38 +132,38 @@ class AdminMenu {
         add_menu_page(
             'دبیرخانه اتوماسیون',
             'اتوماسیون اداری',
-            'read',
+            'persian_oa_access',
             'office-automation',
             [$this, 'renderDashboard'],
             'dashicons-clipboard',
             30
         );
 
-        add_submenu_page('office-automation', 'داشبورد', '📊 داشبورد', 'read', 'office-automation', [$this, 'renderDashboard']);
+        add_submenu_page('office-automation', 'داشبورد', '📊 داشبورد', 'persian_oa_access', 'office-automation', [$this, 'renderDashboard']);
         
         // Cartable Menu
-        add_submenu_page('office-automation', 'صندوق ورودی', '📥 صندوق ورودی', 'read', 'persian-oa-cartable-inbox', [$this, 'renderCartableInbox']);
+        add_submenu_page('office-automation', 'صندوق ورودی', '📥 صندوق ورودی', 'persian_oa_access', 'persian-oa-cartable-inbox', [$this, 'renderCartableInbox']);
         $unread_notifications = NotificationService::getUnreadCount( get_current_user_id() );
         add_submenu_page(
             'office-automation',
             'اعلان‌ها',
             '🔔 اعلان‌ها' . ( $unread_notifications ? ' <span class="awaiting-mod">' . (int) $unread_notifications . '</span>' : '' ),
-            'read',
+            'persian_oa_access',
             'persian-oa-notifications',
             [ $this->notificationController, 'render' ]
         );
         
         // Incoming letters - with two menu slugs for compatibility
-        add_submenu_page('office-automation', 'ثبت نامه وارده', '➕ ثبت نامه وارده', 'persian_oa_view_letter', 'persian-oa-incoming', [$this, 'renderIncomingNew']);
+        add_submenu_page('office-automation', 'ثبت نامه وارده', '➕ ثبت نامه وارده', 'persian_oa_create_letter', 'persian-oa-incoming', [$this, 'renderIncomingNew']);
         add_submenu_page('office-automation', 'نامه‌های وارده', '📨 نامه‌های وارده', 'persian_oa_view_letter', 'persian-oa-incoming-letters', [$this, 'renderIncoming']);
         
         add_submenu_page('office-automation', 'نامه‌های صادره', '📄 نامه‌های صادره', 'persian_oa_view_letter', 'persian-oa-outgoing', [$this, 'renderOutgoing']);
         add_submenu_page('office-automation', 'مدیریت وظایف', '☑️ وظایف', 'persian_oa_access_tasks', 'persian-oa-tasks', [$this, 'renderTasks']);
         add_submenu_page('office-automation', 'مدیریت جلسات', '📅 جلسات', 'persian_oa_access_meetings', 'persian-oa-meetings', [$this, 'renderMeetings']);
         add_submenu_page('office-automation', 'مکاتبات داخلی', '📝 داخلی', 'persian_oa_view_letter', 'persian-oa-internal', [$this->internalController, 'renderList']);
-        add_submenu_page('office-automation', 'یادداشت‌های روزانه فردی', '📓 یادداشت روزانه', 'read', 'persian-oa-daily-notes', [$this->dailyNoteController, 'render']);
-        add_submenu_page('office-automation', 'تقویم', '📅 تقویم', 'read', 'persian-oa-calendar', [$this->calendarController, 'render']);
-        add_submenu_page('office-automation', 'گزارشات', '📈 گزارشات', 'persian_oa_manage_settings', 'persian-oa-reports', [$this->reportController, 'render']);
+        add_submenu_page('office-automation', 'یادداشت‌های روزانه فردی', '📓 یادداشت روزانه', 'persian_oa_access', 'persian-oa-daily-notes', [$this->dailyNoteController, 'render']);
+        add_submenu_page('office-automation', 'تقویم', '📅 تقویم', 'persian_oa_access', 'persian-oa-calendar', [$this->calendarController, 'render']);
+        add_submenu_page('office-automation', 'گزارشات', '📈 گزارشات', 'persian_oa_view_reports', 'persian-oa-reports', [$this->reportController, 'render']);
 
         if ( BusinessProcessHelper::isEnabled() ) {
             add_submenu_page( 'office-automation', 'مدیریت فرآیندهای کسب و کار', '🔄 فرآیندهای کسب و کار', 'persian_oa_manage_settings', 'persian-oa-business-process', [ $this, 'renderBusinessProcessHub' ] );
@@ -166,12 +172,13 @@ class AdminMenu {
         }
 
         // Secondary Cartable Items
-        add_submenu_page('office-automation', 'ارسالی‌های من', '📤 ارسالی‌های من', 'read', 'persian-oa-cartable-sent', [$this, 'renderCartableSent']);
-        add_submenu_page('office-automation', 'در انتظار', '⏳ در انتظار', 'read', 'persian-oa-cartable-pending', [$this, 'renderCartablePending']);
-        add_submenu_page('office-automation', 'ستاره‌دار', '⭐ ستاره‌دار', 'read', 'persian-oa-cartable-starred', [$this, 'renderCartableStarred']);
-        add_submenu_page('office-automation', 'آرشیو', '🗄️ آرشیو', 'read', 'persian-oa-cartable-archive', [$this, 'renderCartableArchive']);
-        add_submenu_page('office-automation', 'پاسخ داده شده', '✅ پاسخ داده شده', 'read', 'persian-oa-cartable-replied', [$this, 'renderCartableReplied']);
+        add_submenu_page('office-automation', 'ارسالی‌های من', '📤 ارسالی‌های من', 'persian_oa_access', 'persian-oa-cartable-sent', [$this, 'renderCartableSent']);
+        add_submenu_page('office-automation', 'در انتظار', '⏳ در انتظار', 'persian_oa_access', 'persian-oa-cartable-pending', [$this, 'renderCartablePending']);
+        add_submenu_page('office-automation', 'ستاره‌دار', '⭐ ستاره‌دار', 'persian_oa_access', 'persian-oa-cartable-starred', [$this, 'renderCartableStarred']);
+        add_submenu_page('office-automation', 'آرشیو', '🗄️ آرشیو', 'persian_oa_access', 'persian-oa-cartable-archive', [$this, 'renderCartableArchive']);
+        add_submenu_page('office-automation', 'پاسخ داده شده', '✅ پاسخ داده شده', 'persian_oa_access', 'persian-oa-cartable-replied', [$this, 'renderCartableReplied']);
         
+        add_submenu_page('office-automation', 'مدیریت دبیرخانه‌ها', '🏢 دبیرخانه‌ها', 'persian_oa_manage_settings', 'persian-oa-secretariats', [$this->secretariatController, 'render']);
         add_submenu_page('office-automation', 'سربرگ نامه‌ها', '🖋️ سربرگ‌ها', 'persian_oa_manage_settings', 'persian-oa-letterheads', [$this->letterheadController, 'render']);
         add_submenu_page('office-automation', 'مدیریت کاربران', '👥 کاربران', 'persian_oa_manage_users', 'persian-oa-users', [$this, 'renderUsers']);
         add_submenu_page('office-automation', 'تنظیمات', '⚙️ تنظیمات', 'persian_oa_manage_settings', 'persian-oa-settings', [$this, 'renderSettings']);
@@ -308,9 +315,13 @@ class AdminMenu {
                 if ( ! $user ) {
                     continue;
                 }
-                // Non-WP-admins cannot modify WordPress administrators or their own role.
-                if ( ! $is_wp_admin && ( user_can( $user, 'manage_options' ) || $user_id === $current_user_id ) ) {
-                    continue;
+                // Non-WP-admins cannot modify WordPress privileged/content roles (admin, editor, author, contributor, custom) or their own role.
+                if ( ! $is_wp_admin ) {
+                    $target_roles   = (array) $user->roles;
+                    $has_other_role = ! empty( array_diff( $target_roles, $allowed ) );
+                    if ( $user_id === $current_user_id || user_can( $user, 'manage_options' ) || user_can( $user, 'edit_posts' ) || $has_other_role ) {
+                        continue;
+                    }
                 }
                 // Prevent a WordPress administrator from demoting themselves here.
                 if ( $user_id === $current_user_id && user_can( $user, 'manage_options' ) && $role !== 'administrator' ) {

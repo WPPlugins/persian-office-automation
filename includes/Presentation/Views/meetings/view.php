@@ -16,7 +16,7 @@ if ( ! $meeting ) {
 	wp_die( 'جلسه یافت نشد.' );
 }
 
-$is_organizer = (int) $meeting->getOrganizerId() === get_current_user_id() || current_user_can( 'persian_oa_manage_all_letters' );
+$is_organizer = (int) $meeting->getOrganizerId() === get_current_user_id() || current_user_can( 'persian_oa_manage_meetings' );
 $my_attendance = 'pending';
 foreach ( $participants as $p ) {
 	if ( (int) $p->user_id === get_current_user_id() ) {

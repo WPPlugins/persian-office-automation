@@ -24,8 +24,8 @@ class ReportController {
     }
     
     public function render() {
-        if ( ! current_user_can( 'persian_oa_manage_settings' ) ) {
-            wp_die( 'شما مجوز مشاهده گزارش‌ها را ندارید.' );
+        if ( ! current_user_can( 'persian_oa_view_reports' ) ) {
+            wp_die( 'شما مجوز مشاهده گزارش‌ها را ندارید.', '', [ 'response' => 403 ] );
         }
         $range = $this->dateRange();
         $summary = $this->service->getDashboardStats( $range['from'], $range['to'] );
@@ -43,8 +43,8 @@ class ReportController {
         if ( ! isset( $_POST['persian_oa_reports_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['persian_oa_reports_nonce'] ) ), 'persian_oa_export_reports' ) ) {
             wp_die( 'امنیت فرم تایید نشد.' );
         }
-        if ( ! current_user_can( 'persian_oa_manage_settings' ) ) {
-            wp_die( 'شما مجوز خروجی گزارش را ندارید.' );
+        if ( ! current_user_can( 'persian_oa_view_reports' ) ) {
+            wp_die( 'شما مجوز خروجی گزارش را ندارید.', '', [ 'response' => 403 ] );
         }
         $range   = $this->dateRange();
         $summary = $this->service->getDashboardStats( $range['from'], $range['to'] );

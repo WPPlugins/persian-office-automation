@@ -13,6 +13,32 @@ use PersianOfficeAutomation\Application\Services\AttachmentUploadService;
 use PersianOfficeAutomation\Presentation\Controllers\LetterActionController;
 
 $is_edit = isset($letter) && $letter;
+$old_input = isset( $old_input ) && is_array( $old_input ) ? $old_input : [];
+$secretariat_previews = isset( $secretariat_previews ) && is_array( $secretariat_previews ) ? $secretariat_previews : [];
+$in_val = static function ( string $key, string $fallback = '' ) use ( $old_input ): string {
+    return array_key_exists( $key, $old_input ) ? (string) $old_input[ $key ] : $fallback;
+};
+$v_subject     = $in_val( 'subject', $is_edit ? (string) $letter->getSubject() : '' );
+$v_ref_num     = $in_val( 'reference_number', $is_edit ? (string) $letter->getReferenceNumber() : '' );
+$v_sender      = $in_val( 'sender', $is_edit ? (string) $letter->getSender() : '' );
+$v_sender_dept = $in_val( 'sender_department', $is_edit ? (string) $letter->getSenderDepartment() : '' );
+$v_sender_ph   = $in_val( 'sender_phone', $is_edit ? (string) $letter->getSenderPhone() : '' );
+$v_sender_em   = $in_val( 'sender_email', $is_edit ? (string) $letter->getSenderEmail() : '' );
+$v_category    = $in_val( 'category', $is_edit ? (string) $letter->getCategory() : '' );
+$v_priority    = $in_val( 'priority', $is_edit ? (string) $letter->getPriority() : 'medium' );
+$v_conf        = $in_val( 'confidentiality', $is_edit ? (string) $letter->getConfidentiality() : 'normal' );
+$v_status      = $in_val( 'status', $is_edit ? (string) $letter->getStatus() : 'draft' );
+$v_description = $in_val( 'description', $is_edit ? (string) $letter->getDescription() : '' );
+$v_content     = $in_val( 'content', $is_edit ? (string) $letter->getContent() : '' );
+$v_tags        = $in_val( 'tags', $is_edit ? (string) $letter->getTags() : '' );
+$v_keywords    = $in_val( 'keywords', $is_edit ? (string) $letter->getKeywords() : '' );
+$v_primary_rec = array_key_exists( 'primary_recipient', $old_input ) ? (int) $old_input['primary_recipient'] : ( $is_edit ? (int) $letter->getPrimaryRecipient() : 0 );
+$v_cc_list     = array_key_exists( 'cc_recipients', $old_input ) && is_array( $old_input['cc_recipients'] ) ? array_map( 'intval', $old_input['cc_recipients'] ) : array_map( 'intval', $cc_recipients ?? [] );
+$v_instruction = $in_val( 'instruction', $is_edit ? (string) $letter->getInstruction() : '' );
+$v_notes       = $in_val( 'notes', $is_edit ? (string) $letter->getNotes() : '' );
+$v_archive     = $in_val( 'archive_code', $is_edit ? (string) $letter->getArchiveCode() : '' );
+$v_location    = $in_val( 'physical_location', $is_edit ? (string) $letter->getPhysicalLocation() : '' );
+$v_shelf       = $in_val( 'shelf_folder', $is_edit ? (string) $letter->getShelfFolder() : '' );
 $page_title = $is_edit ? 'ویرایش نامه وارده' : 'ثبت نامه وارده جدید';
 $page_icon = $is_edit ? '✏️' : '➕';
 ?>
@@ -82,20 +108,35 @@ $page_icon = $is_edit ? '✏️' : '➕';
                 </h3>
 
                 <div class="persian-oa-form-grid">
+                    <?php if ( ! empty( $secretariats ) && count( $secretariats ) > 1 ) : ?>
+                    <div class="persian-oa-form-group">
+                        <label class="persian-oa-label required">دبیرخانه</label>
+                        <select name="secretariat_id" id="persian-oa-secretariat-select" class="persian-oa-select" required>
+                            <?php foreach ( $secretariats as $sec ) : ?>
+                                <option value="<?php echo esc_attr( (string) $sec->id ); ?>" <?php selected( $default_sec_id ?? 1, (int) $sec->id ); ?>>
+                                    <?php echo esc_html( (string) $sec->name ); ?> (<?php echo esc_html( (string) $sec->code ); ?>)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <?php else : ?>
+                        <input type="hidden" name="secretariat_id" value="<?php echo esc_attr( (string) ( $default_sec_id ?? 1 ) ); ?>">
+                    <?php endif; ?>
+
                     <!-- شماره نامه -->
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label<?php echo esc_attr( $is_edit ? ' required' : '' ); ?>">شماره نامه وارده</label>
-                        <input type="text" name="number" class="persian-oa-input" 
+                        <input type="text" id="persian-oa-number-preview" <?php echo $is_edit ? 'name="number" required' : 'readonly'; ?> class="persian-oa-input" 
                                value="<?php echo $is_edit ? esc_attr( JalaliDate::convertNumbers( $letter->getNumber() ) ) : esc_attr( JalaliDate::convertNumbers( $next_number ) ); ?>" 
-                               <?php echo esc_attr( $is_edit ? 'required' : 'readonly' ); ?> placeholder="<?php echo esc_attr( $is_edit ? 'مثال: IN-1403/0001' : '' ); ?>">
-                        <small class="persian-oa-help-text"><?php echo esc_html( $is_edit ? 'شماره یکتای نامه در سیستم' : 'شماره به‌صورت خودکار تولید می‌شود' ); ?></small>
+                               placeholder="<?php echo esc_attr( $is_edit ? 'مثال: IN-1403/0001' : '' ); ?>">
+                        <small class="persian-oa-help-text"><?php echo esc_html( $is_edit ? 'شماره یکتای نامه در سیستم' : 'شماره یکتا بر اساس دبیرخانه انتخابی به‌صورت خودکار تخصیص می‌یابد' ); ?></small>
                     </div>
 
                     <!-- شماره نامه مرجع -->
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label">شماره نامه مرجع</label>
                         <input type="text" name="reference_number" class="persian-oa-input" 
-                               value="<?php echo $is_edit ? esc_attr(JalaliDate::convertNumbers($letter->getReferenceNumber())) : ''; ?>" 
+                               value="<?php echo esc_attr( $v_ref_num !== '' ? JalaliDate::convertNumbers( $v_ref_num ) : '' ); ?>" 
                                placeholder="شماره نامه از سازمان مبدا">
                         <small class="persian-oa-help-text">شماره اصلی نامه از سازمان فرستنده</small>
                     </div>
@@ -107,7 +148,7 @@ $page_icon = $is_edit ? '✏️' : '➕';
                                value="<?php echo esc_attr( $is_edit && $letter->getLetterDate() ? JalaliDate::format( $letter->getLetterDate(), 'date' ) : '' ); ?>" 
                                required readonly placeholder="انتخاب تاریخ" style="cursor: pointer; background-color: #ffffff;">
                         <input type="hidden" id="letter-date-gregorian" name="letter_date_gregorian" 
-                               value="<?php echo esc_attr( $is_edit && $letter->getLetterDate() ? gmdate( 'Y-m-d', strtotime( $letter->getLetterDate() ) ) : '' ); ?>">
+                               value="<?php echo esc_attr( $is_edit && $letter->getLetterDate() ? substr( (string) $letter->getLetterDate(), 0, 10 ) : '' ); ?>">
                         <small class="persian-oa-help-text">تاریخ درج شده روی نامه</small>
                     </div>
 
@@ -118,7 +159,7 @@ $page_icon = $is_edit ? '✏️' : '➕';
                                value="<?php echo esc_attr( $is_edit && $letter->getReceivedAt() ? JalaliDate::format( $letter->getReceivedAt(), 'date' ) : JalaliDate::now( 'Y/m/d' ) ); ?>" 
                                readonly placeholder="انتخاب تاریخ" style="cursor: pointer; background-color: #ffffff;">
                         <input type="hidden" id="received-date-gregorian" name="received_at_gregorian" 
-                               value="<?php echo esc_attr( $is_edit && $letter->getReceivedAt() ? gmdate( 'Y-m-d', strtotime( $letter->getReceivedAt() ) ) : gmdate( 'Y-m-d' ) ); ?>">
+                               value="<?php echo esc_attr( $is_edit && $letter->getReceivedAt() ? substr( (string) $letter->getReceivedAt(), 0, 10 ) : current_time( 'Y-m-d' ) ); ?>">
                         <small class="persian-oa-help-text">تاریخ دریافت نامه در دبیرخانه</small>
                     </div>
                 </div>
@@ -127,7 +168,7 @@ $page_icon = $is_edit ? '✏️' : '➕';
                 <div class="persian-oa-form-group persian-oa-mt-4">
                     <label class="persian-oa-label required">موضوع نامه</label>
                     <input type="text" name="subject" class="persian-oa-input" 
-                           value="<?php echo $is_edit ? esc_attr($letter->getSubject()) : ''; ?>" 
+                           value="<?php echo esc_attr( $v_subject ); ?>" 
                            required placeholder="خلاصه موضوع نامه را وارد کنید">
                     <small class="persian-oa-help-text">حداقل 5 کاراکتر</small>
                 </div>
@@ -137,7 +178,7 @@ $page_icon = $is_edit ? '✏️' : '➕';
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label required">نام فرستنده / سازمان</label>
                         <input type="text" name="sender" class="persian-oa-input" 
-                               value="<?php echo $is_edit ? esc_attr($letter->getSender()) : ''; ?>" 
+                               value="<?php echo esc_attr( $v_sender ); ?>" 
                                required placeholder="نام شخص یا سازمان فرستنده">
                     </div>
 
@@ -145,7 +186,7 @@ $page_icon = $is_edit ? '✏️' : '➕';
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label">واحد / بخش فرستنده</label>
                         <input type="text" name="sender_department" class="persian-oa-input" 
-                               value="<?php echo $is_edit ? esc_attr($letter->getSenderDepartment()) : ''; ?>" 
+                               value="<?php echo esc_attr( $v_sender_dept ); ?>" 
                                placeholder="نام واحد یا بخش">
                     </div>
 
@@ -153,7 +194,7 @@ $page_icon = $is_edit ? '✏️' : '➕';
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label">شماره تماس</label>
                         <input type="text" name="sender_phone" class="persian-oa-input" 
-                               value="<?php echo $is_edit ? esc_attr($letter->getSenderPhone()) : ''; ?>" 
+                               value="<?php echo esc_attr( $v_sender_ph ); ?>" 
                                placeholder="021-12345678">
                     </div>
 
@@ -161,7 +202,7 @@ $page_icon = $is_edit ? '✏️' : '➕';
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label">ایمیل</label>
                         <input type="email" name="sender_email" class="persian-oa-input" 
-                               value="<?php echo $is_edit ? esc_attr($letter->getSenderEmail()) : ''; ?>" 
+                               value="<?php echo esc_attr( $v_sender_em ); ?>" 
                                placeholder="email@example.com">
                     </div>
                 </div>
@@ -177,7 +218,7 @@ $page_icon = $is_edit ? '✏️' : '➕';
                             $categories = get_option('persian_oa_incoming_categories', Constants::LETTER_TYPES);
                             
                             foreach ($categories as $key => $label): 
-                                $selected = ($is_edit && $letter->getCategory() === (string)$key) ? 'selected' : '';
+                                $selected = ($v_category === (string)$key) ? 'selected' : '';
                             ?>
                                 <option value="<?php echo esc_attr( $key ); ?>" <?php echo esc_attr( $selected ); ?>><?php echo esc_html( $label ); ?></option>
                             <?php endforeach; ?>
@@ -188,10 +229,10 @@ $page_icon = $is_edit ? '✏️' : '➕';
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label required">اولویت</label>
                         <select name="priority" class="persian-oa-select" required>
-                            <option value="low" <?php echo esc_attr( ( $is_edit && $letter->getPriority() === 'low' ) ? 'selected' : '' ); ?>>🟢 کم</option>
-                            <option value="medium" <?php echo esc_attr( ( ! $is_edit || $letter->getPriority() === 'medium' ) ? 'selected' : '' ); ?>>🟡 متوسط</option>
-                            <option value="high" <?php echo esc_attr( ( $is_edit && $letter->getPriority() === 'high' ) ? 'selected' : '' ); ?>>🟠 زیاد</option>
-                            <option value="urgent" <?php echo esc_attr( ( $is_edit && $letter->getPriority() === 'urgent' ) ? 'selected' : '' ); ?>>🔴 فوری</option>
+                            <option value="low" <?php selected( $v_priority, 'low' ); ?>>🟢 کم</option>
+                            <option value="medium" <?php selected( $v_priority, 'medium' ); ?>>🟡 متوسط</option>
+                            <option value="high" <?php selected( $v_priority, 'high' ); ?>>🟠 زیاد</option>
+                            <option value="urgent" <?php selected( $v_priority, 'urgent' ); ?>>🔴 فوری</option>
                         </select>
                     </div>
 
@@ -199,9 +240,9 @@ $page_icon = $is_edit ? '✏️' : '➕';
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label">سطح محرمانگی</label>
                         <select name="confidentiality" class="persian-oa-select">
-                            <option value="normal" <?php echo esc_attr( ( ! $is_edit || $letter->getConfidentiality() === 'normal' ) ? 'selected' : '' ); ?>>عادی</option>
-                            <option value="confidential" <?php echo esc_attr( ( $is_edit && $letter->getConfidentiality() === 'confidential' ) ? 'selected' : '' ); ?>>محرمانه</option>
-                            <option value="highly_confidential" <?php echo esc_attr( ( $is_edit && $letter->getConfidentiality() === 'highly_confidential' ) ? 'selected' : '' ); ?>>خیلی محرمانه</option>
+                            <option value="normal" <?php selected( $v_conf, 'normal' ); ?>>عادی</option>
+                            <option value="confidential" <?php selected( $v_conf, 'confidential' ); ?>>محرمانه</option>
+                            <option value="highly_confidential" <?php selected( $v_conf, 'highly_confidential' ); ?>>خیلی محرمانه</option>
                         </select>
                     </div>
 
@@ -209,10 +250,11 @@ $page_icon = $is_edit ? '✏️' : '➕';
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label required">وضعیت</label>
                         <select name="status" class="persian-oa-select" required>
-                            <option value="draft" <?php echo esc_attr( ( ! $is_edit || $letter->getStatus() === 'draft' ) ? 'selected' : '' ); ?>>📝 پیش‌نویس</option>
-                            <option value="pending" <?php echo esc_attr( ( $is_edit && $letter->getStatus() === 'pending' ) ? 'selected' : '' ); ?>>⏳ در انتظار</option>
-                            <option value="approved" <?php echo esc_attr( ( $is_edit && $letter->getStatus() === 'approved' ) ? 'selected' : '' ); ?>>✅ تایید شده</option>
-                            <option value="rejected" <?php echo esc_attr( ( $is_edit && $letter->getStatus() === 'rejected' ) ? 'selected' : '' ); ?>>❌ رد شده</option>
+                            <option value="draft" <?php selected( $v_status, 'draft' ); ?>>📝 پیش‌نویس</option>
+                            <option value="pending" <?php selected( $v_status, 'pending' ); ?>>⏳ در انتظار</option>
+                            <option value="approved" <?php selected( $v_status, 'approved' ); ?>>✅ تایید شده</option>
+                            <option value="rejected" <?php selected( $v_status, 'rejected' ); ?>>❌ رد شده</option>
+                            <option value="archived" <?php selected( $v_status, 'archived' ); ?>>🗄️ بایگانی شده</option>
                         </select>
                     </div>
                 </div>
@@ -229,20 +271,14 @@ $page_icon = $is_edit ? '✏️' : '➕';
                 <!-- خلاصه -->
                 <div class="persian-oa-form-group">
                     <label class="persian-oa-label">خلاصه / توضیح مختصر</label>
-                    <?php 
-                    $description = $is_edit ? $letter->getDescription() : '';
-                    ?>
-                    <textarea name="description" id="editor-description" class="persian-oa-textarea" style="visibility:hidden; height:0;"><?php echo esc_textarea($description); ?></textarea>
-                    <small class="persian-oa-help-text">توضیح کوتاه برای نمایش در لیست نامه‌ها</small>
+                    <textarea name="description" id="editor-description" class="persian-oa-textarea" rows="3" placeholder="توضیح کوتاه برای نمایش در لیست نامه‌ها..."><?php echo esc_textarea( $v_description ); ?></textarea>
+                    <small class="persian-oa-help-text">توضیح کوتاه (متن ساده) برای نمایش در لیست نامه‌ها</small>
                 </div>
 
                 <!-- محتوای کامل -->
                 <div class="persian-oa-form-group persian-oa-mt-4">
                     <label class="persian-oa-label">متن کامل نامه</label>
-                    <?php 
-                    $content = $is_edit ? $letter->getContent() : '';
-                    ?>
-                    <textarea name="content" id="editor-content" class="persian-oa-textarea" style="visibility:hidden; height:0;"><?php echo esc_textarea($content); ?></textarea>
+                    <textarea name="content" id="editor-content" class="persian-oa-textarea" style="visibility:hidden; height:0;"><?php echo esc_textarea( $v_content ); ?></textarea>
                     <small class="persian-oa-help-text">متن کامل و تفصیلی نامه</small>
                 </div>
 
@@ -279,7 +315,7 @@ $page_icon = $is_edit ? '✏️' : '➕';
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label">تگ‌ها</label>
                         <input type="text" name="tags" class="persian-oa-input" 
-                               value="<?php echo $is_edit ? esc_attr($letter->getTags()) : ''; ?>" 
+                               value="<?php echo esc_attr( $v_tags ); ?>" 
                                placeholder="تگ1، تگ2، تگ3">
                         <small class="persian-oa-help-text">با کاما از هم جدا کنید</small>
                     </div>
@@ -287,7 +323,7 @@ $page_icon = $is_edit ? '✏️' : '➕';
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label">کلمات کلیدی</label>
                         <input type="text" name="keywords" class="persian-oa-input" 
-                               value="<?php echo $is_edit ? esc_attr($letter->getKeywords()) : ''; ?>" 
+                               value="<?php echo esc_attr( $v_keywords ); ?>" 
                                placeholder="کلیدواژه1، کلیدواژه2">
                         <small class="persian-oa-help-text">برای جستجوی بهتر</small>
                     </div>
@@ -309,8 +345,8 @@ $page_icon = $is_edit ? '✏️' : '➕';
                         <select name="primary_recipient" class="persian-oa-select">
                             <option value="">انتخاب کنید</option>
                             <?php foreach ($users as $user): ?>
-<option value="<?php echo esc_attr( (string) $user->ID ); ?>"
-                                        <?php echo esc_attr( ( $is_edit && (int) $letter->getPrimaryRecipient() === (int) $user->ID ) ? 'selected' : '' ); ?>>
+                                <option value="<?php echo esc_attr( (string) $user->ID ); ?>"
+                                        <?php selected( $v_primary_rec, (int) $user->ID ); ?>>
                                     <?php echo esc_html( $user->display_name ); ?> (<?php echo esc_html( $user->user_email ); ?>)
                                 </option>
                             <?php endforeach; ?>
@@ -325,7 +361,7 @@ $page_icon = $is_edit ? '✏️' : '➕';
                                value="<?php echo esc_attr( $is_edit && $letter->getDeadline() ? JalaliDate::format( $letter->getDeadline(), 'date' ) : '' ); ?>" 
                                readonly placeholder="انتخاب تاریخ" style="cursor: pointer; background-color: #ffffff;">
                         <input type="hidden" id="deadline-gregorian" name="deadline_gregorian" 
-                               value="<?php echo esc_attr( $is_edit && $letter->getDeadline() ? gmdate( 'Y-m-d', strtotime( $letter->getDeadline() ) ) : '' ); ?>">
+                               value="<?php echo esc_attr( $is_edit && $letter->getDeadline() ? substr( (string) $letter->getDeadline(), 0, 10 ) : '' ); ?>">
                         <small class="persian-oa-help-text">تاریخ پایان مهلت پاسخ</small>
                     </div>
                 </div>
@@ -335,8 +371,8 @@ $page_icon = $is_edit ? '✏️' : '➕';
                     <label class="persian-oa-label">رونوشت به (CC)</label>
                     <select name="cc_recipients[]" class="persian-oa-select" multiple size="6">
                         <?php foreach ($users as $user): ?>
-<option value="<?php echo esc_attr( (string) $user->ID ); ?>"
-                                    <?php echo esc_attr( ( $is_edit && in_array( (int) $user->ID, $cc_recipients, true ) ) ? 'selected' : '' ); ?>>
+                            <option value="<?php echo esc_attr( (string) $user->ID ); ?>"
+                                    <?php selected( in_array( (int) $user->ID, $v_cc_list, true ) ); ?>>
                                 <?php echo esc_html( $user->display_name ); ?> (<?php echo esc_html( $user->user_email ); ?>)
                             </option>
                         <?php endforeach; ?>
@@ -355,14 +391,14 @@ $page_icon = $is_edit ? '✏️' : '➕';
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <textarea name="instruction" id="instruction-text" class="persian-oa-textarea" rows="4" placeholder="دستورالعمل‌ها و توضیحات برای گیرنده..."><?php echo $is_edit ? esc_textarea($letter->getInstruction()) : ''; ?></textarea>
+                    <textarea name="instruction" id="instruction-text" class="persian-oa-textarea" rows="4" placeholder="دستورالعمل‌ها و توضیحات برای گیرنده..."><?php echo esc_textarea( $v_instruction ); ?></textarea>
                     <small class="persian-oa-help-text">راهنمایی برای نحوه رسیدگی به نامه</small>
                 </div>
 
                 <!-- یادداشت‌های داخلی -->
                 <div class="persian-oa-form-group persian-oa-mt-4">
                     <label class="persian-oa-label">یادداشت‌های داخلی</label>
-                    <textarea name="notes" class="persian-oa-textarea" rows="3" placeholder="یادداشت‌های خصوصی (فقط برای مدیران قابل مشاهده)"><?php echo $is_edit ? esc_textarea($letter->getNotes()) : ''; ?></textarea>
+                    <textarea name="notes" class="persian-oa-textarea" rows="3" placeholder="یادداشت‌های خصوصی (فقط برای مدیران و ثبت‌کننده قابل مشاهده)"><?php echo esc_textarea( $v_notes ); ?></textarea>
                     <small class="persian-oa-help-text">این یادداشت‌ها فقط برای استفاده داخلی است</small>
                 </div>
             </div>
@@ -380,7 +416,7 @@ $page_icon = $is_edit ? '✏️' : '➕';
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label">کد بایگانی</label>
                         <input type="text" name="archive_code" class="persian-oa-input" 
-                               value="<?php echo $is_edit ? esc_attr($letter->getArchiveCode()) : ''; ?>" 
+                               value="<?php echo esc_attr( $v_archive ); ?>" 
                                placeholder="مثال: ARC-1403-001">
                         <small class="persian-oa-help-text">کد یکتای بایگانی</small>
                     </div>
@@ -389,7 +425,7 @@ $page_icon = $is_edit ? '✏️' : '➕';
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label">محل بایگانی فیزیکی</label>
                         <input type="text" name="physical_location" class="persian-oa-input" 
-                               value="<?php echo $is_edit ? esc_attr($letter->getPhysicalLocation()) : ''; ?>" 
+                               value="<?php echo esc_attr( $v_location ); ?>" 
                                placeholder="مثال: انبار شماره 2">
                         <small class="persian-oa-help-text">محل نگهداری نسخه فیزیکی</small>
                     </div>
@@ -398,7 +434,7 @@ $page_icon = $is_edit ? '✏️' : '➕';
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label">قفسه / فولدر</label>
                         <input type="text" name="shelf_folder" class="persian-oa-input" 
-                               value="<?php echo $is_edit ? esc_attr($letter->getShelfFolder()) : ''; ?>" 
+                               value="<?php echo esc_attr( $v_shelf ); ?>" 
                                placeholder="مثال: قفسه A، ردیف 3">
                         <small class="persian-oa-help-text">مشخصات دقیق محل نگهداری</small>
                     </div>
@@ -416,11 +452,11 @@ $page_icon = $is_edit ? '✏️' : '➕';
                 <a href="?page=persian-oa-incoming-letters" class="persian-oa-btn persian-oa-btn-outline persian-oa-btn-lg">
                     ❌ انصراف
                 </a>
-                <button type="submit" name="status" value="draft" class="persian-oa-btn persian-oa-btn-outline persian-oa-btn-lg">
+                <button type="submit" name="submit_mode" value="draft" class="persian-oa-btn persian-oa-btn-outline persian-oa-btn-lg">
                     💾 ذخیره پیش‌نویس
                 </button>
-                <button type="submit" name="status" value="pending" class="persian-oa-btn persian-oa-btn-primary persian-oa-btn-lg">
-                    ✅ <?php echo esc_html( $is_edit ? 'ویرایش نامه' : 'ثبت نهایی' ); ?>
+                <button type="submit" name="submit_mode" value="final" class="persian-oa-btn persian-oa-btn-primary persian-oa-btn-lg">
+                    ✅ <?php echo esc_html( $is_edit ? 'ذخیره تغییرات' : 'ثبت نهایی' ); ?>
                 </button>
             </div>
         </div>
@@ -431,6 +467,15 @@ $page_icon = $is_edit ? '✏️' : '➕';
 wp_add_inline_script('persian-oa-admin', "
 jQuery(document).ready(function($) {
     
+    // Update preview number when secretariat changes (new letter only)
+    var secPreviews = " . wp_json_encode( array_map( [ JalaliDate::class, 'convertNumbers' ], $secretariat_previews ) ) . ";
+    $('#persian-oa-secretariat-select').on('change', function() {
+        var preview = secPreviews[$(this).val()];
+        if (preview && !$('#persian-oa-number-preview').attr('name')) {
+            $('#persian-oa-number-preview').val(preview);
+        }
+    });
+
     // Letter Type Selection
     $('#letter-type-select').on('change', function() {
         var type = $(this).val();
@@ -544,13 +589,16 @@ jQuery(document).ready(function($) {
             }
         };
 
-        ['editor-description', 'editor-content'].forEach(id => {
+        ['editor-content'].forEach(id => {
             const element = document.getElementById(id);
             if (element) {
                 ClassicEditor
                     .create(element, editorConfig)
                     .then(editor => {
                         editor.model.document.on('change:data', () => {
+                            element.value = editor.getData();
+                        });
+                        $('.persian-oa-letter-form').on('submit', () => {
                             element.value = editor.getData();
                         });
                     })

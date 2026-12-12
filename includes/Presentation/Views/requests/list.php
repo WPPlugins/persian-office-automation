@@ -32,7 +32,9 @@ $status_labels = [
 				</h1>
 				<p class="persian-oa-subtitle">ثبت درخواست روی گردش‌کارهای تعریف‌شده و پیگیری تأییدها</p>
 			</div>
+			<?php if ( current_user_can( 'persian_oa_create_request' ) ) : ?>
 			<a class="persian-oa-btn persian-oa-btn-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-requests&action=new' ) ); ?>">➕ درخواست جدید</a>
+			<?php endif; ?>
 		</div>
 	</div>
 

@@ -51,7 +51,7 @@
             if (document.hidden) {
                 return;
             }
-            $.post(persianOaAdminBar.ajaxUrl, { action: 'persian_oa_get_unread_count' }, function (response) {
+            $.post(persianOaAdminBar.ajaxUrl, { action: 'persian_oa_get_unread_count', nonce: persianOaAdminBar.nonce }, function (response) {
                 if (response && response.success) {
                     var count = parseInt(response.data.notifications_count, 10) || 0;
                     notifyDesktop(count);

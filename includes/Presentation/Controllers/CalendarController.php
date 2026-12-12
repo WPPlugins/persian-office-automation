@@ -32,6 +32,9 @@ class CalendarController {
      * Render Calendar View
      */
     public function render() {
+        if ( ! current_user_can( 'persian_oa_access' ) ) {
+            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
+        }
         $current_user_id = get_current_user_id();
         
         // Date Params

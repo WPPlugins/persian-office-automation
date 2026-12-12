@@ -24,8 +24,8 @@ class DailyNoteController {
     }
 
     public function render() {
-        if ( ! current_user_can( 'read' ) ) {
-            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.' );
+        if ( ! current_user_can( 'persian_oa_access' ) ) {
+            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
         }
 
         $userId = get_current_user_id();
@@ -127,8 +127,8 @@ class DailyNoteController {
     }
 
     public function handleSave() {
-        if ( ! current_user_can( 'read' ) ) {
-            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.' );
+        if ( ! current_user_can( 'persian_oa_access' ) ) {
+            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
         }
 
         check_admin_referer( 'persian_oa_save_daily_note', 'persian_oa_daily_note_nonce' );
@@ -207,8 +207,8 @@ class DailyNoteController {
     }
 
     public function handleDelete() {
-        if ( ! current_user_can( 'read' ) ) {
-            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.' );
+        if ( ! current_user_can( 'persian_oa_access' ) ) {
+            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
         }
 
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended

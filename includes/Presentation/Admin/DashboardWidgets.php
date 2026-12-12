@@ -52,7 +52,7 @@ class DashboardWidgets {
             'chartjs',
             PERSIAN_OA_ASSETS_URL . 'js/vendor/chart.umd.min.js',
             [],
-            '4.4.0',
+            '4.4.7',
             true
         );
     }
@@ -102,7 +102,7 @@ class DashboardWidgets {
      * Register all dashboard widgets
      */
     public function registerWidgets() {
-        if ( ! is_user_logged_in() ) {
+        if ( ! is_user_logged_in() || ! current_user_can( 'persian_oa_access' ) ) {
             return;
         }
 
@@ -150,7 +150,7 @@ class DashboardWidgets {
             'default'
         );
 
-        if ( current_user_can( 'persian_oa_view_letter' ) ) {
+        if ( current_user_can( 'persian_oa_view_reports' ) || current_user_can( 'persian_oa_manage_all_letters' ) ) {
             wp_add_dashboard_widget(
                 'persian_oa_correspondence_stats_widget',
                 '📊 آمار مکاتبات',
@@ -174,8 +174,8 @@ class DashboardWidgets {
 
         if (
             current_user_can( 'persian_oa_create_letter' )
-            || current_user_can( 'persian_oa_access_tasks' )
-            || current_user_can( 'persian_oa_access_meetings' )
+            || current_user_can( 'persian_oa_create_tasks' )
+            || current_user_can( 'persian_oa_create_meetings' )
         ) {
             wp_add_dashboard_widget(
                 'persian_oa_quick_actions_widget',
@@ -447,13 +447,13 @@ class DashboardWidgets {
                 ثبت نامه صادره
             </a>
             <?php endif; ?>
-            <?php if ( current_user_can( 'persian_oa_access_tasks' ) ) : ?>
+            <?php if ( current_user_can( 'persian_oa_create_tasks' ) ) : ?>
             <a href="<?php echo esc_url(admin_url('admin.php?page=persian-oa-tasks&action=new')); ?>" class="persian-oa-dw-action persian-oa-dw-action-info">
                 <span class="dashicons dashicons-yes-alt"></span>
                 ایجاد وظیفه
             </a>
             <?php endif; ?>
-            <?php if ( current_user_can( 'persian_oa_access_meetings' ) ) : ?>
+            <?php if ( current_user_can( 'persian_oa_create_meetings' ) ) : ?>
             <a href="<?php echo esc_url(admin_url('admin.php?page=persian-oa-meetings&action=new')); ?>" class="persian-oa-dw-action persian-oa-dw-action-warning">
                 <span class="dashicons dashicons-calendar-alt"></span>
                 ثبت جلسه

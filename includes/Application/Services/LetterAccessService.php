@@ -53,8 +53,11 @@ class LetterAccessService {
 			return false;
 		}
 
-		if ( $letter->getStatus() === 'draft' && $letter->getType() === 'internal' ) {
-			return (int) $letter->getCreatedBy() === $userId || user_can( $userId, 'manage_options' );
+		if ( $letter->getStatus() === 'draft' ) {
+			if ( $letter->getType() === 'internal' ) {
+				return (int) $letter->getCreatedBy() === $userId || user_can( $userId, 'manage_options' );
+			}
+			return (int) $letter->getCreatedBy() === $userId || self::isSupervisor( $userId );
 		}
 
 		if ( self::isSupervisor( $userId ) || self::isStakeholder( $letter, $userId ) ) {
@@ -65,11 +68,18 @@ class LetterAccessService {
 			return false;
 		}
 
+		if ( ! SecretariatService::userCanAccess( (int) $letter->getSecretariatId(), $userId ) ) {
+			return false;
+		}
+
 		return user_can( $userId, 'persian_oa_view_letter' );
 	}
 
 	public static function canEdit( $letter, int $userId ): bool {
 		if ( ! $letter instanceof Correspondence || $userId <= 0 ) {
+			return false;
+		}
+		if ( $letter->getStatus() === 'cancelled' ) {
 			return false;
 		}
 		if ( $letter->getType() === 'internal' ) {
@@ -78,24 +88,46 @@ class LetterAccessService {
 		if ( self::isSupervisor( $userId ) ) {
 			return true;
 		}
+		if ( ! SecretariatService::userCanAccess( (int) $letter->getSecretariatId(), $userId ) ) {
+			return false;
+		}
 		if ( ! user_can( $userId, 'persian_oa_edit_letter' ) ) {
 			return false;
 		}
-		return ! self::isConfidential( $letter ) || self::isStakeholder( $letter, $userId );
+		if ( $letter->getStatus() === 'draft' ) {
+			return (int) $letter->getCreatedBy() === $userId;
+		}
+		// Officially approved, archived, or replied letters are locked for non-supervisors.
+		if ( in_array( (string) $letter->getStatus(), [ 'approved', 'archived' ], true ) || ! empty( $letter->getRepliedAt() ) ) {
+			return false;
+		}
+		return self::isStakeholder( $letter, $userId );
 	}
 
 	public static function canDelete( $letter, int $userId ): bool {
 		if ( ! $letter instanceof Correspondence || $userId <= 0 ) {
 			return false;
 		}
+		if ( $letter->getStatus() === 'cancelled' ) {
+			return false;
+		}
 		if ( $letter->getType() === 'internal' && $letter->getStatus() === 'draft' && (int) $letter->getCreatedBy() === $userId ) {
 			return true;
 		}
-		return user_can( $userId, 'manage_options' ) || user_can( $userId, 'persian_oa_delete_letter' );
+		if ( self::isSupervisor( $userId ) ) {
+			return true;
+		}
+		if ( ! user_can( $userId, 'persian_oa_delete_letter' ) ) {
+			return false;
+		}
+		if ( ! SecretariatService::userCanAccess( (int) $letter->getSecretariatId(), $userId ) ) {
+			return false;
+		}
+		return self::canView( $letter, $userId );
 	}
 
 	public static function canRefer( $letter, int $userId ): bool {
-		if ( ! self::canView( $letter, $userId ) || $letter->getStatus() === 'draft' ) {
+		if ( ! self::canView( $letter, $userId ) || in_array( (string) $letter->getStatus(), [ 'draft', 'cancelled' ], true ) ) {
 			return false;
 		}
 		if ( self::isSupervisor( $userId ) || user_can( $userId, 'persian_oa_create_referral' ) ) {

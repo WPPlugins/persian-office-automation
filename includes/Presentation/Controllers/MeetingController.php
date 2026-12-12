@@ -9,6 +9,7 @@ namespace PersianOfficeAutomation\Presentation\Controllers;
 
 use PersianOfficeAutomation\Application\DTO\MeetingDTO;
 use PersianOfficeAutomation\Application\Services\MeetingService;
+use PersianOfficeAutomation\Common\UserDirectory;
 use PersianOfficeAutomation\Infrastructure\Repository\MeetingRepository;
 
 class MeetingController {
@@ -24,8 +25,8 @@ class MeetingController {
      * Handle create meeting form submission
      */
     public function handleCreate() {
-        if ( ! current_user_can( 'persian_oa_access_meetings' ) ) {
-            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
+        if ( ! current_user_can( 'persian_oa_create_meetings' ) ) {
+            wp_die( 'شما مجوز ایجاد جلسه ندارید.', '', [ 'response' => 403 ] );
         }
         if (!isset($_POST['persian_oa_meeting_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['persian_oa_meeting_nonce'])), 'persian_oa_create_meeting')) {
             wp_die('امنیت فرم تایید نشد.');
@@ -40,7 +41,7 @@ class MeetingController {
             'end_date_gregorian' => isset($_POST['end_date_gregorian']) ? sanitize_text_field(wp_unslash($_POST['end_date_gregorian'])) : '',
             'duration' => isset($_POST['duration']) ? sanitize_text_field(wp_unslash($_POST['duration'])) : '',
             'location' => isset($_POST['location']) ? sanitize_text_field(wp_unslash($_POST['location'])) : '',
-            'participants' => isset($_POST['participants']) && is_array($_POST['participants']) ? array_map('sanitize_text_field', wp_unslash($_POST['participants'])) : [],
+            'participants' => isset($_POST['participants']) && is_array($_POST['participants']) ? UserDirectory::filterOfficeIds( wp_unslash( $_POST['participants'] ) ) : [], // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- IDs cast in filterOfficeIds().
             'status' => isset($_POST['status']) ? sanitize_text_field(wp_unslash($_POST['status'])) : 'scheduled',
             'recurrence' => isset($_POST['recurrence']) ? sanitize_text_field(wp_unslash($_POST['recurrence'])) : 'none',
             'color' => isset($_POST['color']) ? sanitize_text_field(wp_unslash($_POST['color'])) : '#3b82f6'
@@ -127,8 +128,8 @@ class MeetingController {
      * Render Create Meeting Form
      */
     public function renderCreate() {
-        if ( ! current_user_can( 'persian_oa_access_meetings' ) ) {
-            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
+        if ( ! current_user_can( 'persian_oa_create_meetings' ) ) {
+            wp_die( 'شما مجوز ایجاد جلسه ندارید.', '', [ 'response' => 403 ] );
         }
         require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/meetings/create.php';
     }
@@ -148,8 +149,8 @@ class MeetingController {
         }
         $current_user_id = get_current_user_id();
         $meeting = $this->service->getMeetingById($id, $current_user_id);
-        if (!$meeting) {
-            wp_die('جلسه یافت نشد یا شما مجوز ویرایش آن را ندارید.');
+        if ( ! $this->service->canManageMeeting( $meeting, $current_user_id ) ) {
+            wp_die( 'جلسه یافت نشد یا شما مجوز ویرایش آن را ندارید.', '', [ 'response' => 403 ] );
         }
         $repository = new MeetingRepository();
         $participants = $repository->getParticipants($id);
@@ -237,7 +238,7 @@ class MeetingController {
             'end_date_gregorian' => isset($_POST['end_date_gregorian']) ? sanitize_text_field(wp_unslash($_POST['end_date_gregorian'])) : '',
             'duration' => isset($_POST['duration']) ? sanitize_text_field(wp_unslash($_POST['duration'])) : '',
             'location' => isset($_POST['location']) ? sanitize_text_field(wp_unslash($_POST['location'])) : '',
-            'participants' => isset($_POST['participants']) && is_array($_POST['participants']) ? array_map('sanitize_text_field', wp_unslash($_POST['participants'])) : [],
+            'participants' => isset($_POST['participants']) && is_array($_POST['participants']) ? UserDirectory::filterOfficeIds( wp_unslash( $_POST['participants'] ) ) : [], // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- IDs cast in filterOfficeIds().
             'status' => isset($_POST['status']) ? sanitize_text_field(wp_unslash($_POST['status'])) : 'scheduled',
             'recurrence' => isset($_POST['recurrence']) ? sanitize_text_field(wp_unslash($_POST['recurrence'])) : 'none',
             'color' => isset($_POST['color']) ? sanitize_text_field(wp_unslash($_POST['color'])) : '#3b82f6',

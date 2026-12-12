@@ -10,6 +10,7 @@ use PersianOfficeAutomation\Common\UIHelper;
 use PersianOfficeAutomation\Common\ProtectedFileHelper;
 use PersianOfficeAutomation\Application\DTO\OutgoingLetterDTO;
 use PersianOfficeAutomation\Application\Services\NotificationService;
+use PersianOfficeAutomation\Application\Services\SecretariatService;
 use PersianOfficeAutomation\Common\UserDirectory;
 use PersianOfficeAutomation\Presentation\Controllers\LetterActionController;
 
@@ -22,14 +23,16 @@ $statusColors = [
     'pending' => 'warning',
     'approved' => 'success',
     'rejected' => 'danger',
-    'archived' => 'secondary'
+    'archived' => 'secondary',
+    'cancelled' => 'danger'
 ];
 $statusLabels = [
     'draft' => 'پیش‌نویس',
     'pending' => 'در انتظار تایید',
     'approved' => 'ارسال شده',
     'rejected' => 'رد شده',
-    'archived' => 'بایگانی شده'
+    'archived' => 'بایگانی شده',
+    'cancelled' => 'باطل شده'
 ];
 $view_messages = [
     'approved'       => 'نامه تأیید و ارسال شد.',
@@ -107,7 +110,7 @@ $lh_toggle_btn_id = 'persian-oa-outgoing-lh-toggle';
                 </form>
                 <?php } ?>
                 <?php if ( $can_delete ) { ?>
-                <a href="<?php echo esc_url( LetterActionController::deleteUrl( (int) $letter->getId() ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="color:#dc2626;border-color:#dc2626;" onclick="return confirm('آیا از حذف این نامه اطمینان دارید؟');">🗑️ حذف</a>
+                <a href="<?php echo esc_url( LetterActionController::deleteUrl( (int) $letter->getId() ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="color:#dc2626;border-color:#dc2626;" onclick="return confirm('<?php echo esc_js( $letter->getStatus() === 'draft' ? 'آیا از حذف این پیش‌نویس اطمینان دارید؟' : 'این نامه باطل می‌شود و شماره آن در سوابق باقی می‌ماند. ادامه می‌دهید؟' ); ?>');"><?php echo esc_html( $letter->getStatus() === 'draft' ? '🗑️ حذف' : '🚫 ابطال' ); ?></a>
                 <?php } ?>
                 <button class="persian-oa-btn persian-oa-btn-outline" id="persian-oa-outgoing-lh-toggle"
                         onclick="toggleLetterheadMode('persian-oa-outgoing-paper','persian-oa-outgoing-lh-toggle')">
@@ -138,6 +141,10 @@ $lh_toggle_btn_id = 'persian-oa-outgoing-lh-toggle';
                         <strong><?php echo esc_html(JalaliDate::format($letterDate, 'date')); ?></strong>
                     </div>
                     <div>
+                        <div style="font-size: 12px; color: var(--persian-oa-gray-500); margin-bottom: 4px;">دبیرخانه</div>
+                        <strong><?php echo esc_html( SecretariatService::getName( (int) $letter->getSecretariatId() ) ); ?></strong>
+                    </div>
+                    <div>
                         <div style="font-size: 12px; color: var(--persian-oa-gray-500); margin-bottom: 4px;">گیرنده</div>
                         <strong><?php echo esc_html($letter->getRecipient() ?: '—'); ?></strong>
                     </div>
@@ -156,7 +163,13 @@ $lh_toggle_btn_id = 'persian-oa-outgoing-lh-toggle';
                     <?php if ( $letter->getReferenceNumber() ) : ?>
                     <div>
                         <div style="font-size: 12px; color: var(--persian-oa-gray-500); margin-bottom: 4px;">عطف به</div>
-                        <strong><?php echo esc_html( JalaliDate::convertNumbers( (string) $letter->getReferenceNumber() ) ); ?></strong>
+                        <?php if ( ! empty( $reference_letter ) ) : ?>
+                            <a href="<?php echo esc_url( UIHelper::letterViewUrl( (string) $reference_letter->getType(), (int) $reference_letter->getId() ) ); ?>" style="font-weight:700;color:var(--persian-oa-primary);">
+                                <?php echo esc_html( JalaliDate::convertNumbers( (string) $letter->getReferenceNumber() ) ); ?> ↗
+                            </a>
+                        <?php else : ?>
+                            <strong><?php echo esc_html( JalaliDate::convertNumbers( (string) $letter->getReferenceNumber() ) ); ?></strong>
+                        <?php endif; ?>
                     </div>
                     <?php endif; ?>
                     <?php if ( $delivery_label ) : ?>
@@ -178,6 +191,13 @@ $lh_toggle_btn_id = 'persian-oa-outgoing-lh-toggle';
                     </div>
                     <?php endif; ?>
                 </div>
+
+                <?php if ( ! empty( $rejection_reason ) ) : ?>
+                <div class="persian-oa-no-print" style="margin-bottom:24px;padding:16px 20px;border-right:4px solid #dc2626;border-radius:8px;background:#fef2f2;color:#991b1b;">
+                    <strong>❌ علت رد نامه توسط امضاکننده:</strong>
+                    <div style="margin-top:6px;"><?php echo nl2br( esc_html( (string) $rejection_reason ) ); ?></div>
+                </div>
+                <?php endif; ?>
 
                 <?php if ( $can_approve ) : ?>
                 <div class="persian-oa-no-print" style="margin-bottom:24px;padding:20px;border:2px solid #f59e0b;border-radius:12px;background:#fffbeb;">
@@ -212,9 +232,9 @@ $lh_toggle_btn_id = 'persian-oa-outgoing-lh-toggle';
                     </div>
                 </div>
 
-                <?php if (!empty($letter->getNotes())) { ?>
+                <?php if ( ! empty( $can_see_notes ) && ! empty( $letter->getNotes() ) ) { ?>
                 <div class="persian-oa-no-print" style="padding: 16px; background: #fef3c7; border-radius: 8px; border-right: 4px solid #f59e0b;">
-                    <div style="font-size: 12px; color: #92400e; margin-bottom: 8px;">📝 یادداشت‌های داخلی</div>
+                    <div style="font-size: 12px; color: #92400e; margin-bottom: 8px;">🔒 یادداشت‌های داخلی (محرمانه)</div>
                     <div><?php echo wp_kses_post(nl2br(esc_html($letter->getNotes()))); ?></div>
                 </div>
                 <?php } ?>

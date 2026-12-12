@@ -23,13 +23,17 @@ class CartableService {
     private static function buildInboxWhere($userId, $filters) {
         global $wpdb;
 
-        $where = ["(ref.to_user = %d OR cc.user_id = %d OR c.primary_recipient = %d)", "c.status <> 'draft'"];
+        $where = ["(ref.to_user = %d OR cc.user_id = %d OR c.primary_recipient = %d)", "c.status NOT IN ('draft', 'cancelled')"];
         $params = [$userId, $userId, $userId];
         
         // Apply filters
         if (!empty($filters['priority'])) {
-            $where[] = "c.priority = %s";
-            $params[] = $filters['priority'];
+            if (in_array($filters['priority'], ['medium', 'normal'], true)) {
+                $where[] = "c.priority IN ('medium', 'normal')";
+            } else {
+                $where[] = "c.priority = %s";
+                $params[] = $filters['priority'];
+            }
         }
         
         if (!empty($filters['status'])) {
@@ -154,47 +158,69 @@ class CartableService {
     }
     
     /**
-     * Get replied items
+     * Get replied items (primary recipient replies OR responded referrals)
      */
     public static function getRepliedItems($userId, $page = 1, $perPage = 20) {
         global $wpdb;
         
         $table = $wpdb->prefix . 'persian_oa_correspondence';
+        $refTable = $wpdb->prefix . 'persian_oa_referrals';
         $offset = ($page - 1) * $perPage;
         
         $users_table = $wpdb->users;
         $sql = "
             SELECT c.*,
-                   COALESCE(NULLIF(c.sender, ''), u.display_name) as sender
+                   COALESCE(NULLIF(c.sender, ''), u.display_name) as sender,
+                   COALESCE(c.replied_at, (SELECT MAX(r.responded_at) FROM {$refTable} r WHERE r.correspondence_id = c.id AND r.to_user = %d AND r.status = 'responded')) as effective_replied_at
             FROM $table c
             LEFT JOIN $users_table u ON u.ID = c.created_by
-            WHERE c.primary_recipient = %d 
-            AND c.replied_at IS NOT NULL
-            ORDER BY c.replied_at DESC
+            WHERE (
+                (c.primary_recipient = %d AND c.replied_at IS NOT NULL)
+                OR EXISTS (SELECT 1 FROM {$refTable} r WHERE r.correspondence_id = c.id AND r.to_user = %d AND r.status = 'responded')
+            )
+            ORDER BY effective_replied_at DESC
             LIMIT %d OFFSET %d
         ";
         
-        return $wpdb->get_results($wpdb->prepare($sql, $userId, $perPage, $offset));
+        return $wpdb->get_results($wpdb->prepare($sql, $userId, $userId, $userId, $perPage, $offset));
     }
 
     public static function getRepliedCount($userId) {
         global $wpdb;
+        $refTable = $wpdb->prefix . 'persian_oa_referrals';
         return (int) $wpdb->get_var($wpdb->prepare(
-            "SELECT COUNT(*) FROM {$wpdb->prefix}persian_oa_correspondence WHERE primary_recipient = %d AND replied_at IS NOT NULL",
+            "SELECT COUNT(*) FROM {$wpdb->prefix}persian_oa_correspondence c
+             WHERE (c.primary_recipient = %d AND c.replied_at IS NOT NULL)
+                OR EXISTS (SELECT 1 FROM {$refTable} r WHERE r.correspondence_id = c.id AND r.to_user = %d AND r.status = 'responded')",
+            $userId,
             $userId
         ));
     }
 
     /**
-     * Pending: unanswered incoming/internal letters and outgoing letters waiting for this signer.
+     * Pending: unanswered incoming/internal letters, outgoing letters waiting for this signer,
+     * OR letters with a pending referral assigned to this user.
      */
     private static function pendingCondition() {
-        return "c.primary_recipient = %d
-            AND c.replied_at IS NULL
+        global $wpdb;
+        $refTable = $wpdb->prefix . 'persian_oa_referrals';
+        return "c.status NOT IN ('draft', 'cancelled', 'archived')
             AND (
-                (c.type = 'incoming' AND c.status = 'pending')
-                OR (c.type = 'internal' AND c.status IN ('sent', 'read'))
-                OR (c.type = 'outgoing' AND c.status = 'pending')
+                (
+                    c.primary_recipient = %d
+                    AND c.replied_at IS NULL
+                    AND (
+                        (c.type = 'incoming' AND c.status = 'pending')
+                        OR (c.type = 'internal' AND c.status IN ('sent', 'read'))
+                        OR (c.type = 'outgoing' AND c.status = 'pending')
+                    )
+                )
+                OR EXISTS (
+                    SELECT 1 FROM {$refTable} r
+                    WHERE r.correspondence_id = c.id
+                      AND r.to_user = %d
+                      AND r.status = 'pending'
+                )
             )";
     }
     
@@ -205,21 +231,33 @@ class CartableService {
         global $wpdb;
         
         $table = $wpdb->prefix . 'persian_oa_correspondence';
+        $refTable = $wpdb->prefix . 'persian_oa_referrals';
         $offset = ($page - 1) * $perPage;
         
         $users_table = $wpdb->users;
         $sql = "
             SELECT c.*,
-                   DATEDIFF(c.deadline, %s) as days_remaining,
+                   COALESCE(
+                       (SELECT MIN(r.deadline) FROM {$refTable} r WHERE r.correspondence_id = c.id AND r.to_user = %d AND r.status = 'pending' AND r.deadline IS NOT NULL),
+                       c.deadline
+                   ) as effective_deadline,
+                   DATEDIFF(
+                       COALESCE(
+                           (SELECT MIN(r.deadline) FROM {$refTable} r WHERE r.correspondence_id = c.id AND r.to_user = %d AND r.status = 'pending' AND r.deadline IS NOT NULL),
+                           c.deadline
+                       ),
+                       %s
+                   ) as days_remaining,
+                   EXISTS (SELECT 1 FROM {$refTable} r WHERE r.correspondence_id = c.id AND r.to_user = %d AND r.status = 'pending') as is_referral,
                    COALESCE(NULLIF(c.sender, ''), u.display_name) as sender
             FROM $table c
             LEFT JOIN $users_table u ON u.ID = c.created_by
             WHERE " . self::pendingCondition() . "
-            ORDER BY CASE WHEN c.deadline IS NULL THEN 1 ELSE 0 END, c.deadline ASC, c.created_at DESC
+            ORDER BY CASE WHEN effective_deadline IS NULL THEN 1 ELSE 0 END, effective_deadline ASC, c.created_at DESC
             LIMIT %d OFFSET %d
         ";
         
-        return $wpdb->get_results($wpdb->prepare($sql, current_time('mysql'), $userId, $perPage, $offset));
+        return $wpdb->get_results($wpdb->prepare($sql, $userId, $userId, current_time('mysql'), $userId, $userId, $userId, $perPage, $offset));
     }
     
     /**
@@ -434,6 +472,7 @@ class CartableService {
         
         return (int) $wpdb->get_var($wpdb->prepare(
             "SELECT COUNT(*) FROM $table c WHERE " . self::pendingCondition(),
+            $userId,
             $userId
         ));
     }
@@ -468,17 +507,33 @@ class CartableService {
     }
     
     /**
-     * Get overdue count
+     * Get overdue count (primary recipient letters OR pending referrals past deadline)
      */
     private static function getOverdueCount($userId) {
         global $wpdb;
         
         $table = $wpdb->prefix . 'persian_oa_correspondence';
+        $refTable = $wpdb->prefix . 'persian_oa_referrals';
+        $now = current_time('mysql');
         
         return (int) $wpdb->get_var($wpdb->prepare(
-            "SELECT COUNT(*) FROM $table WHERE primary_recipient = %d AND deadline < %s AND replied_at IS NULL AND status NOT IN ('draft', 'archived', 'approved', 'rejected')",
+            "SELECT COUNT(*) FROM $table c
+             WHERE c.status NOT IN ('draft', 'archived', 'cancelled')
+               AND (
+                   (c.primary_recipient = %d AND c.deadline < %s AND c.replied_at IS NULL AND c.status NOT IN ('approved', 'rejected'))
+                   OR EXISTS (
+                       SELECT 1 FROM {$refTable} r
+                       WHERE r.correspondence_id = c.id
+                         AND r.to_user = %d
+                         AND r.status = 'pending'
+                         AND r.deadline IS NOT NULL
+                         AND r.deadline < %s
+                   )
+               )",
             $userId,
-            current_time('mysql')
+            $now,
+            $userId,
+            $now
         ));
     }
 }

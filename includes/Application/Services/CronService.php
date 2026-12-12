@@ -160,19 +160,24 @@ class CronService {
 				continue;
 			}
 			try {
-				$next = new \DateTime( $row['meeting_date'] );
-				$now  = new \DateTime( current_time( 'mysql' ) );
-				while ( $next <= $now ) {
+				$orig_start = new \DateTime( $row['meeting_date'] );
+				$next       = clone $orig_start;
+				$now        = new \DateTime( $now_sql );
+				$steps      = 0;
+				while ( $next <= $now && $steps < 1000 ) {
 					$next->modify( $interval );
+					$steps++;
+				}
+				if ( $next <= $now ) {
+					continue;
 				}
 				$end_sql = null;
 				if ( ! empty( $row['end_date'] ) ) {
-					$end = new \DateTime( $row['end_date'] );
-					$end->modify( $interval );
-					while ( $end <= $next ) {
-						$end->modify( $interval );
+					$orig_end     = new \DateTime( $row['end_date'] );
+					$duration_sec = max( 0, $orig_end->getTimestamp() - $orig_start->getTimestamp() );
+					if ( $duration_sec > 0 ) {
+						$end_sql = ( clone $next )->modify( '+' . $duration_sec . ' seconds' )->format( 'Y-m-d H:i:s' );
 					}
-					$end_sql = $end->format( 'Y-m-d H:i:s' );
 				}
 			} catch ( \Exception $e ) {
 				continue;

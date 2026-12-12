@@ -9,6 +9,7 @@ namespace PersianOfficeAutomation\Presentation\Controllers;
 
 use PersianOfficeAutomation\Application\DTO\TaskDTO;
 use PersianOfficeAutomation\Application\Services\AttachmentUploadService;
+use PersianOfficeAutomation\Application\Services\LetterAccessService;
 use PersianOfficeAutomation\Application\Services\ProtectedUploadService;
 use PersianOfficeAutomation\Application\Services\TaskAccessService;
 use PersianOfficeAutomation\Application\Services\TaskService;
@@ -70,13 +71,24 @@ class TaskController {
     }
 
     /**
+     * Only return dependency task IDs that exist and are visible to the current user.
+     *
      * @return int[]
      */
     private function readDependencies(): array {
         if ( empty( $_POST['dependencies'] ) || ! is_array( $_POST['dependencies'] ) ) {
             return [];
         }
-        return array_map( 'absint', wp_unslash( $_POST['dependencies'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Cast to int.
+        $user_id = get_current_user_id();
+        $ids     = array_unique( array_filter( array_map( 'absint', wp_unslash( $_POST['dependencies'] ) ) ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Cast to int.
+        $allowed = [];
+        foreach ( $ids as $dep_id ) {
+            $dep_task = $this->service->getTask( $dep_id );
+            if ( TaskAccessService::canView( $dep_task, $user_id ) ) {
+                $allowed[] = $dep_id;
+            }
+        }
+        return $allowed;
     }
     // phpcs:enable WordPress.Security.NonceVerification.Missing
 
@@ -107,14 +119,21 @@ class TaskController {
      * @return array<string, string>
      */
     private function validateRelations( array $data ): array {
-        $errors = [];
+        $errors  = [];
+        $user_id = get_current_user_id();
         if ( ! empty( $data['assigned_to'] ) && ! UserDirectory::isOfficeUser( (int) $data['assigned_to'] ) ) {
             $errors['assigned_to'] = 'مسئول انتخاب‌شده عضو اتوماسیون نیست.';
         }
         if ( ! empty( $data['parent_id'] ) ) {
             $parent = $this->service->getTask( (int) $data['parent_id'] );
-            if ( ! TaskAccessService::canView( $parent, get_current_user_id() ) || (int) $data['parent_id'] === (int) ( $data['id'] ?? 0 ) ) {
+            if ( ! TaskAccessService::canView( $parent, $user_id ) || (int) $data['parent_id'] === (int) ( $data['id'] ?? 0 ) ) {
                 $errors['parent_id'] = 'وظیفه والد نامعتبر است.';
+            }
+        }
+        if ( ! empty( $data['correspondence_id'] ) ) {
+            $letter = ( new CorrespondenceRepository() )->findById( (int) $data['correspondence_id'] );
+            if ( ! LetterAccessService::canView( $letter, $user_id ) ) {
+                $errors['correspondence_id'] = 'نامه مرتبط نامعتبر است یا به آن دسترسی ندارید.';
             }
         }
         return $errors;
@@ -124,8 +143,8 @@ class TaskController {
      * Handle create task form submission
      */
     public function handleCreate() {
-        if ( ! current_user_can( 'persian_oa_access_tasks' ) ) {
-            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
+        if ( ! current_user_can( 'persian_oa_create_tasks' ) ) {
+            wp_die( 'شما مجوز ایجاد وظیفه ندارید.', '', [ 'response' => 403 ] );
         }
         if (!isset($_POST['persian_oa_task_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['persian_oa_task_nonce'])), 'persian_oa_create_task')) {
             wp_die('امنیت فرم تایید نشد.');
@@ -206,7 +225,7 @@ class TaskController {
         }
 
         $current_user_id = get_current_user_id();
-        $is_admin        = current_user_can( 'persian_oa_manage_all_letters' );
+        $is_admin        = current_user_can( 'persian_oa_manage_tasks' ) || current_user_can( 'manage_options' );
         $has_team        = ! empty( TaskAccessService::subordinateIds( $current_user_id ) );
 
         $view   = isset( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : 'kanban';
@@ -262,9 +281,10 @@ class TaskController {
      * Render Create Task Form
      */
     public function renderCreate() {
-        if ( ! current_user_can( 'persian_oa_access_tasks' ) ) {
-            wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
+        if ( ! current_user_can( 'persian_oa_create_tasks' ) ) {
+            wp_die( 'شما مجوز ایجاد وظیفه ندارید.', '', [ 'response' => 403 ] );
         }
+        $user_id         = get_current_user_id();
         $users           = UserDirectory::officeUsers();
         $errors          = $this->takeErrors();
         $prefill_parent  = isset( $_GET['parent_id'] ) ? absint( $_GET['parent_id'] ) : 0;
@@ -273,8 +293,11 @@ class TaskController {
         if ( ! in_array( $prefill_status, [ 'todo', 'in_progress', 'review', 'completed' ], true ) ) {
             $prefill_status = 'todo';
         }
-        if ( $prefill_parent && ! TaskAccessService::canView( $this->service->getTask( $prefill_parent ), get_current_user_id() ) ) {
+        if ( $prefill_parent && ! TaskAccessService::canView( $this->service->getTask( $prefill_parent ), $user_id ) ) {
             $prefill_parent = 0;
+        }
+        if ( $prefill_letter && ! LetterAccessService::canView( ( new CorrespondenceRepository() )->findById( $prefill_letter ), $user_id ) ) {
+            $prefill_letter = 0;
         }
         require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/tasks/create.php';
     }
@@ -316,10 +339,21 @@ class TaskController {
         $subtasks     = array_filter( $this->service->getSubtasks($id), static function ( $sub ) use ( $user_id ) {
             return TaskAccessService::canView( $sub, $user_id );
         } );
-        $dependencies = $this->service->getDependencies($id);
-        $can_edit     = TaskAccessService::canEdit( $task, $user_id );
-        $can_delete   = TaskAccessService::canDelete( $task, $user_id );
+        $dependencies = array_values(
+            array_filter(
+                $this->service->getDependencies( $id ),
+                function ( $dep ) use ( $user_id ) {
+                    $dep_id = isset( $dep['dependency_id'] ) ? (int) $dep['dependency_id'] : 0;
+                    return $dep_id > 0 && TaskAccessService::canView( $this->service->getTask( $dep_id ), $user_id );
+                }
+            )
+        );
+        $can_edit       = TaskAccessService::canEdit( $task, $user_id );
+        $can_delete     = TaskAccessService::canDelete( $task, $user_id );
         $related_letter = $task->getCorrespondenceId() ? ( new CorrespondenceRepository() )->findById( (int) $task->getCorrespondenceId() ) : null;
+        if ( $related_letter && ! LetterAccessService::canView( $related_letter, $user_id ) ) {
+            $related_letter = null;
+        }
         
         require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/tasks/view.php';
     }

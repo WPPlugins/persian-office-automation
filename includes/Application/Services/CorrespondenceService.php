@@ -34,21 +34,19 @@ class CorrespondenceService {
             return ['success' => false, 'errors' => $errors];
         }
         
-        // Auto-generate unique number: empty or duplicate -> generate until unique
-        $number = trim($dto->number);
-        if (empty($number)) {
-            $number = $this->generateNextIncomingNumber('IN-');
+        // Auto-generate unique number: empty or duplicate -> generate atomically until unique
+        $secretariatId = SecretariatService::resolveForUser( (int) $dto->secretariatId, get_current_user_id() );
+        $number = trim((string) $dto->number);
+        if (empty($number) || $this->repository->numberExists($number)) {
+            $number = $this->allocateUniqueNumber('incoming', $secretariatId);
         }
-        $maxAttempts = 20;
-        while ($this->repository->numberExists($number) && $maxAttempts-- > 0) {
-            $number = $this->incrementIncomingNumber($number);
-        }
-        if ($this->repository->numberExists($number)) {
+        if ($number === '') {
             return ['success' => false, 'errors' => ['general' => 'خطا در تولید شماره یکتا. لطفاً دوباره تلاش کنید.']];
         }
         
         // Create entity
         $correspondence = new Correspondence();
+        $correspondence->setSecretariatId($secretariatId);
         $correspondence->setType('incoming');
         $correspondence->setNumber($number);
         $correspondence->setReferenceNumber($dto->referenceNumber);
@@ -101,8 +99,8 @@ class CorrespondenceService {
         $correspondence->setNotes($dto->notes);
         $correspondence->setCreatedBy(get_current_user_id());
         
-        // Save
-        $id = $this->repository->save($correspondence);
+        // Save with retry on concurrent unique-key race
+        $id = $this->saveWithNumberRetry($correspondence, 'incoming', $secretariatId);
         
         if ($id) {
             // Save CC recipients
@@ -117,7 +115,7 @@ class CorrespondenceService {
             
             // Log action
             $this->logAction($id, 'create', null, $correspondence->toArray());
-            NumberingHelper::syncSequence( 'incoming', $number );
+            NumberingHelper::syncSequence( 'incoming', (string) $correspondence->getNumber(), $secretariatId );
             $correspondence->setId($id);
             if ( $correspondence->getStatus() !== 'draft' ) {
                 $this->notifyLetterStakeholders($correspondence, $dto->ccRecipients ?? [], NotificationService::TYPE_NEW_LETTER, 'نامه وارده جدید');
@@ -154,6 +152,9 @@ class CorrespondenceService {
         $oldValues = $existing->toArray();
         
         // Update entity
+        if ( ! empty( $dto->secretariatId ) ) {
+            $existing->setSecretariatId( SecretariatService::resolveForUser( (int) $dto->secretariatId, get_current_user_id() ) );
+        }
         $existing->setNumber($dto->number);
         $existing->setReferenceNumber($dto->referenceNumber);
         $existing->setSubject($dto->subject);
@@ -238,15 +239,12 @@ class CorrespondenceService {
      * Create outgoing letter
      */
     public function createOutgoingLetter(OutgoingLetterDTO $dto) {
-        // Auto-generate next number when empty (counter behavior)
-        $number = trim($dto->number);
-        if (empty($number)) {
-            $number = $this->generateNextOutgoingNumber('OUT-');
-            $maxAttempts = 20;
-            while ($this->repository->numberExists($number) && $maxAttempts-- > 0) {
-                $number = $this->incrementOutgoingNumber($number);
-            }
-            if ($this->repository->numberExists($number)) {
+        $secretariatId = SecretariatService::resolveForUser( (int) $dto->secretariatId, get_current_user_id() );
+        // Auto-generate next number when empty or when preview number collided with another concurrent user
+        $number = trim((string) $dto->number);
+        if (empty($number) || $this->repository->numberExists($number)) {
+            $number = $this->allocateUniqueNumber('outgoing', $secretariatId);
+            if ($number === '') {
                 return ['success' => false, 'errors' => ['letter_number' => 'امکان تخصیص شماره خودکار وجود ندارد. لطفاً شماره را دستی وارد کنید.']];
             }
             $dto->number = $number;
@@ -258,13 +256,9 @@ class CorrespondenceService {
             return ['success' => false, 'errors' => $errors];
         }
 
-        // Check if number exists
-        if ($this->repository->numberExists($dto->number)) {
-            return ['success' => false, 'errors' => ['letter_number' => 'این شماره نامه قبلاً ثبت شده است.']];
-        }
-
         // Create entity
         $correspondence = new Correspondence();
+        $correspondence->setSecretariatId($secretariatId);
         $correspondence->setType('outgoing');
         $correspondence->setNumber($dto->number);
         $correspondence->setSubject($dto->subject);
@@ -287,8 +281,8 @@ class CorrespondenceService {
         $correspondence->setCreatedBy(get_current_user_id());
         $correspondence->setCreatedAt(current_time('mysql'));
         
-        // Save
-        $id = $this->repository->save($correspondence);
+        // Save with retry on concurrent unique-key race
+        $id = $this->saveWithNumberRetry($correspondence, 'outgoing', $secretariatId);
         
         if ($id) {
             if ( ! empty( $dto->ccRecipients ) ) {
@@ -302,7 +296,7 @@ class CorrespondenceService {
             
             // Log action
             $this->logAction($id, 'create_outgoing', null, $correspondence->toArray());
-            NumberingHelper::syncSequence( 'outgoing', $correspondence->getNumber() );
+            NumberingHelper::syncSequence( 'outgoing', (string) $correspondence->getNumber(), $secretariatId );
             $correspondence->setId($id);
             if ( $correspondence->getStatus() === 'pending' ) {
                 $this->notifySignerForApproval( $correspondence );
@@ -342,10 +336,13 @@ class CorrespondenceService {
         if ($this->repository->numberExists($dto->number, $dto->id)) {
             return ['success' => false, 'errors' => ['letter_number' => 'این شماره نامه قبلاً ثبت شده است.']];
         }
-        if ( $existing->getStatus() === 'approved' ) {
-            return [ 'success' => false, 'errors' => [ 'general' => 'نامهٔ ارسال‌شده قابل ویرایش نیست.' ] ];
+        if ( in_array( $existing->getStatus(), [ 'approved', 'archived', 'cancelled' ], true ) ) {
+            return [ 'success' => false, 'errors' => [ 'general' => 'نامهٔ ارسال‌شده، بایگانی یا باطل‌شده قابل ویرایش نیست.' ] ];
         }
         $oldValues = $existing->toArray();
+        if ( ! empty( $dto->secretariatId ) ) {
+            $existing->setSecretariatId( SecretariatService::resolveForUser( (int) $dto->secretariatId, get_current_user_id() ) );
+        }
         $existing->setNumber($dto->number);
         $existing->setSubject($dto->subject);
         $existing->setContent($dto->content);
@@ -384,16 +381,13 @@ class CorrespondenceService {
      * Create internal letter
      */
     public function createInternalLetter(InternalLetterDTO $dto) {
+        $secretariatId = SecretariatService::resolveForUser( (int) $dto->secretariatId, get_current_user_id() );
         // Validate (except number can be empty for auto-generation)
         $number = trim($dto->number ?? '');
-        if (empty($number)) {
-            $number = $this->generateNextInternalNumber('INT-');
+        if (empty($number) || $this->repository->numberExists($number)) {
+            $number = $this->allocateUniqueNumber('internal', $secretariatId);
         }
-        $maxAttempts = 20;
-        while ($this->repository->numberExists($number) && $maxAttempts-- > 0) {
-            $number = $this->incrementInternalNumber($number);
-        }
-        if ($this->repository->numberExists($number)) {
+        if ($number === '') {
             return ['success' => false, 'errors' => ['letter_number' => 'امکان تخصیص شماره خودکار وجود ندارد. لطفاً دوباره تلاش کنید.']];
         }
         $dto->number = $number;
@@ -409,6 +403,7 @@ class CorrespondenceService {
 
         // Create entity
         $correspondence = new Correspondence();
+        $correspondence->setSecretariatId($secretariatId);
         $correspondence->setType('internal');
         $correspondence->setNumber($dto->number);
         $correspondence->setSubject($dto->subject);
@@ -431,8 +426,8 @@ class CorrespondenceService {
         $correspondence->setCreatedBy(get_current_user_id());
         $correspondence->setCreatedAt(current_time('mysql'));
         
-        // Save
-        $id = $this->repository->save($correspondence);
+        // Save with retry on concurrent unique-key race
+        $id = $this->saveWithNumberRetry($correspondence, 'internal', $secretariatId);
         
         if ($id) {
             // Save additional recipients as CC (so they appear in inbox)
@@ -447,7 +442,7 @@ class CorrespondenceService {
             
             // Log action
             $this->logAction($id, 'create_internal', null, $correspondence->toArray());
-            NumberingHelper::syncSequence( 'internal', $correspondence->getNumber() );
+            NumberingHelper::syncSequence( 'internal', (string) $correspondence->getNumber(), $secretariatId );
             $correspondence->setId($id);
             if ( $dto->status !== 'draft' ) {
                 $this->notifyLetterStakeholders($correspondence, $ccRecipients ?? [], NotificationService::TYPE_NEW_LETTER, 'نامه داخلی جدید');
@@ -599,49 +594,64 @@ class CorrespondenceService {
     /**
      * Generate next letter number
      */
-    public function generateNextIncomingNumber($prefix = '') {
+    public function generateNextIncomingNumber($prefix = '', int $secretariatId = 0) {
         unset( $prefix );
-        return NumberingHelper::peekNumber( 'incoming' );
-    }
-
-    /**
-     * Increment incoming letter number (for resolving duplicates)
-     */
-    private function incrementIncomingNumber($number) {
-        unset( $number );
-        return NumberingHelper::nextNumber( 'incoming' );
+        return NumberingHelper::peekNumber( 'incoming', $secretariatId );
     }
 
     /**
      * Generate next outgoing number
      */
-    public function generateNextOutgoingNumber($prefix = '') {
+    public function generateNextOutgoingNumber($prefix = '', int $secretariatId = 0) {
         unset( $prefix );
-        return NumberingHelper::peekNumber( 'outgoing' );
-    }
-
-    /**
-     * Increment outgoing letter number (for resolving duplicates / race)
-     */
-    private function incrementOutgoingNumber($number) {
-        unset( $number );
-        return NumberingHelper::nextNumber( 'outgoing' );
+        return NumberingHelper::peekNumber( 'outgoing', $secretariatId );
     }
 
     /**
      * Generate next internal number
      */
-    public function generateNextInternalNumber($prefix = '') {
+    public function generateNextInternalNumber($prefix = '', int $secretariatId = 0) {
         unset( $prefix );
-        return NumberingHelper::peekNumber( 'internal' );
+        return NumberingHelper::peekNumber( 'internal', $secretariatId );
     }
 
     /**
-     * Increment internal letter number (for resolving duplicates / race)
+     * Atomically allocate a unique number for a letter type and secretariat.
      */
-    private function incrementInternalNumber($number) {
-        unset( $number );
-        return NumberingHelper::nextNumber( 'internal' );
+    private function allocateUniqueNumber( string $type, int $secretariatId = 0 ): string {
+        $maxAttempts = 50;
+        while ( $maxAttempts-- > 0 ) {
+            $candidate = NumberingHelper::nextNumber( $type, $secretariatId );
+            if ( ! $this->repository->numberExists( $candidate ) ) {
+                return $candidate;
+            }
+        }
+        return '';
+    }
+
+    /**
+     * Save correspondence, retrying with a freshly allocated number if a concurrent
+     * insert hit the UNIQUE KEY on `number`.
+     *
+     * @return int|false
+     */
+    private function saveWithNumberRetry( Correspondence $correspondence, string $type, int $secretariatId ) {
+        $attempts = 5;
+        while ( $attempts-- > 0 ) {
+            $id = $this->repository->save( $correspondence );
+            if ( $id ) {
+                return $id;
+            }
+            if ( ! $this->repository->numberExists( (string) $correspondence->getNumber() ) ) {
+                return false;
+            }
+            $next = $this->allocateUniqueNumber( $type, $secretariatId );
+            if ( $next === '' ) {
+                return false;
+            }
+            $correspondence->setNumber( $next );
+        }
+        return false;
     }
 
     /**
@@ -772,7 +782,7 @@ class CorrespondenceService {
 
         // Sort by timestamp
         usort($history, function($a, $b) {
-            return strtotime($a['timestamp']) - strtotime($b['timestamp']);
+            return (int) strtotime((string) ($a['timestamp'] ?? '')) - (int) strtotime((string) ($b['timestamp'] ?? ''));
         });
 
         return $history;
@@ -870,7 +880,7 @@ class CorrespondenceService {
         if ( $user_id === $author_id ) {
             return true;
         }
-        if ( current_user_can( 'persian_oa_manage_all_letters' ) ) {
+        if ( user_can( $user_id, 'persian_oa_manage_all_letters' ) ) {
             return true;
         }
         return $letter && ( (int) $letter->getCreatedBy() === $user_id || (int) $letter->getPrimaryRecipient() === $user_id );
@@ -1069,15 +1079,29 @@ class CorrespondenceService {
     }
 
     /**
-     * Delete a letter, its files and related rows. The audit trail keeps a snapshot.
+     * Delete a draft physically, or void/cancel (ابطال) an officially registered letter
+     * so secretariat register numbers and cross-references remain intact.
+     *
+     * @return string|false 'deleted', 'cancelled', or false on failure.
      */
-    public function deleteLetter( Correspondence $letter ): bool {
+    public function deleteLetter( Correspondence $letter ) {
         $id = (int) $letter->getId();
-        foreach ( $this->repository->getAttachments( $id ) as $attachment ) {
-            AttachmentUploadService::deleteStoredFile( (string) $attachment->file_path );
+        if ( $letter->getStatus() === 'draft' ) {
+            foreach ( $this->repository->getAttachments( $id ) as $attachment ) {
+                AttachmentUploadService::deleteStoredFile( (string) $attachment->file_path );
+            }
+            $this->logAction( $id, 'delete', $letter->toArray(), null );
+            return $this->repository->delete( $id ) ? 'deleted' : false;
         }
-        $this->logAction( $id, 'delete', $letter->toArray(), null );
-        return (bool) $this->repository->delete( $id );
+
+        $old = $letter->toArray();
+        $letter->setStatus( 'cancelled' );
+        $letter->setUpdatedBy( get_current_user_id() );
+        if ( ! $this->repository->update( $letter ) ) {
+            return false;
+        }
+        $this->logAction( $id, 'cancel', [ 'status' => $old['status'] ?? '' ], [ 'status' => 'cancelled' ] );
+        return 'cancelled';
     }
 
     public function deleteAttachment( object $attachment ): bool {
@@ -1100,6 +1124,26 @@ class CorrespondenceService {
     }
 
     /**
+     * Latest rejection comment from audit log for a rejected outgoing letter.
+     */
+    public function getLatestRejectionComment( int $correspondenceId ): string {
+        global $wpdb;
+        $table = $wpdb->prefix . 'persian_oa_audit_log';
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+        $raw = $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT new_value FROM {$table} WHERE correspondence_id = %d AND action = 'reject_outgoing' ORDER BY id DESC LIMIT 1",
+                $correspondenceId
+            )
+        );
+        if ( ! $raw ) {
+            return '';
+        }
+        $data = maybe_unserialize( $raw );
+        return is_array( $data ) && ! empty( $data['comment'] ) ? (string) $data['comment'] : '';
+    }
+
+    /**
      * @return array<int, object>
      */
     public function getAuditLog( int $correspondence_id, int $limit = 12 ): array {
@@ -1115,15 +1159,26 @@ class CorrespondenceService {
      * @return object|null
      */
     public function getPendingReferralForUser( int $correspondence_id, int $user_id ) {
+        $all = $this->getPendingReferralsForUser( $correspondence_id, $user_id );
+        return $all[0] ?? null;
+    }
+
+    /**
+     * Return all pending referrals for a user on a given letter (newest first).
+     *
+     * @return array<int, object>
+     */
+    public function getPendingReferralsForUser( int $correspondence_id, int $user_id ): array {
         global $wpdb;
         $table = $wpdb->prefix . 'persian_oa_referrals';
-        return $wpdb->get_row(
+        $rows  = $wpdb->get_results(
             $wpdb->prepare(
-                "SELECT * FROM {$table} WHERE correspondence_id = %d AND to_user = %d AND status = 'pending' ORDER BY id DESC LIMIT 1",
+                "SELECT * FROM {$table} WHERE correspondence_id = %d AND to_user = %d AND status = 'pending' ORDER BY id DESC",
                 $correspondence_id,
                 $user_id
             )
         );
+        return is_array( $rows ) ? $rows : [];
     }
 
     /**

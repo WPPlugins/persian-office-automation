@@ -21,6 +21,7 @@ class OutgoingLetterDTO {
     ];
     
     public $id;
+    public $secretariatId = 0;
     public $number;
     public $letterDate;
     public $letterDateGregorian;
@@ -47,6 +48,7 @@ class OutgoingLetterDTO {
         $dto = new self();
         
         $dto->id = isset($data['id']) ? intval($data['id']) : null;
+        $dto->secretariatId = isset($data['secretariat_id']) ? absint($data['secretariat_id']) : 0;
         
         $number = isset($data['letter_number']) ? JalaliDate::toEnglishNumbers($data['letter_number']) : '';
         $dto->number = sanitize_text_field($number);

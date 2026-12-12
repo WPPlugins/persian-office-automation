@@ -13,6 +13,7 @@ use PersianOfficeAutomation\Application\Services\CorrespondenceService;
 use PersianOfficeAutomation\Application\Services\CartableService;
 use PersianOfficeAutomation\Application\Services\LetterAccessService;
 use PersianOfficeAutomation\Application\Services\ProtectedUploadService;
+use PersianOfficeAutomation\Application\Services\SecretariatService;
 use PersianOfficeAutomation\Common\UIHelper;
 use PersianOfficeAutomation\Common\UserDirectory;
 use PersianOfficeAutomation\Infrastructure\Repository\CorrespondenceRepository;
@@ -48,13 +49,19 @@ class IncomingLetterController {
             wp_die( 'شما مجوز ایجاد نامه ندارید.' );
         }
 
-        $upload = AttachmentUploadService::fromRequest( 'attachments', ProtectedUploadService::CONTEXT_LETTERS );
-        if ( $upload['error'] !== '' ) {
-            $this->redirectWithErrors( $letter_id, [ 'attachments' => $upload['error'] ] );
+        $submit_mode = isset( $_POST['submit_mode'] ) ? sanitize_key( wp_unslash( $_POST['submit_mode'] ) ) : '';
+        $raw_status  = isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : 'draft';
+        if ( $submit_mode === 'draft' ) {
+            $resolved_status = 'draft';
+        } elseif ( $submit_mode === 'final' ) {
+            $resolved_status = ( $raw_status === 'draft' || $raw_status === '' ) ? 'pending' : $raw_status;
+        } else {
+            $resolved_status = $raw_status ?: 'draft';
         }
-        
+
         $data = [
             'id' => $letter_id ?: null,
+            'secretariat_id' => isset($_POST['secretariat_id']) ? absint($_POST['secretariat_id']) : 0,
             'number' => isset($_POST['number']) ? sanitize_text_field(wp_unslash($_POST['number'])) : '',
             'reference_number' => isset($_POST['reference_number']) ? sanitize_text_field(wp_unslash($_POST['reference_number'])) : '',
             'subject' => isset($_POST['subject']) ? sanitize_text_field(wp_unslash($_POST['subject'])) : '',
@@ -67,7 +74,7 @@ class IncomingLetterController {
             'category' => isset($_POST['category']) ? sanitize_text_field(wp_unslash($_POST['category'])) : '',
             'priority' => isset($_POST['priority']) ? sanitize_text_field(wp_unslash($_POST['priority'])) : 'medium',
             'confidentiality' => isset($_POST['confidentiality']) ? sanitize_text_field(wp_unslash($_POST['confidentiality'])) : 'normal',
-            'status' => isset($_POST['status']) ? sanitize_text_field(wp_unslash($_POST['status'])) : 'draft',
+            'status' => $resolved_status,
             'letter_date' => isset($_POST['letter_date']) ? sanitize_text_field(wp_unslash($_POST['letter_date'])) : '',
             'letter_date_gregorian' => isset($_POST['letter_date_gregorian']) ? sanitize_text_field(wp_unslash($_POST['letter_date_gregorian'])) : '',
             'received_at' => isset($_POST['received_at']) ? sanitize_text_field(wp_unslash($_POST['received_at'])) : '',
@@ -84,6 +91,12 @@ class IncomingLetterController {
             'keywords' => isset($_POST['keywords']) ? sanitize_text_field(wp_unslash($_POST['keywords'])) : '',
             'notes' => isset($_POST['notes']) ? sanitize_textarea_field(wp_unslash($_POST['notes'])) : ''
         ];
+
+        $upload = AttachmentUploadService::fromRequest( 'attachments', ProtectedUploadService::CONTEXT_LETTERS );
+        if ( $upload['error'] !== '' ) {
+            $this->redirectWithErrors( $letter_id, [ 'attachments' => $upload['error'] ], $data );
+        }
+
         $dto = IncomingLetterDTO::fromRequest($data);
         $dto->attachments = $upload['attachments'];
         
@@ -91,7 +104,7 @@ class IncomingLetterController {
 
         if ( empty( $result['success'] ) ) {
             AttachmentUploadService::deleteStoredFiles( $upload['attachments'] );
-            $this->redirectWithErrors( $letter_id, (array) ( $result['errors'] ?? [] ) );
+            $this->redirectWithErrors( $letter_id, (array) ( $result['errors'] ?? [] ), $data );
         }
 
         wp_safe_redirect( add_query_arg( [
@@ -104,9 +117,14 @@ class IncomingLetterController {
 
     /**
      * @param array<string, string> $errors
+     * @param array<string, mixed>  $old_input
      */
-    private function redirectWithErrors( int $letter_id, array $errors ): void {
-        set_transient( 'persian_oa_form_errors_' . get_current_user_id(), $errors, 60 );
+    private function redirectWithErrors( int $letter_id, array $errors, array $old_input = [] ): void {
+        $uid = get_current_user_id();
+        set_transient( 'persian_oa_form_errors_' . $uid, $errors, 60 );
+        if ( ! empty( $old_input ) ) {
+            set_transient( 'persian_oa_form_old_' . $uid, $old_input, 60 );
+        }
         $args = [ 'page' => 'persian-oa-incoming-letters', 'error' => '1' ];
         if ( $letter_id ) {
             $args['action'] = 'edit';
@@ -149,27 +167,18 @@ class IncomingLetterController {
     }
 
     /**
-     * List/filter GET must include a valid nonce when any filter or flash parameter is present.
+     * Validate GET nonce only when provided; read-only filter/search links remain bookmarkable.
      */
     private function verify_incoming_list_get_nonce(): void {
-        if ( isset( $_GET['persian_oa_list_nonce'] ) ) {
+        if ( isset( $_GET['persian_oa_list_nonce'] ) && $_GET['persian_oa_list_nonce'] !== '' ) {
             if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['persian_oa_list_nonce'] ) ), 'persian_oa_incoming_list' ) ) {
                 wp_die( esc_html__( 'Security check failed.', 'persian-office-automation' ), '', [ 'response' => 403 ] );
             }
-            return;
-        }
-        if (
-            ( isset( $_GET['message'] ) && $_GET['message'] !== '' )
-            || ( isset( $_GET['status'] ) && $_GET['status'] !== '' )
-            || ( isset( $_GET['s'] ) && (string) $_GET['s'] !== '' )
-            || ( isset( $_GET['priority'] ) && $_GET['priority'] !== '' )
-        ) {
-            wp_die( esc_html__( 'Security check failed.', 'persian-office-automation' ), '', [ 'response' => 403 ] );
         }
     }
 
     /**
-     * Incoming letters list (nonce verified here; view has no raw $_GET reads).
+     * Incoming letters list (view has no raw $_GET reads).
      */
     public function renderList(): void {
         if ( ! current_user_can( 'persian_oa_view_letter' ) && ! current_user_can( 'manage_options' ) ) {
@@ -177,19 +186,32 @@ class IncomingLetterController {
         }
         $this->verify_incoming_list_get_nonce();
 
+        $current_user_id          = get_current_user_id();
         $incoming_message         = isset( $_GET['message'] ) ? sanitize_text_field( wp_unslash( $_GET['message'] ) ) : '';
         $incoming_status_filter   = isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : '';
         $incoming_search_value    = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
         $incoming_priority_filter = isset( $_GET['priority'] ) ? sanitize_key( wp_unslash( $_GET['priority'] ) ) : '';
+        $incoming_category_filter = isset( $_GET['category'] ) ? sanitize_text_field( wp_unslash( $_GET['category'] ) ) : '';
+        $incoming_date_from_raw   = isset( $_GET['date_from'] ) ? sanitize_text_field( wp_unslash( $_GET['date_from'] ) ) : '';
+        $incoming_date_to_raw     = isset( $_GET['date_to'] ) ? sanitize_text_field( wp_unslash( $_GET['date_to'] ) ) : '';
+        $incoming_date_from       = LetterActionController::normalizeFilterDate( $incoming_date_from_raw );
+        $incoming_date_to         = LetterActionController::normalizeFilterDate( $incoming_date_to_raw );
+        $incoming_secretariat     = isset( $_GET['secretariat_id'] ) ? absint( $_GET['secretariat_id'] ) : 0;
         $requested_page           = isset( $_GET['paged'] ) ? absint( $_GET['paged'] ) : 1;
 
+        $secretariats = SecretariatService::getAccessibleForUser( $current_user_id );
         $filters = [
-            'status'   => in_array( $incoming_status_filter, [ 'draft', 'pending', 'approved', 'rejected', 'archived' ], true ) ? $incoming_status_filter : '',
-            'priority' => in_array( $incoming_priority_filter, [ 'low', 'medium', 'high', 'urgent' ], true ) ? $incoming_priority_filter : '',
-            'search'   => $incoming_search_value,
+            'status'         => in_array( $incoming_status_filter, [ 'draft', 'pending', 'approved', 'rejected', 'archived', 'cancelled' ], true ) ? $incoming_status_filter : '',
+            'priority'       => in_array( $incoming_priority_filter, [ 'low', 'medium', 'normal', 'high', 'urgent' ], true ) ? $incoming_priority_filter : '',
+            'category'       => $incoming_category_filter,
+            'date_from'      => $incoming_date_from,
+            'date_to'        => $incoming_date_to,
+            'search'         => $incoming_search_value,
+            'secretariat_id' => $incoming_secretariat,
         ];
-        if ( ! LetterAccessService::isSupervisor( get_current_user_id() ) ) {
-            $filters['exclude_confidential_for'] = get_current_user_id();
+        if ( ! LetterAccessService::isSupervisor( $current_user_id ) ) {
+            $filters['exclude_confidential_for'] = $current_user_id;
+            $filters['secretariat_ids']          = SecretariatService::getAccessibleIdsForUser( $current_user_id );
         }
 
         $repository  = new CorrespondenceRepository();
@@ -197,13 +219,16 @@ class IncomingLetterController {
         $pagination  = UIHelper::paginate( $requested_page, $total, self::PER_PAGE );
         $letters     = $repository->paginateByType( 'incoming', $filters, self::PER_PAGE, $pagination['offset'] );
         $page_args   = array_filter( [
-            'page'                  => 'persian-oa-incoming-letters',
-            'status'                => $filters['status'],
-            'priority'              => $filters['priority'],
-            's'                     => $incoming_search_value,
-            'persian_oa_list_nonce' => wp_create_nonce( 'persian_oa_incoming_list' ),
+            'page'           => 'persian-oa-incoming-letters',
+            'status'         => $filters['status'],
+            'priority'       => $filters['priority'],
+            'category'       => $incoming_category_filter,
+            'date_from'      => $incoming_date_from_raw,
+            'date_to'        => $incoming_date_to_raw,
+            'secretariat_id' => $incoming_secretariat ?: '',
+            's'              => $incoming_search_value,
         ] );
-        $current_user_id = get_current_user_id();
+        $export_csv_url = LetterActionController::exportCsvUrl( 'incoming', $filters );
 
         require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/incoming.php';
     }
@@ -241,7 +266,23 @@ class IncomingLetterController {
             $errors = [];
         }
 
-        $next_number = $letter ? '' : $this->service->generateNextIncomingNumber( 'IN-' );
+        $old_input = get_transient( 'persian_oa_form_old_' . $user_id );
+        if ( $old_input ) {
+            delete_transient( 'persian_oa_form_old_' . $user_id );
+        }
+        if ( ! is_array( $old_input ) ) {
+            $old_input = [];
+        }
+
+        $secretariats   = SecretariatService::getAccessibleForUser( $user_id );
+        $default_sec_id = ! empty( $old_input['secretariat_id'] )
+            ? (int) $old_input['secretariat_id']
+            : ( $letter ? (int) $letter->getSecretariatId() : SecretariatService::resolveForUser( 0, $user_id ) );
+        $secretariat_previews = [];
+        foreach ( $secretariats as $sec ) {
+            $secretariat_previews[ (int) $sec->id ] = $this->service->generateNextIncomingNumber( 'IN-', (int) $sec->id );
+        }
+        $next_number = $letter ? '' : ( $secretariat_previews[ $default_sec_id ] ?? $this->service->generateNextIncomingNumber( 'IN-', $default_sec_id ) );
         $users       = UserDirectory::officeUsers();
 
         require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/incoming-form.php';
@@ -263,13 +304,15 @@ class IncomingLetterController {
         $referrals        = $this->service->getReferrals( $letter_id );
         $letter_comments  = $this->service->getLetterComments( $letter_id );
         $letter_audit     = $this->service->getAuditLog( $letter_id );
-        $pending_referral = $this->service->getPendingReferralForUser( $letter_id, $user_id );
+        $pending_referrals = $this->service->getPendingReferralsForUser( $letter_id, $user_id );
+        $pending_referral  = $pending_referrals[0] ?? null;
         $view_page        = 'persian-oa-incoming-letters';
         $view_message     = isset( $_GET['message'] ) ? sanitize_key( wp_unslash( $_GET['message'] ) ) : '';
         $can_edit         = LetterAccessService::canEdit( $letter, $user_id );
         $can_delete       = LetterAccessService::canDelete( $letter, $user_id );
         $can_refer        = LetterAccessService::canRefer( $letter, $user_id );
         $can_reply        = LetterAccessService::canRecordReply( $letter, $user_id );
+        $can_see_notes    = LetterAccessService::isSupervisor( $user_id ) || (int) $letter->getCreatedBy() === $user_id;
 
         require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/incoming-view.php';
     }

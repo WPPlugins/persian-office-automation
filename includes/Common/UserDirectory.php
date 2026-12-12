@@ -16,7 +16,7 @@ class UserDirectory {
 	/**
 	 * Capabilities that make a user part of the office.
 	 */
-	const OFFICE_CAPS = [ 'manage_options', 'persian_oa_view_letter', 'persian_oa_create_letter', 'persian_oa_manage_all_letters' ];
+	const OFFICE_CAPS = [ 'manage_options', 'persian_oa_access', 'persian_oa_view_letter', 'persian_oa_create_letter', 'persian_oa_manage_all_letters' ];
 
 	/** @var array<int, \WP_User>|null */
 	private static $cache = null;

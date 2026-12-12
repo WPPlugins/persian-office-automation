@@ -26,7 +26,10 @@ class JalaliDate {
             return '-';
         }
         
-        $timestamp = is_numeric($date) ? $date : strtotime($date);
+        $timestamp = is_numeric($date) ? (int) $date : strtotime((string) $date);
+        if ($timestamp === false) {
+            return '-';
+        }
         
         return self::jdate($format, $timestamp);
     }
@@ -42,7 +45,10 @@ class JalaliDate {
             return '-';
         }
         
-        $timestamp = is_numeric($datetime) ? $datetime : strtotime($datetime);
+        $timestamp = is_numeric($datetime) ? (int) $datetime : strtotime((string) $datetime);
+        if ($timestamp === false) {
+            return '-';
+        }
         
         return self::jdate('Y/m/d', $timestamp) . ' ساعت ' . self::jdate('H:i', $timestamp);
     }
@@ -58,7 +64,10 @@ class JalaliDate {
             return '-';
         }
         
-        $timestamp = is_numeric($date) ? $date : strtotime($date);
+        $timestamp = is_numeric($date) ? (int) $date : strtotime((string) $date);
+        if ($timestamp === false) {
+            return '-';
+        }
         $diff = current_time('timestamp') - $timestamp;
         
         if ($diff < 60) {
@@ -92,9 +101,12 @@ class JalaliDate {
      * @return string
      */
     public static function jdate($format, $timestamp = null) {
-        if ($timestamp === null) {
+        if ($timestamp === null || $timestamp === false) {
             $timestamp = time();
+        } else {
+            $timestamp = (int) $timestamp;
         }
+        $format = (string) $format;
         
         list($jy, $jm, $jd) = self::gregorianToJalali(
             (int) gmdate( 'Y', $timestamp ),
@@ -123,16 +135,16 @@ class JalaliDate {
                     $output .= $jy;
                     break;
                 case 'y':
-                    $output .= substr($jy, 2);
+                    $output .= substr((string) $jy, 2);
                     break;
                 case 'm':
-                    $output .= str_pad($jm, 2, '0', STR_PAD_LEFT);
+                    $output .= str_pad((string) $jm, 2, '0', STR_PAD_LEFT);
                     break;
                 case 'n':
                     $output .= $jm;
                     break;
                 case 'd':
-                    $output .= str_pad($jd, 2, '0', STR_PAD_LEFT);
+                    $output .= str_pad((string) $jd, 2, '0', STR_PAD_LEFT);
                     break;
                 case 'j':
                     $output .= $jd;
@@ -141,7 +153,7 @@ class JalaliDate {
                     $output .= $monthNames[$jm];
                     break;
                 case 'M':
-                    $output .= substr($monthNames[$jm], 0, 3);
+                    $output .= mb_substr($monthNames[$jm], 0, 3);
                     break;
                 case 'l':
                     $output .= $weekDays[ (int) gmdate( 'w', $timestamp ) ];
@@ -230,7 +242,7 @@ class JalaliDate {
         $persian = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
         $english = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
         
-        return str_replace($english, $persian, $string);
+        return str_replace($english, $persian, (string) $string);
     }
     
     /**
@@ -243,7 +255,7 @@ class JalaliDate {
         $persian = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
         $english = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
         
-        return str_replace($persian, $english, $string);
+        return str_replace($persian, $english, (string) $string);
     }
     
     /**
@@ -328,8 +340,10 @@ class JalaliDate {
      */
     public static function jalaliToGregorianString($jalaliDate) {
         // Parse Jalali date
-        $jalaliDate = str_replace(['/', '-'], ' ', $jalaliDate);
-        $parts = array_filter(explode(' ', $jalaliDate));
+        $jalaliDate = str_replace(['/', '-'], ' ', (string) $jalaliDate);
+        $parts = array_values(array_filter(explode(' ', $jalaliDate), static function ($v) {
+            return $v !== '';
+        }));
         
         if ( count( $parts ) !== 3 ) {
             return gmdate( 'Y-m-d' );
@@ -369,7 +383,7 @@ class JalaliDate {
             return $date;
         }
         
-        $timestamp = is_numeric($date) ? $date : strtotime($date);
+        $timestamp = is_numeric($date) ? (int) $date : strtotime((string) $date);
         
         if ($timestamp === false) {
             return '-';

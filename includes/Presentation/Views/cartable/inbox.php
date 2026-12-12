@@ -215,8 +215,9 @@ $currentUser = wp_get_current_user();
                                 
                                 <?php if ($item->description): ?>
                                     <div class="persian-oa-inbox-item-description">
-                                        <?php echo esc_html(mb_substr($item->description, 0, 120)); ?>
-                                        <?php if (mb_strlen($item->description) > 120) echo '...'; ?>
+                                        <?php $desc = (string) ( $item->description ?? '' ); ?>
+                                        <?php echo esc_html(mb_substr($desc, 0, 120)); ?>
+                                        <?php if (mb_strlen($desc) > 120) echo '...'; ?>
                                     </div>
                                 <?php endif; ?>
                             </div>

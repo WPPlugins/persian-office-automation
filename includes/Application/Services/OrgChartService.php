@@ -7,6 +7,8 @@
 
 namespace PersianOfficeAutomation\Application\Services;
 
+use PersianOfficeAutomation\Common\UserDirectory;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -74,7 +76,7 @@ class OrgChartService {
 	 * @return array<int, array<string, mixed>>
 	 */
 	public static function getNodes(): array {
-		$users = get_users( [ 'orderby' => 'display_name', 'order' => 'ASC' ] );
+		$users = UserDirectory::officeUsers();
 		$nodes = [];
 		foreach ( $users as $user ) {
 			$nodes[] = [

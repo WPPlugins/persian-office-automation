@@ -12,6 +12,7 @@ use PersianOfficeAutomation\Application\DTO\OutgoingLetterDTO;
 use PersianOfficeAutomation\Application\Services\CorrespondenceService;
 use PersianOfficeAutomation\Application\Services\LetterAccessService;
 use PersianOfficeAutomation\Application\Services\NotificationService;
+use PersianOfficeAutomation\Application\Services\SecretariatService;
 use PersianOfficeAutomation\Common\Constants;
 use PersianOfficeAutomation\Common\JalaliDate;
 use PersianOfficeAutomation\Common\SettingsHelper;
@@ -51,6 +52,45 @@ class LetterActionController {
 			$url = add_query_arg( 'letterhead_id', $letterheadId, $url );
 		}
 		return wp_nonce_url( $url, 'persian_oa_letter_export_' . $letterId );
+	}
+
+	/**
+	 * Build a signed URL to export the incoming or outgoing register as CSV (Excel-compatible UTF-8 BOM).
+	 *
+	 * @param array<string, mixed> $filters Active list filters.
+	 */
+	public static function exportCsvUrl( string $type, array $filters = [] ): string {
+		$args = array_filter(
+			[
+				'action'         => 'persian_oa_export_letters_csv',
+				'type'           => $type === 'outgoing' ? 'outgoing' : 'incoming',
+				'status'         => (string) ( $filters['status'] ?? '' ),
+				'priority'       => (string) ( $filters['priority'] ?? '' ),
+				'category'       => (string) ( $filters['category'] ?? '' ),
+				'secretariat_id' => ! empty( $filters['secretariat_id'] ) ? (int) $filters['secretariat_id'] : '',
+				'date_from'      => (string) ( $filters['date_from'] ?? '' ),
+				'date_to'        => (string) ( $filters['date_to'] ?? '' ),
+				's'              => (string) ( $filters['search'] ?? '' ),
+			]
+		);
+		return wp_nonce_url( add_query_arg( $args, admin_url( 'admin-post.php' ) ), 'persian_oa_export_letters_csv' );
+	}
+
+	/**
+	 * Normalize a Jalali or Gregorian filter date to Gregorian Y-m-d.
+	 */
+	public static function normalizeFilterDate( string $value ): string {
+		$value = trim( JalaliDate::toEnglishNumbers( $value ) );
+		if ( $value === '' ) {
+			return '';
+		}
+		if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $value ) && (int) substr( $value, 0, 4 ) > 1800 ) {
+			return $value;
+		}
+		if ( preg_match( '/^1[34]\d{2}[\/\-]\d{1,2}[\/\-]\d{1,2}$/', $value ) ) {
+			return JalaliDate::jalaliToGregorianString( $value );
+		}
+		return '';
 	}
 
 	private static function listPage( string $type ): string {
@@ -94,12 +134,12 @@ class LetterActionController {
 			wp_die( 'شما مجوز حذف این نامه را ندارید.', '', [ 'response' => 403 ] );
 		}
 
-		$type = (string) $letter->getType();
-		$this->service->deleteLetter( $letter );
+		$type   = (string) $letter->getType();
+		$outcome = $this->service->deleteLetter( $letter );
 
 		$args = [
 			'page'                  => self::listPage( $type ),
-			'message'               => 'deleted',
+			'message'               => $outcome === 'cancelled' ? 'cancelled' : 'deleted',
 			'persian_oa_list_nonce' => wp_create_nonce( self::listNonceAction( $type ) ),
 		];
 		if ( $type === 'internal' ) {
@@ -212,7 +252,19 @@ class LetterActionController {
 				$selected_lh = $letterheads[0];
 			}
 		} elseif ( ! empty( $letterheads ) ) {
-			$selected_lh = $letterheads[0];
+			// Prefer the letter's secretariat default letterhead if configured.
+			$sec = SecretariatService::findById( (int) $letter->getSecretariatId() );
+			if ( $sec && ! empty( $sec->letterhead_id ) ) {
+				foreach ( $letterheads as $candidate ) {
+					if ( (int) $candidate->getId() === (int) $sec->letterhead_id ) {
+						$selected_lh = $candidate;
+						break;
+					}
+				}
+			}
+			if ( ! $selected_lh ) {
+				$selected_lh = $letterheads[0];
+			}
 		}
 
 		$letter_date_raw = $letter->getLetterDate();
@@ -287,6 +339,125 @@ class LetterActionController {
 		nocache_headers();
 		header( 'Content-Type: text/html; charset=UTF-8' );
 		require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/letter-export.php';
+		exit;
+	}
+
+	/**
+	 * Export incoming or outgoing register (اندیکاتور) to UTF-8 CSV with BOM for Excel.
+	 */
+	public function handleExportCsv(): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Verified immediately below.
+		if ( ! isset( $_GET['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'persian_oa_export_letters_csv' ) ) {
+			wp_die( 'لینک خروجی منقضی شده است.', '', [ 'response' => 403 ] );
+		}
+		if ( ! current_user_can( 'persian_oa_view_letter' ) && ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'شما مجوز خروجی گرفتن از مکاتبات را ندارید.', '', [ 'response' => 403 ] );
+		}
+
+		$user_id = get_current_user_id();
+		$type    = ( isset( $_GET['type'] ) && $_GET['type'] === 'outgoing' ) ? 'outgoing' : 'incoming';
+		$status  = isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : '';
+		$prio    = isset( $_GET['priority'] ) ? sanitize_key( wp_unslash( $_GET['priority'] ) ) : '';
+		$cat     = isset( $_GET['category'] ) ? sanitize_text_field( wp_unslash( $_GET['category'] ) ) : '';
+		$sec_id  = isset( $_GET['secretariat_id'] ) ? absint( $_GET['secretariat_id'] ) : 0;
+		$search  = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
+		$from    = isset( $_GET['date_from'] ) ? self::normalizeFilterDate( sanitize_text_field( wp_unslash( $_GET['date_from'] ) ) ) : '';
+		$to      = isset( $_GET['date_to'] ) ? self::normalizeFilterDate( sanitize_text_field( wp_unslash( $_GET['date_to'] ) ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		$filters = [
+			'status'         => in_array( $status, [ 'draft', 'pending', 'approved', 'rejected', 'archived', 'cancelled' ], true ) ? $status : '',
+			'priority'       => in_array( $prio, [ 'low', 'medium', 'normal', 'high', 'urgent' ], true ) ? $prio : '',
+			'category'       => $cat,
+			'secretariat_id' => $sec_id,
+			'date_from'      => $from,
+			'date_to'        => $to,
+			'search'         => $search,
+		];
+		if ( ! LetterAccessService::isSupervisor( $user_id ) ) {
+			$filters['exclude_confidential_for'] = $user_id;
+			$filters['secretariat_ids']          = SecretariatService::getAccessibleIdsForUser( $user_id );
+		}
+
+		$rows = $this->repository->paginateByType( $type, $filters, 5000, 0 );
+
+		$status_labels = [
+			'draft'     => 'پیش‌نویس',
+			'pending'   => $type === 'outgoing' ? 'در انتظار تایید' : 'در انتظار پاسخ',
+			'approved'  => $type === 'outgoing' ? 'ارسال شده' : 'تایید شده',
+			'rejected'  => 'رد شده',
+			'archived'  => 'بایگانی شده',
+			'cancelled' => 'باطل شده',
+		];
+		$categories = get_option( 'persian_oa_incoming_categories', Constants::LETTER_TYPES );
+
+		$filename = 'indikator-' . $type . '-' . current_time( 'Y-m-d' ) . '.csv';
+		nocache_headers();
+		header( 'Content-Type: text/csv; charset=UTF-8' );
+		header( 'Content-Disposition: attachment; filename="' . $filename . '"' );
+
+		$out = fopen( 'php://output', 'w' );
+		if ( $out === false ) {
+			exit;
+		}
+		// UTF-8 BOM so Microsoft Excel displays Persian correctly.
+		fwrite( $out, "\xEF\xBB\xBF" );
+
+		if ( $type === 'incoming' ) {
+			fputcsv( $out, [ 'دبیرخانه', 'شماره نامه', 'شماره مرجع', 'تاریخ نامه', 'تاریخ دریافت', 'موضوع', 'فرستنده', 'دسته‌بندی', 'اولویت', 'محرمانگی', 'وضعیت', 'گیرنده اصلی', 'مهلت پاسخ', 'کد بایگانی' ] );
+		} else {
+			fputcsv( $out, [ 'دبیرخانه', 'شماره نامه', 'عطف به', 'تاریخ نامه', 'تاریخ ارسال', 'موضوع', 'گیرنده', 'امضاکننده', 'اولویت', 'محرمانگی', 'روش ارسال', 'وضعیت' ] );
+		}
+
+		foreach ( $rows as $row ) {
+			$sec_name = SecretariatService::getName( (int) ( $row->secretariat_id ?? 1 ) );
+			$conf     = Constants::CONFIDENTIALITY_LEVELS[ (string) ( $row->confidentiality ?? 'normal' ) ] ?? 'عادی';
+			$prio_lbl = UIHelper::priorityLabel( $row->priority ?? 'normal' );
+			$st_lbl   = $status_labels[ (string) ( $row->status ?? '' ) ] ?? (string) ( $row->status ?? '' );
+			$l_date   = ! empty( $row->letter_date ) && $row->letter_date !== '0000-00-00' ? JalaliDate::format( $row->letter_date, 'date' ) : '';
+			$primary  = ! empty( $row->primary_recipient ) ? UserDirectory::displayName( (int) $row->primary_recipient ) : '';
+
+			if ( $type === 'incoming' ) {
+				$rec_date = ! empty( $row->received_at ) ? JalaliDate::format( $row->received_at, 'date' ) : '';
+				$dl_date  = ! empty( $row->deadline ) ? JalaliDate::format( $row->deadline, 'date' ) : '';
+				$cat_lbl  = $categories[ (string) ( $row->category ?? '' ) ] ?? (string) ( $row->category ?? '' );
+				fputcsv( $out, [
+					$sec_name,
+					(string) $row->number,
+					(string) ( $row->reference_number ?? '' ),
+					$l_date,
+					$rec_date,
+					(string) $row->subject,
+					(string) ( $row->sender ?? '' ),
+					$cat_lbl,
+					$prio_lbl,
+					$conf,
+					$st_lbl,
+					$primary,
+					$dl_date,
+					(string) ( $row->archive_code ?? '' ),
+				] );
+			} else {
+				$sent_date = ! empty( $row->sent_at ) ? JalaliDate::format( $row->sent_at, 'date' ) : '';
+				$delivery  = OutgoingLetterDTO::DELIVERY_METHODS[ (string) ( $row->delivery_method ?? '' ) ] ?? '';
+				fputcsv( $out, [
+					$sec_name,
+					(string) $row->number,
+					(string) ( $row->reference_number ?? '' ),
+					$l_date,
+					$sent_date,
+					(string) $row->subject,
+					(string) ( $row->recipient ?? '' ),
+					$primary,
+					$prio_lbl,
+					$conf,
+					$delivery,
+					$st_lbl,
+				] );
+			}
+		}
+
+		fclose( $out );
 		exit;
 	}
 }

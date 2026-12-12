@@ -46,9 +46,11 @@ if ( ! isset( $task_list_filter ) || ! isset( $task_filters[ $task_list_filter ]
                     </a>
                 </div>
                 
+                <?php if ( current_user_can( 'persian_oa_create_tasks' ) ) : ?>
                 <a href="<?php echo esc_url( add_query_arg( [ 'action' => 'new' ], admin_url( 'admin.php?page=persian-oa-tasks' ) ) ); ?>" class="persian-oa-btn persian-oa-btn-primary">
                     <span class="dashicons dashicons-plus-alt2"></span> وظیفه جدید
                 </a>
+                <?php endif; ?>
             </div>
         </div>
         

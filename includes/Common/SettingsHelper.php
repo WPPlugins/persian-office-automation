@@ -154,17 +154,42 @@ class SettingsHelper {
 		if ( ! is_array( $parts ) || ( $parts['scheme'] ?? '' ) !== 'https' || empty( $parts['host'] ) ) {
 			return false;
 		}
-		$host = strtolower( (string) $parts['host'] );
-		if ( $host === 'localhost' || substr( $host, -6 ) === '.local' ) {
+		$host = strtolower( trim( (string) $parts['host'], '[]' ) );
+		if ( $host === '' || $host === 'localhost' || substr( $host, -6 ) === '.local' || substr( $host, -9 ) === '.internal' ) {
 			return false;
 		}
 		if ( filter_var( $host, FILTER_VALIDATE_IP ) ) {
 			return (bool) filter_var( $host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE );
 		}
-		$resolved = gethostbyname( $host );
-		if ( $resolved === $host && ! filter_var( $resolved, FILTER_VALIDATE_IP ) ) {
-			return true;
+
+		$ips = [];
+		if ( function_exists( 'dns_get_record' ) ) {
+			$records = @dns_get_record( $host, DNS_A | DNS_AAAA ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- DNS lookup may warn on unreachable hosts.
+			if ( is_array( $records ) ) {
+				foreach ( $records as $record ) {
+					if ( ! empty( $record['ip'] ) ) {
+						$ips[] = (string) $record['ip'];
+					}
+					if ( ! empty( $record['ipv6'] ) ) {
+						$ips[] = (string) $record['ipv6'];
+					}
+				}
+			}
 		}
-		return (bool) filter_var( $resolved, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE );
+		if ( empty( $ips ) ) {
+			$resolved = gethostbyname( $host );
+			if ( $resolved !== $host && filter_var( $resolved, FILTER_VALIDATE_IP ) ) {
+				$ips[] = $resolved;
+			}
+		}
+		if ( empty( $ips ) ) {
+			return false;
+		}
+		foreach ( $ips as $ip ) {
+			if ( ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 }

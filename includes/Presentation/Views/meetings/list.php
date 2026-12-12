@@ -53,9 +53,11 @@ $listMessages = [
                     <?php echo esc_html( JalaliDate::now( 'l، j F Y' ) ); ?>
                 </p>
             </div>
+            <?php if ( current_user_can( 'persian_oa_create_meetings' ) ) : ?>
             <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-meetings&action=new' ) ); ?>" class="persian-oa-btn persian-oa-btn-primary">
                 ➕ ثبت جلسه جدید
             </a>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -151,7 +153,7 @@ $listMessages = [
                             <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-meetings&action=view&id=' . $meeting->getId() ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="font-size: 13px; text-align: center;">
                                 👁️ مشاهده
                             </a>
-                            <?php if ( (int) $meeting->getOrganizerId() === get_current_user_id() || current_user_can( 'persian_oa_manage_all_letters' ) ) : ?>
+                            <?php if ( (int) $meeting->getOrganizerId() === get_current_user_id() || current_user_can( 'persian_oa_manage_meetings' ) ) : ?>
                             <a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=persian-oa-meetings&action=edit&id=' . $meeting->getId() ), 'persian_oa_meeting_edit' ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="font-size: 13px; text-align: center;">
                                 ✏️ ویرایش
                             </a>
@@ -211,9 +213,11 @@ $listMessages = [
                 <p style="font-size: 16px; color: var(--persian-oa-gray-600); margin-bottom: 32px;">
                     لیست جلسات شما خالی است.
                 </p>
+                <?php if ( current_user_can( 'persian_oa_create_meetings' ) ) : ?>
                 <a href="?page=persian-oa-meetings&action=new" class="persian-oa-btn persian-oa-btn-primary persian-oa-btn-lg">
                     ➕ ثبت اولین جلسه
                 </a>
+                <?php endif; ?>
             </div>
         </div>
     <?php } ?>

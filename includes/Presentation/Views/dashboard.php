@@ -5,6 +5,9 @@
  * phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only dashboard; no form submission.
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
+if ( ! current_user_can( 'persian_oa_access' ) ) {
+    wp_die( 'شما مجوز دسترسی به این بخش را ندارید.', '', [ 'response' => 403 ] );
+}
 use PersianOfficeAutomation\Application\Services\CartableService;
 use PersianOfficeAutomation\Application\Services\LetterAccessService;
 use PersianOfficeAutomation\Application\Services\NotificationService;
@@ -14,15 +17,16 @@ use PersianOfficeAutomation\Common\SettingsHelper;
 use PersianOfficeAutomation\Domain\Entity\Correspondence;
 use PersianOfficeAutomation\Infrastructure\Repository\CorrespondenceRepository;
 
-$current_user_id   = get_current_user_id();
-$can_view_letters  = current_user_can( 'persian_oa_view_letter' );
+$current_user_id    = get_current_user_id();
+$can_view_org_stats = current_user_can( 'persian_oa_manage_all_letters' ) || current_user_can( 'persian_oa_view_reports' );
+$can_view_letters   = current_user_can( 'persian_oa_view_letter' );
 $can_create_letter = current_user_can( 'persian_oa_create_letter' );
 $can_manage_users  = current_user_can( 'persian_oa_manage_users' );
 $can_manage_set    = current_user_can( 'persian_oa_manage_settings' );
 
 $repo = new CorrespondenceRepository();
 if ( $can_view_letters ) {
-    $counts   = $repo->getDashboardCounts();
+    $counts   = $repo->getDashboardCounts( LetterAccessService::isSupervisor( $current_user_id ) ? null : $current_user_id );
     $total    = $counts['total'];
     $incoming = $counts['incoming'];
     $outgoing = $counts['outgoing'];
@@ -46,7 +50,7 @@ $monthNames = [
 
 list($currentJY, $currentJM, $currentJD) = JalaliDate::gregorianToJalali( (int) gmdate( 'Y' ), (int) gmdate( 'm' ), (int) gmdate( 'd' ) );
 
-if ( $can_view_letters ) {
+if ( $can_view_org_stats ) {
     for ( $i = 5; $i >= 0; $i-- ) {
         $m = $currentJM - $i;
         $y = $currentJY;
@@ -200,7 +204,7 @@ $hidden_cards = NotificationService::hiddenDashboardCards( $current_user_id );
 
     <!-- Charts & Activity -->
     <div class="persian-oa-grid-2-1">
-        <?php if ( $can_view_letters ) : ?>
+        <?php if ( $can_view_org_stats ) : ?>
         <!-- Chart Card -->
         <div class="persian-oa-card">
             <div style="padding: 24px; border-bottom: 1px solid var(--persian-oa-gray-200);">

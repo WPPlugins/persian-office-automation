@@ -171,7 +171,7 @@ class WorkflowService {
 			return [ 'success' => false, 'message' => 'درخواست یافت نشد.' ];
 		}
 		$user_id = get_current_user_id();
-		if ( (int) $request->current_approver !== $user_id && ! current_user_can( 'persian_oa_manage_settings' ) ) {
+		if ( (int) $request->current_approver !== $user_id && ! user_can( $user_id, 'persian_oa_manage_workflows' ) && ! user_can( $user_id, 'manage_options' ) ) {
 			return [ 'success' => false, 'message' => 'شما تأییدکننده این مرحله نیستید.' ];
 		}
 		if ( $request->status !== 'pending' ) {
@@ -368,7 +368,7 @@ class WorkflowService {
 	}
 
 	public static function userCanView( object $request, int $user_id ): bool {
-		if ( current_user_can( 'persian_oa_manage_settings' ) ) {
+		if ( user_can( $user_id, 'persian_oa_manage_workflows' ) || user_can( $user_id, 'manage_options' ) ) {
 			return true;
 		}
 		if ( (int) $request->requester_id === $user_id || (int) $request->current_approver === $user_id ) {

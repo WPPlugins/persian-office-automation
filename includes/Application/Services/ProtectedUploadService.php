@@ -35,6 +35,9 @@ class ProtectedUploadService {
 	 * Keep deny files in place and migrate legacy public files once.
 	 */
 	public static function ensure_runtime_protection(): void {
+		if ( get_option( self::MIGRATION_OPTION ) === '1' ) {
+			return;
+		}
 		$service = new self();
 		$service->ensure_protected_directory();
 		$service->maybe_migrate_existing_files();
@@ -53,6 +56,10 @@ class ProtectedUploadService {
 	 */
 	public static function filter_upload_dir_from_request( array $uploads ): array {
 		if ( empty( $_REQUEST['persian_oa_protected'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Routing flag only.
+			return $uploads;
+		}
+
+		if ( ! is_user_logged_in() || ! current_user_can( 'persian_oa_access' ) ) {
 			return $uploads;
 		}
 
@@ -236,9 +243,9 @@ class ProtectedUploadService {
 	 * @param string $path Absolute path.
 	 */
 	public function is_protected_path( string $path ): bool {
-		$normalized = $this->normalize_path( $path );
-		$root       = $this->normalize_path( $this->get_protected_root() );
-		return $normalized !== '' && $root !== '' && strpos( $normalized, $root ) === 0;
+		$normalized = rtrim( $this->normalize_path( $path ), '/' );
+		$root       = rtrim( $this->normalize_path( $this->get_protected_root() ), '/' );
+		return $normalized !== '' && $root !== '' && ( $normalized === $root || strpos( $normalized, $root . '/' ) === 0 );
 	}
 
 	/**
@@ -253,9 +260,9 @@ class ProtectedUploadService {
 			return false;
 		}
 
-		$real = $this->normalize_path( $real );
-		$base = $this->normalize_path( $base );
-		return strpos( $real, $base ) === 0;
+		$real = rtrim( $this->normalize_path( $real ), '/' );
+		$base = rtrim( $this->normalize_path( $base ), '/' );
+		return strpos( $real, $base . '/' ) === 0;
 	}
 
 	/**

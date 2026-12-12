@@ -13,15 +13,17 @@ use PersianOfficeAutomation\Presentation\Controllers\LetterActionController;
 
 // $outgoing_message, $letters, $total, $status_counts, $pagination, $page_args, $filters, $current_user_id set by controller.
 $outgoing_flash = [
-    'success' => 'نامه صادره با موفقیت ذخیره شد.',
-    'deleted' => 'نامه حذف شد.',
+    'success'   => 'نامه صادره با موفقیت ذخیره شد.',
+    'deleted'   => 'پیش‌نویس حذف شد.',
+    'cancelled' => 'نامه باطل شد و در سوابق اندیکاتور باقی ماند.',
 ];
 $statusConfig = [
-    'draft'    => [ 'label' => 'پیش‌نویس', 'class' => 'primary', 'icon' => '📝', 'color' => '#6366f1' ],
-    'pending'  => [ 'label' => 'در انتظار تایید', 'class' => 'warning', 'icon' => '⏳', 'color' => '#f59e0b' ],
-    'approved' => [ 'label' => 'ارسال شده', 'class' => 'success', 'icon' => '✅', 'color' => '#10b981' ],
-    'rejected' => [ 'label' => 'رد شده', 'class' => 'danger', 'icon' => '❌', 'color' => '#ef4444' ],
-    'archived' => [ 'label' => 'بایگانی شده', 'class' => 'secondary', 'icon' => '🗄️', 'color' => '#64748b' ],
+    'draft'     => [ 'label' => 'پیش‌نویس', 'class' => 'primary', 'icon' => '📝', 'color' => '#6366f1' ],
+    'pending'   => [ 'label' => 'در انتظار تایید', 'class' => 'warning', 'icon' => '⏳', 'color' => '#f59e0b' ],
+    'approved'  => [ 'label' => 'ارسال شده', 'class' => 'success', 'icon' => '✅', 'color' => '#10b981' ],
+    'rejected'  => [ 'label' => 'رد شده', 'class' => 'danger', 'icon' => '❌', 'color' => '#ef4444' ],
+    'archived'  => [ 'label' => 'بایگانی شده', 'class' => 'secondary', 'icon' => '🗄️', 'color' => '#64748b' ],
+    'cancelled' => [ 'label' => 'باطل شده', 'class' => 'danger', 'icon' => '🚫', 'color' => '#991b1b' ],
 ];
 $card_styles = [
     'draft'    => [ '#e0e7ff, #c7d2fe', '#4f46e5' ],
@@ -54,6 +56,9 @@ $card_styles = [
                     ➕ نامه صادره جدید
                 </a>
                 <?php } ?>
+                <?php if ( ! empty( $export_csv_url ) ) : ?>
+                <a href="<?php echo esc_url( $export_csv_url ); ?>" class="persian-oa-btn persian-oa-btn-outline">📊 خروجی اکسل (CSV)</a>
+                <?php endif; ?>
                 <button class="persian-oa-btn persian-oa-btn-outline" onclick="window.print()">🖨️ چاپ لیست</button>
             </div>
         </div>
@@ -70,16 +75,27 @@ $card_styles = [
     </div>
 
     <div class="persian-oa-card persian-oa-mb-4">
-        <form method="get" style="padding: 20px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
+            <form method="get" style="padding: 20px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
             <input type="hidden" name="page" value="persian-oa-outgoing">
-            <?php wp_nonce_field( 'persian_oa_outgoing_list', 'persian_oa_list_nonce', false ); ?>
             <input type="text" name="s" class="persian-oa-input" style="flex:1;min-width:220px;" placeholder="🔍 موضوع، شماره، گیرنده یا عطف..." value="<?php echo esc_attr( $filters['search'] ); ?>">
-            <select name="status" class="persian-oa-select" style="width:180px;">
+            <?php if ( ! empty( $secretariats ) && count( $secretariats ) > 1 ) : ?>
+            <select name="secretariat_id" class="persian-oa-select" style="width:180px;">
+                <option value="0">همه دبیرخانه‌ها</option>
+                <?php foreach ( $secretariats as $sec ) : ?>
+                    <option value="<?php echo esc_attr( (string) $sec->id ); ?>" <?php selected( $outgoing_secretariat ?? 0, (int) $sec->id ); ?>>
+                        <?php echo esc_html( (string) $sec->name ); ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+            <?php endif; ?>
+            <select name="status" class="persian-oa-select" style="width:160px;">
                 <option value="">همه وضعیت‌ها</option>
                 <?php foreach ( $statusConfig as $status_key => $config ) : ?>
                     <option value="<?php echo esc_attr( $status_key ); ?>" <?php selected( $filters['status'], $status_key ); ?>><?php echo esc_html( $config['label'] ); ?></option>
                 <?php endforeach; ?>
             </select>
+            <input type="text" name="date_from" class="persian-oa-input" style="width:130px;" placeholder="از 1405/01/01" value="<?php echo esc_attr( $outgoing_date_from_raw ?? '' ); ?>">
+            <input type="text" name="date_to" class="persian-oa-input" style="width:130px;" placeholder="تا 1405/12/29" value="<?php echo esc_attr( $outgoing_date_to_raw ?? '' ); ?>">
             <button type="submit" class="persian-oa-btn persian-oa-btn-primary">فیلتر</button>
             <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-outgoing' ) ); ?>" class="persian-oa-btn persian-oa-btn-outline">پاک کردن</a>
         </form>
@@ -116,7 +132,7 @@ $card_styles = [
                                 <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-outgoing&action=edit&id=' . absint( $letter->id ) ) ); ?>" class="persian-oa-btn persian-oa-btn-primary" style="padding: 8px 16px; font-size: 13px;">✏️ ویرایش</a>
                             <?php } ?>
                             <?php if ( LetterAccessService::canDelete( $entity, $current_user_id ) ) { ?>
-                                <a href="<?php echo esc_url( LetterActionController::deleteUrl( (int) $letter->id ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="padding: 8px 16px; font-size: 13px; color: #dc2626; border-color: #dc2626;" onclick="return confirm('آیا از حذف این نامه اطمینان دارید؟');">🗑️ حذف</a>
+                                <a href="<?php echo esc_url( LetterActionController::deleteUrl( (int) $letter->id ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="padding: 8px 16px; font-size: 13px; color: #dc2626; border-color: #dc2626;" onclick="return confirm('<?php echo esc_js( $letter->status === 'draft' ? 'آیا از حذف این پیش‌نویس اطمینان دارید؟' : 'این نامه باطل می‌شود و شماره آن در سوابق باقی می‌ماند. ادامه می‌دهید؟' ); ?>');"><?php echo esc_html( $letter->status === 'draft' ? '🗑️ حذف' : '🚫 ابطال' ); ?></a>
                             <?php } ?>
                         </div>
                     </div>

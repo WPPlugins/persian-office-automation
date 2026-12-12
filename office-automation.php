@@ -3,7 +3,7 @@
  * Plugin Name: Persian Office Automation SaaS
  * Plugin URI: https://ariacoder.ir
  * Description: سیستم جامع مدیریت مکاتبات، دبیرخانه و اتوماسیون اداری - SaaS Platform
- * Version: 3.3.0
+ * Version: 3.5.4
  * Author: Alireza Aminzadeh
  * Author URI: https://aryait.net
  * Text Domain: persian-office-automation
@@ -22,7 +22,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('PERSIAN_OA_VERSION', '3.3.0');
+define('PERSIAN_OA_VERSION', '3.5.4');
 define('PERSIAN_OA_PLUGIN_FILE', __FILE__);
 define('PERSIAN_OA_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('PERSIAN_OA_PLUGIN_URL', plugin_dir_url(__FILE__));
@@ -71,18 +71,21 @@ add_action( 'admin_init', 'persian_office_automation_maybe_upgrade' );
 // Initialize the plugin
 function persian_office_automation_init() {
     try {
-        // Check and update capabilities on every admin page load (only for admins)
-        if (is_admin() && current_user_can('manage_options')) {
-            persian_office_automation_ensure_capabilities();
-        }
-        
         $plugin = \PersianOfficeAutomation\Core\Plugin::getInstance();
         $plugin->run();
-    } catch (\Exception $e) {
+    } catch (\Throwable $e) {
         // Silent catch for production (Plugin Check: no error_log in production).
     }
 }
 add_action('plugins_loaded', 'persian_office_automation_init');
+
+// Ensure administrator capabilities exist on admin screens (deferred to admin_init for WP 7.x compatibility)
+function persian_office_automation_admin_ensure_capabilities() {
+    if (is_admin() && current_user_can('manage_options')) {
+        persian_office_automation_ensure_capabilities();
+    }
+}
+add_action('admin_init', 'persian_office_automation_admin_ensure_capabilities');
 
 /**
  * Load plugin text domain for translations.
@@ -105,7 +108,18 @@ add_action( 'init', 'persian_office_automation_load_textdomain' );
 function persian_office_automation_ensure_capabilities() {
     // Check if capabilities need to be updated
     $admin = get_role('administrator');
-    if ( $admin && ( ! $admin->has_cap( 'persian_oa_create_letter' ) || ! $admin->has_cap( 'persian_oa_access_tasks' ) ) ) {
+    if (
+        $admin
+        && (
+            ! $admin->has_cap( 'persian_oa_access' )
+            || ! $admin->has_cap( 'persian_oa_create_letter' )
+            || ! $admin->has_cap( 'persian_oa_access_tasks' )
+            || ! $admin->has_cap( 'persian_oa_manage_tasks' )
+            || ! $admin->has_cap( 'persian_oa_manage_meetings' )
+            || ! $admin->has_cap( 'persian_oa_view_reports' )
+            || ! $admin->has_cap( 'persian_oa_manage_workflows' )
+        )
+    ) {
         require_once PERSIAN_OA_INCLUDES_DIR . 'Application/Services/RoleService.php';
         \PersianOfficeAutomation\Application\Services\RoleService::createDefaultRoles();
     }

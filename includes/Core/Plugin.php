@@ -89,13 +89,14 @@ class Plugin {
     private function __clone() {}
     
     /**
-     * Prevent unserializing of the instance
-     * 
-     * @throws \Exception
+     * Prevent unserializing of the instance.
+     *
+     * @param array<string, mixed> $data Serialized state.
+     * @throws \Exception Always thrown to prevent unserialization.
      * @return void
      */
-    public function __wakeup() {
-        throw new \Exception("Cannot unserialize singleton");
+    public function __unserialize( array $data ): void {
+        throw new \Exception( 'Cannot unserialize singleton' );
     }
 }
 

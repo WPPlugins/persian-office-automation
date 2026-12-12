@@ -11,6 +11,7 @@ use PersianOfficeAutomation\Common\UIHelper;
 use PersianOfficeAutomation\Common\Constants;
 use PersianOfficeAutomation\Common\ProtectedFileHelper;
 use PersianOfficeAutomation\Common\UserDirectory;
+use PersianOfficeAutomation\Application\Services\SecretariatService;
 use PersianOfficeAutomation\Presentation\Controllers\LetterActionController;
 
 if (!isset($letter) || !$letter) {
@@ -26,14 +27,16 @@ $statusColors = [
     'approved' => 'success',
     'rejected' => 'danger',
     'draft' => 'primary',
-    'archived' => 'secondary'
+    'archived' => 'secondary',
+    'cancelled' => 'danger'
 ];
 $statusLabels = [
     'pending' => 'در انتظار پاسخ',
     'approved' => 'تایید شده',
     'rejected' => 'رد شده',
     'draft' => 'پیش‌نویس',
-    'archived' => 'بایگانی شده'
+    'archived' => 'بایگانی شده',
+    'cancelled' => 'باطل شده'
 ];
 $statusClass = $statusColors[$letter->getStatus()] ?? 'primary';
 $statusLabel = $statusLabels[$letter->getStatus()] ?? 'نامشخص';
@@ -58,6 +61,7 @@ $lh_paper_id    = 'persian-oa-paper-content';
 $lh_toggle_btn_id = 'persian-oa-letterhead-toggle';
 
 $detail_rows = array_filter( [
+    'دبیرخانه'          => SecretariatService::getName( (int) $letter->getSecretariatId() ),
     'دسته‌بندی'         => $catLabel,
     'تاریخ دریافت'      => $letter->getReceivedAt() ? JalaliDate::format( $letter->getReceivedAt(), 'date' ) : '',
     'مهلت پاسخ'         => $letter->getDeadline() ? JalaliDate::format( $letter->getDeadline(), 'date' ) : '',
@@ -108,7 +112,7 @@ $detail_rows = array_filter( [
                     <button class="persian-oa-btn persian-oa-btn-primary" onclick="persianOaOpenReferral()">↪️ ارجاع نامه</button>
                 <?php endif; ?>
                 <?php if ( $can_delete ) : ?>
-                    <a href="<?php echo esc_url( LetterActionController::deleteUrl( (int) $letter->getId() ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="color:#dc2626;border-color:#dc2626;" onclick="return confirm('آیا از حذف این نامه اطمینان دارید؟');">🗑️ حذف</a>
+                    <a href="<?php echo esc_url( LetterActionController::deleteUrl( (int) $letter->getId() ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="color:#dc2626;border-color:#dc2626;" onclick="return confirm('<?php echo esc_js( $letter->getStatus() === 'draft' ? 'آیا از حذف این پیش‌نویس اطمینان دارید؟' : 'این نامه باطل (غیرفعال) می‌شود و شماره آن در سوابق باقی می‌ماند. ادامه می‌دهید؟' ); ?>');"><?php echo esc_html( $letter->getStatus() === 'draft' ? '🗑️ حذف' : '🚫 ابطال' ); ?></a>
                 <?php endif; ?>
             </div>
         </div>
@@ -206,6 +210,12 @@ $detail_rows = array_filter( [
                         <div style="margin-top:12px;padding:10px;background:#fffbeb;border-right:3px solid #f59e0b;border-radius:6px;font-size:13px;">
                             <strong>دستورالعمل:</strong>
                             <div><?php echo nl2br( esc_html( (string) $letter->getInstruction() ) ); ?></div>
+                        </div>
+                    <?php endif; ?>
+                    <?php if ( ! empty( $can_see_notes ) && $letter->getNotes() ) : ?>
+                        <div style="margin-top:12px;padding:10px;background:#fef3c7;border-right:3px solid #d97706;border-radius:6px;font-size:13px;">
+                            <strong>🔒 یادداشت داخلی (محرمانه):</strong>
+                            <div><?php echo nl2br( esc_html( (string) $letter->getNotes() ) ); ?></div>
                         </div>
                     <?php endif; ?>
                 </div>

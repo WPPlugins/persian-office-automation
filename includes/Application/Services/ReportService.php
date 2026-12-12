@@ -202,9 +202,10 @@ class ReportService {
         
         foreach ($meetings as &$meeting) {
             // Add formatted Jalali date
-            $ts = strtotime($meeting['meeting_date']);
-            $meeting['formatted_date'] = JalaliDate::jdate('l j F Y - H:i', $ts);
+            $ts = strtotime((string) ($meeting['meeting_date'] ?? ''));
+            $meeting['formatted_date'] = $ts !== false ? JalaliDate::jdate('l j F Y - H:i', $ts) : '-';
         }
+        unset($meeting);
         
         return $meetings;
     }

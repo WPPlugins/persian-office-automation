@@ -23,6 +23,7 @@ class Schema {
         $table_correspondence = $wpdb->prefix . 'persian_oa_correspondence';
         $sql_correspondence = "CREATE TABLE $table_correspondence (
     id bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+    secretariat_id bigint(20) UNSIGNED NOT NULL DEFAULT 1,
     type varchar(20) NOT NULL DEFAULT 'incoming',
     number varchar(100) NOT NULL,
     reference_number varchar(100) DEFAULT NULL,
@@ -61,6 +62,7 @@ class Schema {
     updated_at datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY number (number),
+    KEY secretariat_id (secretariat_id),
     KEY type (type),
     KEY status (status),
     KEY priority (priority),
@@ -470,6 +472,31 @@ class Schema {
 
         dbDelta($sql_daily_notes);
 
+        // Secretariats Table (Multi-Secretariat support)
+        $table_secretariats = $wpdb->prefix . 'persian_oa_secretariats';
+        $sql_secretariats = "CREATE TABLE $table_secretariats (
+    id bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+    name varchar(255) NOT NULL,
+    code varchar(50) NOT NULL,
+    description text DEFAULT NULL,
+    incoming_format varchar(100) DEFAULT 'IN-{year}/{number}',
+    outgoing_format varchar(100) DEFAULT 'OUT-{year}/{number}',
+    internal_format varchar(100) DEFAULT 'INT-{year}/{number}',
+    letterhead_id bigint(20) UNSIGNED DEFAULT NULL,
+    manager_ids text DEFAULT NULL,
+    member_ids text DEFAULT NULL,
+    is_default tinyint(1) DEFAULT 0,
+    is_active tinyint(1) DEFAULT 1,
+    created_at datetime DEFAULT CURRENT_TIMESTAMP,
+    updated_at datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY code (code),
+    KEY is_default (is_default),
+    KEY is_active (is_active)
+) $charset_collate;";
+
+        dbDelta($sql_secretariats);
+
         self::runDataMigrations();
 
         // Update version option
@@ -487,6 +514,36 @@ class Schema {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table from prefix.
             $wpdb->query( "UPDATE {$wpdb->prefix}persian_oa_tasks SET estimated_time = estimated_time * 60 WHERE estimated_time > 0" );
             update_option( 'persian_oa_task_estimate_minutes', '1', false );
+        }
+
+        // Seed default central secretariat and assign legacy letters to it.
+        $sec_table = $wpdb->prefix . 'persian_oa_secretariats';
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table from prefix.
+        $sec_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$sec_table}" );
+        if ( $sec_count === 0 ) {
+            $formats = (array) get_option( 'persian_oa_numbering_formats', [] );
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table from prefix.
+            $wpdb->insert(
+                $sec_table,
+                [
+                    'name'            => 'دبیرخانه مرکزی',
+                    'code'            => 'MAIN',
+                    'description'     => 'دبیرخانه پیش‌فرض سازمان',
+                    'incoming_format' => ! empty( $formats['incoming'] ) ? (string) $formats['incoming'] : 'IN-{year}/{number}',
+                    'outgoing_format' => ! empty( $formats['outgoing'] ) ? (string) $formats['outgoing'] : 'OUT-{year}/{number}',
+                    'internal_format' => ! empty( $formats['internal'] ) ? (string) $formats['internal'] : 'INT-{year}/{number}',
+                    'is_default'      => 1,
+                    'is_active'       => 1,
+                    'created_at'      => current_time( 'mysql' ),
+                ]
+            );
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table from prefix.
+        $default_sec_id = (int) $wpdb->get_var( "SELECT id FROM {$sec_table} WHERE is_default = 1 ORDER BY id ASC LIMIT 1" );
+        if ( $default_sec_id > 0 ) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table from prefix.
+            $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->prefix}persian_oa_correspondence SET secretariat_id = %d WHERE secretariat_id IS NULL OR secretariat_id = 0", $default_sec_id ) );
         }
     }
     
@@ -517,7 +574,8 @@ $tables = [
     $wpdb->prefix . 'persian_oa_read_receipts',
     $wpdb->prefix . 'persian_oa_user_settings',
     $wpdb->prefix . 'persian_oa_letterheads',
-    $wpdb->prefix . 'persian_oa_daily_notes'
+    $wpdb->prefix . 'persian_oa_daily_notes',
+    $wpdb->prefix . 'persian_oa_secretariats'
 ];
         
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Uninstall: drop tables from whitelist.

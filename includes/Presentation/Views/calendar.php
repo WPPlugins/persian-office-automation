@@ -499,12 +499,16 @@ $persian_oa_calendar_daily_note_base = add_query_arg(
             <div class="persian-oa-modal-body">
                 <p>برای تاریخ: <strong id="modal-date-display">-</strong></p>
                 <div class="persian-oa-modal-actions">
+                    <?php if ( current_user_can( 'persian_oa_create_meetings' ) ) : ?>
                     <a href="javascript:void(0);" id="btn-create-meeting" class="button button-primary button-large">
                         <span class="dashicons dashicons-groups"></span> ثبت جلسه جدید
                     </a>
+                    <?php endif; ?>
+                    <?php if ( current_user_can( 'persian_oa_create_tasks' ) ) : ?>
                     <a href="javascript:void(0);" id="btn-create-task" class="button button-secondary button-large">
                         <span class="dashicons dashicons-list-view"></span> ثبت وظیفه جدید
                     </a>
+                    <?php endif; ?>
                     <a href="javascript:void(0);" id="btn-create-daily-note" class="button button-secondary button-large">
                         <span class="dashicons dashicons-book-alt"></span> یادداشت روزانه
                     </a>

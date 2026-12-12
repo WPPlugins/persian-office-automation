@@ -14,6 +14,9 @@ use PersianOfficeAutomation\Common\SettingsHelper;
 use PersianOfficeAutomation\Domain\Entity\Notification;
 
 class NotificationService {
+
+    /** @var array<int, object|null> */
+    private static $userSettingsCache = [];
     
     /**
      * Create a notification
@@ -230,12 +233,14 @@ class NotificationService {
         if ( $token !== '' ) {
             $headers['Authorization'] = 'Bearer ' . $token;
         }
-        wp_remote_post(
+        wp_safe_remote_post(
             $sms['webhook_url'],
             [
-                'timeout' => 8,
-                'headers' => $headers,
-                'body'    => wp_json_encode(
+                'timeout'     => 3,
+                'blocking'    => false,
+                'redirection' => 0,
+                'headers'     => $headers,
+                'body'        => wp_json_encode(
                     [
                         'to'      => $phone,
                         'message' => $title . "\n" . wp_strip_all_tags( (string) $message ),
@@ -249,16 +254,24 @@ class NotificationService {
      * Get user settings
      */
     private static function getUserSettings($userId) {
+        $uid = (int) $userId;
+        if ( $uid <= 0 ) {
+            return null;
+        }
+        if ( array_key_exists( $uid, self::$userSettingsCache ) ) {
+            return self::$userSettingsCache[ $uid ];
+        }
         global $wpdb;
         
         $table = $wpdb->prefix . 'persian_oa_user_settings';
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table from prefix.
         $row = $wpdb->get_row($wpdb->prepare(
             "SELECT * FROM $table WHERE user_id = %d",
-            $userId
+            $uid
         ));
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
-        return $row;
+        self::$userSettingsCache[ $uid ] = $row ?: null;
+        return self::$userSettingsCache[ $uid ];
     }
     
     /**
@@ -334,7 +347,8 @@ class NotificationService {
     public static function saveUserPreferences( int $userId, array $prefs ): void {
         global $wpdb;
         $allowed_hide = [ 'total', 'incoming', 'outgoing', 'pending' ];
-        $hide         = isset( $prefs['hide'] ) && is_array( $prefs['hide'] ) ? array_values( array_intersect( $prefs['hide'], $allowed_hide ) ) : [];
+        $raw_hide     = isset( $prefs['hide'] ) && is_array( $prefs['hide'] ) ? array_map( 'strval', array_filter( $prefs['hide'], 'is_scalar' ) ) : [];
+        $hide         = array_values( array_intersect( $raw_hide, $allowed_hide ) );
         $theme        = ( isset( $prefs['theme'] ) && $prefs['theme'] === 'dark' ) ? 'dark' : 'light';
         $row          = [
             'notification_email'   => ! empty( $prefs['email'] ) ? 1 : 0,
@@ -353,6 +367,7 @@ class NotificationService {
         }
         $mobile = preg_replace( '/\D+/', '', (string) ( $prefs['mobile'] ?? '' ) );
         update_user_meta( $userId, 'persian_oa_mobile', is_string( $mobile ) ? $mobile : '' );
+        unset( self::$userSettingsCache[ (int) $userId ] );
     }
 
     public static function userWantsDesktop( int $userId ): bool {

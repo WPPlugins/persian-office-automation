@@ -49,23 +49,31 @@ use PersianOfficeAutomation\Common\UIHelper;
                             <?php foreach ($items as $item): 
                                 $priorityIcons = [
                                     'low' => '🟢',
+                                    'normal' => '🟡',
                                     'medium' => '🟡',
                                     'high' => '🟠',
                                     'urgent' => '🔴'
                                 ];
                                 
-                                $hasDeadline = ! empty( $item->deadline ) && $item->deadline !== '0000-00-00 00:00:00';
+                                $effectiveDeadline = ! empty( $item->effective_deadline ) ? $item->effective_deadline : ( $item->deadline ?? '' );
+                                $hasDeadline = ! empty( $effectiveDeadline ) && $effectiveDeadline !== '0000-00-00 00:00:00';
                                 $daysRemaining = $hasDeadline ? ( $item->days_remaining ?? 0 ) : null;
                                 $urgencyClass = ( $daysRemaining === null ) ? 'success' : ( $daysRemaining < 0 ? 'danger' : ( $daysRemaining <= 2 ? 'warning' : 'success' ) );
+                                $isReferral = ! empty( $item->is_referral );
                             ?>
                                 <tr>
                                     <td style="font-size: 24px; text-align: center;">
                                         <?php echo esc_html( $priorityIcons[ $item->priority ] ?? '⚪' ); ?>
                                     </td>
                                     <td><strong style="color: var(--persian-oa-primary);">#<?php echo esc_html( $item->number ); ?></strong></td>
-                                    <td><strong><?php echo esc_html( $item->subject ); ?></strong></td>
+                                    <td>
+                                        <strong><?php echo esc_html( $item->subject ); ?></strong>
+                                        <?php if ( $isReferral ) : ?>
+                                            <span class="persian-oa-badge persian-oa-badge-primary" style="margin-right:6px;font-size:11px;">↪️ ارجاع</span>
+                                        <?php endif; ?>
+                                    </td>
                                     <td><?php echo esc_html( $item->sender ); ?></td>
-                                    <td><?php echo $item->deadline ? esc_html( JalaliDate::format( $item->deadline, 'date' ) ) : esc_html( '-' ); ?></td>
+                                    <td><?php echo $hasDeadline ? esc_html( JalaliDate::format( $effectiveDeadline, 'date' ) ) : esc_html( '-' ); ?></td>
                                     <td>
                                         <span class="persian-oa-badge persian-oa-badge-<?php echo esc_attr( $urgencyClass ); ?>">
                                             <?php
@@ -84,13 +92,13 @@ use PersianOfficeAutomation\Common\UIHelper;
                                     <td>
                                         <?php
                                         $viewPage = ( ! empty( $item->type ) && $item->type === 'outgoing' ) ? 'persian-oa-outgoing' : ( ( ! empty( $item->type ) && $item->type === 'internal' ) ? 'persian-oa-internal' : 'persian-oa-incoming-letters' );
-                                        if ( 'persian-oa-internal' === $viewPage ) {
+                                        if ( 'persian-oa-internal' === $viewPage && ! $isReferral ) {
                                             $viewUrl = wp_nonce_url( admin_url( 'admin.php?page=persian-oa-internal&action=reply&id=' . absint( $item->id ) ), 'persian_oa_internal_reply' );
                                         } else {
                                             $viewUrl = admin_url( 'admin.php?page=' . $viewPage . '&action=view&id=' . absint( $item->id ) );
                                         }
                                         ?>
-                                        <a href="<?php echo esc_url( $viewUrl ); ?>" class="persian-oa-btn persian-oa-btn-primary" style="padding: 6px 16px; font-size: 13px;"><?php echo esc_html( $item->type === 'outgoing' ? 'بررسی و تأیید' : 'پاسخ' ); ?></a>
+                                        <a href="<?php echo esc_url( $viewUrl ); ?>" class="persian-oa-btn persian-oa-btn-primary" style="padding: 6px 16px; font-size: 13px;"><?php echo esc_html( $isReferral ? 'مشاهده و پاسخ ارجاع' : ( $item->type === 'outgoing' ? 'بررسی و تأیید' : 'پاسخ' ) ); ?></a>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>

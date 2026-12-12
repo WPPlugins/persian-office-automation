@@ -95,7 +95,7 @@ $plugin_roles = $is_wp_admin
 				<div class="persian-oa-card">
 					<div style="padding: 20px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap;">
 						<div style="width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(135deg, var(--persian-oa-primary), var(--persian-oa-primary-dark)); color: white; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700;">
-							<?php echo esc_html( mb_substr( $user->display_name, 0, 1 ) ); ?>
+							<?php echo esc_html( mb_substr( (string) $user->display_name, 0, 1 ) ); ?>
 						</div>
 						<div style="flex: 1;">
 							<h3 style="margin: 0 0 6px;"><?php echo esc_html( $user->display_name ); ?></h3>
@@ -103,7 +103,16 @@ $plugin_roles = $is_wp_admin
 								<?php echo esc_html( $user->user_email ); ?> • <?php echo esc_html( $user->user_login ); ?>
 							</div>
 						</div>
-						<?php $locked_user = ! $is_wp_admin && ( user_can( $user, 'manage_options' ) || (int) $user->ID === $current_user_id ); ?>
+						<?php
+						$managed_roles = array_keys( $plugin_roles );
+						$has_other_role = ! empty( array_diff( (array) $user->roles, $managed_roles ) );
+						$locked_user = ! $is_wp_admin && (
+							(int) $user->ID === $current_user_id
+							|| user_can( $user, 'manage_options' )
+							|| user_can( $user, 'edit_posts' )
+							|| $has_other_role
+						);
+						?>
 						<?php if ( $locked_user ) : ?>
 							<select class="persian-oa-select" style="min-width:200px;" disabled>
 								<option selected><?php echo esc_html( $current_role === 'administrator' ? 'مدیر وردپرس' : ( $plugin_roles[ $current_role ] ?? $current_role ) ); ?></option>

@@ -117,36 +117,43 @@ class ShortcodeManager {
             }
         ');
         
-        // Chart.js (Local)
-        wp_enqueue_script('chartjs', PERSIAN_OA_ASSETS_URL . 'js/vendor/chart.umd.min.js', [], '4.4.7', true);
-
-        // Mermaid.js (Local - for letter circulation graph)
-        wp_enqueue_script('mermaid', PERSIAN_OA_ASSETS_URL . 'js/vendor/mermaid.min.js', [], '10.6.1', true);
-        
-        // Alpine.js (Local)
-        wp_enqueue_script('alpinejs', PERSIAN_OA_ASSETS_URL . 'js/vendor/alpine.min.js', [], '3.15.9', true);
-        
         // Ensure jQuery is loaded
         wp_enqueue_script('jquery');
-        
+
         // Simple Persian Date Picker
         wp_enqueue_script('simple-persian-datepicker', PERSIAN_OA_ASSETS_URL . 'js/vendor/simple-persian-datepicker.js', [], PERSIAN_OA_VERSION, true);
 
-        // CKEditor 5
-        wp_enqueue_script('persian-oa-ckeditor', PERSIAN_OA_ASSETS_URL . 'js/vendor/ckeditor.js', [], '41.2.0', true);
-        wp_enqueue_script('persian-oa-ckeditor-fa', PERSIAN_OA_ASSETS_URL . 'js/vendor/ckeditor-fa.js', ['persian-oa-ckeditor'], '41.2.0', true);
-        
+        // View-specific assets on frontend (mirroring AssetManager)
+        $current_page     = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+        $admin_deps       = [ 'jquery', 'simple-persian-datepicker' ];
+        $is_letter_page   = in_array( $current_page, [ 'persian-oa-incoming', 'persian-oa-incoming-letters', 'persian-oa-outgoing', 'persian-oa-internal' ], true );
+        $is_cartable_page = strpos( $current_page, 'persian-oa-cartable-' ) === 0;
+
+        if ( $current_page === '' || $current_page === 'dashboard' || $current_page === 'persian-oa-reports' ) {
+            wp_enqueue_script('chartjs', PERSIAN_OA_ASSETS_URL . 'js/vendor/chart.umd.min.js', [], '4.4.7', true);
+        }
+
+        if ( $is_letter_page || $is_cartable_page ) {
+            wp_enqueue_script('mermaid', PERSIAN_OA_ASSETS_URL . 'js/vendor/mermaid.min.js', [], '10.6.1', true);
+            $admin_deps[] = 'mermaid';
+        }
+
+        if ( $is_letter_page ) {
+            wp_enqueue_script('persian-oa-ckeditor', PERSIAN_OA_ASSETS_URL . 'js/vendor/ckeditor.js', [], '41.2.0', true);
+            wp_enqueue_script('persian-oa-ckeditor-fa', PERSIAN_OA_ASSETS_URL . 'js/vendor/ckeditor-fa.js', ['persian-oa-ckeditor'], '41.2.0', true);
+            $admin_deps[] = 'persian-oa-ckeditor';
+            $admin_deps[] = 'persian-oa-ckeditor-fa';
+        }
+
         // Main JS
-        wp_enqueue_script('persian-oa-admin', PERSIAN_OA_ASSETS_URL . 'js/admin.js', ['jquery', 'simple-persian-datepicker', 'persian-oa-ckeditor', 'persian-oa-ckeditor-fa', 'mermaid'], PERSIAN_OA_VERSION, true);
-        
+        wp_enqueue_script('persian-oa-admin', PERSIAN_OA_ASSETS_URL . 'js/admin.js', $admin_deps, PERSIAN_OA_VERSION, true);
+
         wp_localize_script('persian-oa-admin', 'persianOaData', [
             'ajaxUrl' => admin_url('admin-ajax.php'),
             'nonce' => wp_create_nonce('persian_oa_nonce'),
             'cartable_nonce' => wp_create_nonce('persian_oa_cartable_nonce'),
         ]);
 
-        // View-specific assets on frontend (mirroring AssetManager)
-        $current_page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
         if ( $current_page === 'persian-oa-tasks' ) {
             wp_enqueue_style( 'persian-oa-tasks', PERSIAN_OA_ASSETS_URL . 'css/tasks.css', [ 'persian-oa-admin' ], PERSIAN_OA_VERSION );
             wp_enqueue_script( 'persian-oa-tasks', PERSIAN_OA_ASSETS_URL . 'js/tasks.js', [ 'jquery', 'simple-persian-datepicker', 'persian-oa-admin' ], PERSIAN_OA_VERSION, true );
@@ -162,6 +169,9 @@ class ShortcodeManager {
     public function renderShortcode($atts) {
         if (!is_user_logged_in()) {
             return '<div class="persian-oa-message persian-oa-error" style="padding: 20px; background: #fee2e2; color: #b91c1c; border-radius: 8px; text-align: center;">لطفا برای دسترسی به اتوماسیون اداری، ابتدا وارد سایت شوید.</div>';
+        }
+        if ( ! current_user_can( 'persian_oa_access' ) ) {
+            return '<div class="persian-oa-message persian-oa-error" style="padding: 20px; background: #fee2e2; color: #b91c1c; border-radius: 8px; text-align: center;">شما مجوز دسترسی به سامانه اتوماسیون اداری را ندارید.</div>';
         }
 
         UIHelper::beginFrontend();
@@ -276,7 +286,7 @@ class ShortcodeManager {
                 break;
 
             case 'persian-oa-reports':
-                if ( ! current_user_can( 'persian_oa_manage_settings' ) ) {
+                if ( ! current_user_can( 'persian_oa_view_reports' ) ) {
                     echo '<div class="persian-oa-alert persian-oa-alert-danger">دسترسی محدود شده است.</div>';
                 } else {
                     $this->reportController->render();
@@ -379,8 +389,10 @@ class ShortcodeManager {
         if ( BusinessProcessHelper::isEnabled() && current_user_can( 'persian_oa_view_letter' ) ) {
             $menu_items['persian-oa-requests'] = ['title' => 'درخواست‌ها', 'icon' => '📋'];
         }
-        if ( current_user_can( 'persian_oa_manage_settings' ) ) {
+        if ( current_user_can( 'persian_oa_view_reports' ) ) {
             $menu_items['persian-oa-reports'] = ['title' => 'گزارش', 'icon' => '📈'];
+        }
+        if ( current_user_can( 'persian_oa_manage_settings' ) ) {
             $menu_items['persian-oa-letterheads'] = ['title' => 'سربرگ', 'icon' => '🖋️'];
             $menu_items['persian-oa-settings'] = ['title' => 'تنظیمات', 'icon' => '⚙️'];
             if ( BusinessProcessHelper::isEnabled() ) {
@@ -410,6 +422,7 @@ class ShortcodeManager {
      * Handle Redirects from Controllers to stay on frontend
      */
     public function handleRedirect($location, $status) {
+        $location = (string) $location;
         // Check if the redirect is going to admin.php?page=persian-oa-...
         if (strpos($location, 'admin.php?page=persian-oa-') !== false) {
             // Check if referer was from frontend

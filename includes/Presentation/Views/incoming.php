@@ -17,8 +17,9 @@ if ( ! isset( $incoming_priority_filter ) ) {
 }
 
 $incoming_flash = [
-	'success' => 'نامه با موفقیت ذخیره شد.',
-	'deleted' => 'نامه حذف شد.',
+	'success'   => 'نامه با موفقیت ذخیره شد.',
+	'deleted'   => 'پیش‌نویس حذف شد.',
+	'cancelled' => 'نامه باطل شد و در سوابق اندیکاتور باقی ماند.',
 ];
 if ( isset( $incoming_flash[ $incoming_message ] ) ) {
 	echo '<div class="persian-oa-card persian-oa-mb-4" style="background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%); border-right: 4px solid #10b981;">';
@@ -47,6 +48,11 @@ if ( isset( $incoming_flash[ $incoming_message ] ) ) {
                     ➕ نامه وارده جدید
                 </a>
                 <?php } ?>
+                <?php if ( ! empty( $export_csv_url ) ) : ?>
+                <a href="<?php echo esc_url( $export_csv_url ); ?>" class="persian-oa-btn persian-oa-btn-outline">
+                    📊 خروجی اکسل (CSV)
+                </a>
+                <?php endif; ?>
                 <button class="persian-oa-btn persian-oa-btn-outline" onclick="window.print()">
                     🖨️ چاپ لیست
                 </button>
@@ -57,19 +63,34 @@ if ( isset( $incoming_flash[ $incoming_message ] ) ) {
     <!-- Filters Card -->
     <div class="persian-oa-card persian-oa-mb-4" style="animation-delay: 0.1s;">
         <div style="padding: 24px;">
-            <form method="get" style="display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 16px; align-items: end;">
+            <form method="get" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: end;">
                 <input type="hidden" name="page" value="persian-oa-incoming-letters">
-                <?php wp_nonce_field( 'persian_oa_incoming_list', 'persian_oa_list_nonce', false ); ?>
                 
-                <div>
-                    <label style="display: block; font-size: 14px; font-weight: 600; color: var(--persian-oa-gray-700); margin-bottom: 8px;">
+                <div style="grid-column: span 2;">
+                    <label style="display: block; font-size: 13px; font-weight: 600; color: var(--persian-oa-gray-700); margin-bottom: 6px;">
                         🔍 جستجو
                     </label>
                     <input type="text" name="s" class="persian-oa-input" placeholder="موضوع، شماره، فرستنده، عطف، برچسب..." value="<?php echo esc_attr( $incoming_search_value ); ?>">
                 </div>
 
+                <?php if ( ! empty( $secretariats ) && count( $secretariats ) > 1 ) : ?>
                 <div>
-                    <label style="display: block; font-size: 14px; font-weight: 600; color: var(--persian-oa-gray-700); margin-bottom: 8px;">
+                    <label style="display: block; font-size: 13px; font-weight: 600; color: var(--persian-oa-gray-700); margin-bottom: 6px;">
+                        🏢 دبیرخانه
+                    </label>
+                    <select name="secretariat_id" class="persian-oa-select">
+                        <option value="0">همه دبیرخانه‌ها</option>
+                        <?php foreach ( $secretariats as $sec ) : ?>
+                            <option value="<?php echo esc_attr( (string) $sec->id ); ?>" <?php selected( $incoming_secretariat ?? 0, (int) $sec->id ); ?>>
+                                <?php echo esc_html( (string) $sec->name ); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?php endif; ?>
+
+                <div>
+                    <label style="display: block; font-size: 13px; font-weight: 600; color: var(--persian-oa-gray-700); margin-bottom: 6px;">
                         📊 وضعیت
                     </label>
                     <select name="status" class="persian-oa-select">
@@ -79,11 +100,12 @@ if ( isset( $incoming_flash[ $incoming_message ] ) ) {
                         <option value="approved" <?php selected( $incoming_status_filter, 'approved' ); ?>>تایید شده</option>
                         <option value="rejected" <?php selected( $incoming_status_filter, 'rejected' ); ?>>رد شده</option>
                         <option value="archived" <?php selected( $incoming_status_filter, 'archived' ); ?>>بایگانی شده</option>
+                        <option value="cancelled" <?php selected( $incoming_status_filter, 'cancelled' ); ?>>باطل شده</option>
                     </select>
                 </div>
 
                 <div>
-                    <label style="display: block; font-size: 14px; font-weight: 600; color: var(--persian-oa-gray-700); margin-bottom: 8px;">
+                    <label style="display: block; font-size: 13px; font-weight: 600; color: var(--persian-oa-gray-700); margin-bottom: 6px;">
                         ⚡ اولویت
                     </label>
                     <select name="priority" class="persian-oa-select">
@@ -95,9 +117,38 @@ if ( isset( $incoming_flash[ $incoming_message ] ) ) {
                     </select>
                 </div>
 
-                <button type="submit" class="persian-oa-btn persian-oa-btn-primary" style="margin-top: 29px;">
-                    فیلتر
-                </button>
+                <div>
+                    <label style="display: block; font-size: 13px; font-weight: 600; color: var(--persian-oa-gray-700); margin-bottom: 6px;">
+                        📋 دسته‌بندی
+                    </label>
+                    <select name="category" class="persian-oa-select">
+                        <option value="">همه</option>
+                        <?php foreach ( get_option( 'persian_oa_incoming_categories', Constants::LETTER_TYPES ) as $cat_key => $cat_lbl ) : ?>
+                            <option value="<?php echo esc_attr( (string) $cat_key ); ?>" <?php selected( $incoming_category_filter ?? '', (string) $cat_key ); ?>>
+                                <?php echo esc_html( (string) $cat_lbl ); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 13px; font-weight: 600; color: var(--persian-oa-gray-700); margin-bottom: 6px;">
+                        📅 از تاریخ
+                    </label>
+                    <input type="text" name="date_from" class="persian-oa-input" placeholder="1405/01/01" value="<?php echo esc_attr( $incoming_date_from_raw ?? '' ); ?>">
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 13px; font-weight: 600; color: var(--persian-oa-gray-700); margin-bottom: 6px;">
+                        📅 تا تاریخ
+                    </label>
+                    <input type="text" name="date_to" class="persian-oa-input" placeholder="1405/12/29" value="<?php echo esc_attr( $incoming_date_to_raw ?? '' ); ?>">
+                </div>
+
+                <div style="display:flex;gap:8px;">
+                    <button type="submit" class="persian-oa-btn persian-oa-btn-primary">فیلتر</button>
+                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-incoming-letters' ) ); ?>" class="persian-oa-btn persian-oa-btn-outline">پاک</a>
+                </div>
             </form>
         </div>
     </div>
@@ -112,14 +163,16 @@ if ( isset( $incoming_flash[ $incoming_message ] ) ) {
                     'approved' => 'success',
                     'rejected' => 'danger',
                     'draft' => 'primary',
-                    'archived' => 'secondary'
+                    'archived' => 'secondary',
+                    'cancelled' => 'danger'
                 ];
                 $statusLabels = [
                     'pending' => 'در انتظار پاسخ',
                     'approved' => 'تایید و پاسخ داده شده',
                     'rejected' => 'رد شده',
                     'draft' => 'پیش‌نویس',
-                    'archived' => 'بایگانی شده'
+                    'archived' => 'بایگانی شده',
+                    'cancelled' => 'باطل شده'
                 ];
                 $priorityIcons = [
                     'low' => '🟢',
@@ -180,8 +233,8 @@ if ( isset( $incoming_flash[ $incoming_message ] ) ) {
                                 </a>
                                 <?php } ?>
                                 <?php if ( LetterAccessService::canDelete( $letter_entity, $current_user_id ) ) { ?>
-                                <a href="<?php echo esc_url( LetterActionController::deleteUrl( (int) $letter->id ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="padding: 10px 16px; font-size: 14px; color: #dc2626; border-color: #dc2626;" onclick="return confirm('آیا از حذف این نامه و پیوست‌هایش اطمینان دارید؟');">
-                                    🗑️ حذف
+                                <a href="<?php echo esc_url( LetterActionController::deleteUrl( (int) $letter->id ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="padding: 10px 16px; font-size: 14px; color: #dc2626; border-color: #dc2626;" onclick="return confirm('<?php echo esc_js( $letter->status === 'draft' ? 'آیا از حذف این پیش‌نویس اطمینان دارید؟' : 'این نامه باطل می‌شود و شماره آن در سوابق باقی می‌ماند. ادامه می‌دهید؟' ); ?>');">
+                                    <?php echo esc_html( $letter->status === 'draft' ? '🗑️ حذف' : '🚫 ابطال' ); ?>
                                 </a>
                                 <?php } ?>
                             </div>

@@ -31,6 +31,9 @@ class RequestController {
 		$id     = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
 
 		if ( $action === 'new' ) {
+			if ( ! current_user_can( 'persian_oa_create_request' ) ) {
+				wp_die( 'شما مجوز ثبت درخواست جدید ندارید.', '', [ 'response' => 403 ] );
+			}
 			$workflows = WorkflowService::getDefinitions( true );
 			require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/requests/create.php';
 			return;
@@ -51,7 +54,7 @@ class RequestController {
 		$user_id  = get_current_user_id();
 		$mine     = WorkflowService::getMyRequests( $user_id );
 		$pending  = WorkflowService::getPendingForUser( $user_id );
-		$all      = current_user_can( 'persian_oa_manage_settings' ) ? WorkflowService::getAllRequests() : [];
+		$all      = current_user_can( 'persian_oa_manage_workflows' ) ? WorkflowService::getAllRequests() : [];
 		require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/requests/list.php';
 	}
 
@@ -59,7 +62,7 @@ class RequestController {
 		if ( ! isset( $_POST['persian_oa_request_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['persian_oa_request_nonce'] ) ), 'persian_oa_create_request' ) ) {
 			wp_die( 'امنیت فرم تایید نشد.' );
 		}
-		if ( ! is_user_logged_in() || ! current_user_can( 'persian_oa_view_letter' ) || ! BusinessProcessHelper::isEnabled() ) {
+		if ( ! is_user_logged_in() || ! current_user_can( 'persian_oa_create_request' ) || ! BusinessProcessHelper::isEnabled() ) {
 			wp_die( 'دسترسی مجاز نیست.', '', [ 'response' => 403 ] );
 		}
 
