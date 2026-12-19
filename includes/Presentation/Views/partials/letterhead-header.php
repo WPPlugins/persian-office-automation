@@ -18,6 +18,7 @@
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
+use PersianOfficeAutomation\Application\Services\SecretariatService;
 use PersianOfficeAutomation\Infrastructure\Repository\LetterheadRepository;
 use PersianOfficeAutomation\Common\JalaliDate;
 use PersianOfficeAutomation\Common\SettingsHelper;
@@ -25,6 +26,17 @@ use PersianOfficeAutomation\Common\SettingsHelper;
 $_lh_repo    = new LetterheadRepository();
 $_lh_list    = $_lh_repo->findByApplyTo( $lh_letter_type );
 $_default_lh = ! empty( $_lh_list ) ? $_lh_list[0] : null;
+if ( ! empty( $_lh_list ) && isset( $lh_letter ) && is_object( $lh_letter ) && method_exists( $lh_letter, 'getSecretariatId' ) ) {
+    $_sec = SecretariatService::findById( (int) $lh_letter->getSecretariatId() );
+    if ( $_sec && ! empty( $_sec->letterhead_id ) ) {
+        foreach ( $_lh_list as $_candidate ) {
+            if ( (int) $_candidate->getId() === (int) $_sec->letterhead_id ) {
+                $_default_lh = $_candidate;
+                break;
+            }
+        }
+    }
+}
 
 $_default_org = SettingsHelper::getOrgName();
 $_logo_url    = '';

@@ -89,20 +89,51 @@ class InternalLetterController {
         require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/internal/list.php';
     }
 
+    private function consumeFormFlash( int $user_id ): array {
+        $errors = get_transient( 'persian_oa_internal_errors_' . $user_id );
+        if ( $errors ) {
+            delete_transient( 'persian_oa_internal_errors_' . $user_id );
+        }
+        $old = get_transient( 'persian_oa_internal_old_' . $user_id );
+        if ( $old ) {
+            delete_transient( 'persian_oa_internal_old_' . $user_id );
+        }
+        return [
+            is_array( $errors ) ? $errors : [],
+            is_array( $old ) ? $old : [],
+        ];
+    }
+
+    private function redirectWithErrors( int $letter_id, int $reply_to_id, array $errors, array $old_input ): void {
+        $user_id = get_current_user_id();
+        set_transient( 'persian_oa_internal_errors_' . $user_id, $errors, 60 );
+        set_transient( 'persian_oa_internal_old_' . $user_id, $old_input, 60 );
+        if ( $letter_id > 0 ) {
+            $args = [ 'page' => 'persian-oa-internal', 'action' => 'edit', 'id' => $letter_id ];
+        } elseif ( $reply_to_id > 0 ) {
+            $args = [ 'page' => 'persian-oa-internal', 'action' => 'reply', 'id' => $reply_to_id ];
+        } else {
+            $args = [ 'page' => 'persian-oa-internal', 'action' => 'new' ];
+        }
+        wp_safe_redirect( add_query_arg( $args, admin_url( 'admin.php' ) ) );
+        exit;
+    }
+
     private function renderCreate() {
         if ( ! current_user_can( 'persian_oa_create_letter' ) && ! current_user_can( 'manage_options' ) ) {
             wp_die( esc_html( 'شما مجوز ایجاد مکاتبه داخلی ندارید.' ), '', [ 'response' => 403 ] );
         }
+        list( $form_errors, $old ) = $this->consumeFormFlash( get_current_user_id() );
         $is_reply                 = false;
         $reply_to_id              = 0;
         $reply_original           = null;
         $editing_letter           = null;
-        $prefill_recipient_id     = 0;
-        $prefill_cc_ids           = [];
-        $prefill_subject          = '';
-        $prefill_content          = '';
-        $prefill_priority         = 'normal';
-        $prefill_confidentiality  = 'normal';
+        $prefill_recipient_id     = isset( $old['recipient_id'] ) ? (int) $old['recipient_id'] : 0;
+        $prefill_cc_ids           = isset( $old['cc_recipients'] ) && is_array( $old['cc_recipients'] ) ? array_map( 'intval', $old['cc_recipients'] ) : [];
+        $prefill_subject          = isset( $old['subject'] ) ? (string) $old['subject'] : '';
+        $prefill_content          = isset( $old['content'] ) ? (string) $old['content'] : '';
+        $prefill_priority         = isset( $old['priority'] ) ? (string) $old['priority'] : 'normal';
+        $prefill_confidentiality  = isset( $old['confidentiality'] ) ? (string) $old['confidentiality'] : 'normal';
         $existing_attachments     = [];
         $users                    = UserDirectory::officeUsers();
         require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/internal/create.php';
@@ -118,16 +149,17 @@ class InternalLetterController {
             wp_die( esc_html( 'پیش‌نویس یافت نشد یا شما مجوز ویرایش آن را ندارید.' ) );
         }
 
+        list( $form_errors, $old ) = $this->consumeFormFlash( get_current_user_id() );
         $is_reply                = false;
         $reply_to_id             = 0;
         $reply_original          = null;
         $editing_letter          = $letter;
-        $prefill_recipient_id    = (int) $letter->getPrimaryRecipient();
-        $prefill_cc_ids          = $this->service->getCcRecipientIds( $id );
-        $prefill_subject         = (string) $letter->getSubject();
-        $prefill_content         = (string) $letter->getContent();
-        $prefill_priority        = (string) $letter->getPriority() ?: 'normal';
-        $prefill_confidentiality = (string) $letter->getConfidentiality() ?: 'normal';
+        $prefill_recipient_id    = array_key_exists( 'recipient_id', $old ) ? (int) $old['recipient_id'] : (int) $letter->getPrimaryRecipient();
+        $prefill_cc_ids          = isset( $old['cc_recipients'] ) && is_array( $old['cc_recipients'] ) ? array_map( 'intval', $old['cc_recipients'] ) : $this->service->getCcRecipientIds( $id );
+        $prefill_subject         = array_key_exists( 'subject', $old ) ? (string) $old['subject'] : (string) $letter->getSubject();
+        $prefill_content         = array_key_exists( 'content', $old ) ? (string) $old['content'] : (string) $letter->getContent();
+        $prefill_priority        = array_key_exists( 'priority', $old ) ? (string) $old['priority'] : ( (string) $letter->getPriority() ?: 'normal' );
+        $prefill_confidentiality = array_key_exists( 'confidentiality', $old ) ? (string) $old['confidentiality'] : ( (string) $letter->getConfidentiality() ?: 'normal' );
         $existing_attachments    = $this->service->getAttachments( $id );
         $users                   = UserDirectory::officeUsers();
         require_once PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/internal/create.php';
@@ -143,25 +175,27 @@ class InternalLetterController {
         if ( ! $letter ) {
             wp_die( esc_html( 'نامه یافت نشد.' ) );
         }
-        if ( $letter->getStatus() === 'draft' ) {
-            wp_die( esc_html( 'امکان پاسخ به پیش‌نویس وجود ندارد.' ) );
+        if ( in_array( (string) $letter->getStatus(), [ 'draft', 'cancelled' ], true ) ) {
+            wp_die( esc_html( 'امکان پاسخ به پیش‌نویس یا نامه باطل‌شده وجود ندارد.' ) );
         }
         if ( ! $this->service->userCanReplyToInternal( $letter, get_current_user_id() ) ) {
             wp_die( esc_html( 'شما مجوز پاسخ به این نامه را ندارید.' ) );
         }
 
+        list( $form_errors, $old ) = $this->consumeFormFlash( get_current_user_id() );
         $is_reply                = true;
         $reply_to_id             = (int) $letter->getId();
         $reply_original          = $letter;
         $editing_letter          = null;
-        $prefill_recipient_id    = (int) $letter->getCreatedBy();
+        $prefill_recipient_id    = array_key_exists( 'recipient_id', $old ) ? (int) $old['recipient_id'] : (int) $letter->getCreatedBy();
         if ( $prefill_recipient_id === (int) get_current_user_id() ) {
             $prefill_recipient_id = 0;
         }
-        $prefill_cc_ids  = [];
+        $prefill_cc_ids  = isset( $old['cc_recipients'] ) && is_array( $old['cc_recipients'] ) ? array_map( 'intval', $old['cc_recipients'] ) : [];
         $orig_subject    = (string) $letter->getSubject();
-        $prefill_subject = ( strpos( $orig_subject, 'پاسخ:' ) === 0 ) ? $orig_subject : ( 'پاسخ: ' . $orig_subject );
-        $prefill_content = '';
+        $default_subject = ( strpos( $orig_subject, 'پاسخ:' ) === 0 ) ? $orig_subject : ( 'پاسخ: ' . $orig_subject );
+        $prefill_subject = array_key_exists( 'subject', $old ) ? (string) $old['subject'] : $default_subject;
+        $prefill_content = array_key_exists( 'content', $old ) ? (string) $old['content'] : '';
         $priority_map = [
             'low'    => 'normal',
             'medium' => 'normal',
@@ -169,8 +203,8 @@ class InternalLetterController {
             'high'   => 'high',
             'urgent' => 'urgent',
         ];
-        $prefill_priority        = $priority_map[ (string) $letter->getPriority() ] ?? 'normal';
-        $prefill_confidentiality = $letter->getConfidentiality() ?: 'normal';
+        $prefill_priority        = array_key_exists( 'priority', $old ) ? (string) $old['priority'] : ( $priority_map[ (string) $letter->getPriority() ] ?? 'normal' );
+        $prefill_confidentiality = array_key_exists( 'confidentiality', $old ) ? (string) $old['confidentiality'] : ( $letter->getConfidentiality() ?: 'normal' );
         $existing_attachments    = [];
         $users                   = UserDirectory::officeUsers();
 
@@ -193,7 +227,7 @@ class InternalLetterController {
             wp_die( 'شما مجوز مشاهده این نامه را ندارید.', '', [ 'response' => 403 ] );
         }
 
-        if ( $letter->getStatus() !== 'draft' ) {
+        if ( ! in_array( (string) $letter->getStatus(), [ 'draft', 'cancelled' ], true ) ) {
             if ( (int) $letter->getPrimaryRecipient() === $currentUserId && $letter->getStatus() !== 'read' ) {
                 $letter->setStatus( 'read' );
                 $this->repository->update( $letter );
@@ -212,8 +246,15 @@ class InternalLetterController {
             }
         }
 
-        $attachments  = $this->service->getAttachments( $id );
-        $reply_letter = $letter->getReplyNumber() ? $this->service->findLetterByNumber( $letter->getReplyNumber() ) : null;
+        $attachments      = $this->service->getAttachments( $id );
+        $reply_letter     = $letter->getReplyNumber() ? $this->service->findLetterByNumber( $letter->getReplyNumber() ) : null;
+        if ( $reply_letter && ! LetterAccessService::canView( $reply_letter, $currentUserId ) ) {
+            $reply_letter = null;
+        }
+        $reference_letter = $letter->getReferenceNumber() ? $this->service->findLetterByNumber( (string) $letter->getReferenceNumber() ) : null;
+        if ( $reference_letter && ! LetterAccessService::canView( $reference_letter, $currentUserId ) ) {
+            $reference_letter = null;
+        }
 
         $letter_comments  = $this->service->getLetterComments( $id );
         $letter_audit     = $this->service->getAuditLog( $id );
@@ -256,8 +297,8 @@ class InternalLetterController {
             if ( ! $original ) {
                 wp_die( esc_html( 'نامه اصلی برای پاسخ یافت نشد.' ) );
             }
-            if ( $original->getStatus() === 'draft' ) {
-                wp_die( esc_html( 'امکان پاسخ به پیش‌نویس وجود ندارد.' ) );
+            if ( in_array( (string) $original->getStatus(), [ 'draft', 'cancelled' ], true ) ) {
+                wp_die( esc_html( 'امکان پاسخ به پیش‌نویس یا نامه باطل‌شده وجود ندارد.' ) );
             }
             if ( ! $this->service->userCanReplyToInternal( $original, $user_id ) ) {
                 wp_die( esc_html( 'شما مجوز پاسخ به این نامه را ندارید.' ), '', [ 'response' => 403 ] );
@@ -289,7 +330,7 @@ class InternalLetterController {
         $dto    = InternalLetterDTO::fromRequest( $data );
         $upload = AttachmentUploadService::fromRequest( 'attachments', ProtectedUploadService::CONTEXT_LETTERS );
         if ( $upload['error'] !== '' ) {
-            wp_die( esc_html( $upload['error'] ) );
+            $this->redirectWithErrors( $letter_id, $reply_to_id, [ 'attachments' => $upload['error'] ], $data );
         }
         $dto->attachments = $upload['attachments'];
 
@@ -297,8 +338,10 @@ class InternalLetterController {
 
         if ( empty( $result['success'] ) ) {
             AttachmentUploadService::deleteStoredFiles( $upload['attachments'] );
-            $errors_escaped = array_map( 'esc_html', (array) ( $result['errors'] ?? [] ) );
-            wp_die( esc_html( 'خطا: ' . implode( ', ', $errors_escaped ) ) );
+            $errors = ! empty( $result['errors'] ) && is_array( $result['errors'] )
+                ? $result['errors']
+                : [ 'general' => 'خطا در ذخیره مکاتبه داخلی.' ];
+            $this->redirectWithErrors( $letter_id, $reply_to_id, $errors, $data );
         }
 
         if ( $submit_action === 'draft' ) {

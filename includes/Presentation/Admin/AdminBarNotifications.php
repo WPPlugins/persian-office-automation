@@ -41,13 +41,13 @@ class AdminBarNotifications {
 		$notifications = NotificationService::getUnread( $userId, self::MAX_ITEMS );
 
 		$title = $this->buildTitle( $count );
+		$viewAllUrl = admin_url( 'admin.php?page=persian-oa-notifications' );
 		$wp_admin_bar->add_node( [
 			'id'    => self::NODE_ID,
 			'title' => $title,
-			'href'  => admin_url( 'admin.php?page=persian-oa-cartable-inbox' ),
+			'href'  => $viewAllUrl,
 			'meta'  => [
 				'class' => 'persian-oa-admin-bar-notifications',
-				'html'  => true,
 			],
 		] );
 
@@ -57,8 +57,7 @@ class AdminBarNotifications {
 				'parent' => self::NODE_ID,
 				'id'     => 'persian-oa-notifications-empty',
 				'title'  => '<span class="persian-oa-ab-notice persian-oa-ab-notice--empty">اعلان جدیدی ندارید</span>',
-				'href'   => '#',
-				'meta'   => [ 'class' => 'persian-oa-ab-empty', 'html' => true ],
+				'meta'   => [ 'class' => 'persian-oa-ab-empty' ],
 			] );
 		} else {
 			foreach ( $notifications as $n ) {
@@ -71,29 +70,21 @@ class AdminBarNotifications {
 					'href'   => esc_url( $href ),
 					'meta'   => [
 						'class' => 'persian-oa-ab-notification-item',
-						'title' => esc_attr( wp_strip_all_tags( (string) ( $n->message ?? '' ) ) ),
-						'html'  => true,
+						'title' => wp_strip_all_tags( (string) ( $n->message ?? '' ) ),
 					],
 				] );
 			}
 		}
 
 		// Footer: View all + Mark all read
-		$viewAllUrl  = admin_url( 'admin.php?page=persian-oa-notifications' );
-		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
-		$redirect    = $request_uri !== '' ? home_url( $request_uri ) : $viewAllUrl;
-		$markAllUrl  = wp_nonce_url(
-			admin_url( 'admin-ajax.php?action=persian_oa_mark_all_notifications_read&redirect=' . rawurlencode( $redirect ) ),
-			'persian_oa_cartable_nonce',
-			'nonce'
-		);
+		$markAllUrl = $this->buildMarkAllUrl( $viewAllUrl );
 
 		$wp_admin_bar->add_node( [
 			'parent' => self::NODE_ID,
 			'id'     => 'persian-oa-notifications-view-all',
 			'title'  => '<span class="persian-oa-ab-footer-link">🔔 همه اعلان‌ها</span>',
 			'href'   => $viewAllUrl,
-			'meta'   => [ 'class' => 'persian-oa-ab-footer', 'html' => true ],
+			'meta'   => [ 'class' => 'persian-oa-ab-footer' ],
 		] );
 
 		if ( $count > 0 ) {
@@ -102,9 +93,28 @@ class AdminBarNotifications {
 				'id'     => 'persian-oa-notifications-mark-all',
 				'title'  => '<span class="persian-oa-ab-footer-link persian-oa-ab-mark-all">✓ همه را خواندم</span>',
 				'href'   => $markAllUrl,
-				'meta'   => [ 'class' => 'persian-oa-ab-footer', 'html' => true ],
+				'meta'   => [ 'class' => 'persian-oa-ab-footer' ],
 			] );
 		}
+	}
+
+	/**
+	 * Build a subdirectory-safe "mark all read" URL that redirects back to the current page.
+	 */
+	private function buildMarkAllUrl( string $fallback ): string {
+		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+		$parsed      = wp_parse_url( home_url() );
+		$redirect    = $fallback;
+		if ( $request_uri !== '' && ! empty( $parsed['host'] ) ) {
+			$scheme   = ! empty( $parsed['scheme'] ) ? $parsed['scheme'] : ( is_ssl() ? 'https' : 'http' );
+			$port     = ! empty( $parsed['port'] ) ? ':' . $parsed['port'] : '';
+			$redirect = $scheme . '://' . $parsed['host'] . $port . $request_uri;
+		}
+		return wp_nonce_url(
+			admin_url( 'admin-ajax.php?action=persian_oa_mark_all_notifications_read&redirect=' . rawurlencode( $redirect ) ),
+			'persian_oa_cartable_nonce',
+			'nonce'
+		);
 	}
 
 	/**
@@ -167,10 +177,15 @@ class AdminBarNotifications {
 			PERSIAN_OA_VERSION,
 			true
 		);
+		$userId     = get_current_user_id();
+		$viewAllUrl = admin_url( 'admin.php?page=persian-oa-notifications' );
 		wp_localize_script( 'persian-oa-admin-bar-notifications', 'persianOaAdminBar', [
-			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-			'nonce'   => wp_create_nonce( 'persian_oa_cartable_nonce' ),
-			'desktop' => NotificationService::userWantsDesktop( get_current_user_id() ) ? 1 : 0,
+			'ajaxUrl'      => admin_url( 'admin-ajax.php' ),
+			'nonce'        => wp_create_nonce( 'persian_oa_cartable_nonce' ),
+			'desktop'      => NotificationService::userWantsDesktop( $userId ) ? 1 : 0,
+			'initialCount' => NotificationService::getUnreadCount( $userId ),
+			'viewAllUrl'   => $viewAllUrl,
+			'markAllUrl'   => html_entity_decode( $this->buildMarkAllUrl( $viewAllUrl ), ENT_QUOTES, 'UTF-8' ),
 		] );
 	}
 }

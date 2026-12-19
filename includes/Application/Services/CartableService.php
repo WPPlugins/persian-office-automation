@@ -83,16 +83,21 @@ class CartableService {
         // Main query
         $sql = "
             SELECT DISTINCT c.*, 
+                   COALESCE(NULLIF(c.sender, ''), u_sender.display_name) as sender,
                    rr.read_at,
+                   IF(st_me.id IS NOT NULL, 1, 0) as is_starred,
                    (SELECT COUNT(*) FROM {$wpdb->prefix}persian_oa_attachments WHERE correspondence_id = c.id) as attachment_count,
                    (SELECT COUNT(*) FROM {$wpdb->prefix}persian_oa_comments WHERE correspondence_id = c.id) as comment_count
             FROM $table_correspondence c
             $joins
+            LEFT JOIN {$wpdb->users} u_sender ON u_sender.ID = c.created_by
+            LEFT JOIN {$wpdb->prefix}persian_oa_starred st_me ON c.id = st_me.correspondence_id AND st_me.user_id = %d
             WHERE $where_clause
             ORDER BY c.created_at DESC
             LIMIT %d OFFSET %d
         ";
         
+        array_unshift($params, $userId);
         $params[] = $perPage;
         $params[] = $offset;
         return $wpdb->get_results($wpdb->prepare($sql, $params));

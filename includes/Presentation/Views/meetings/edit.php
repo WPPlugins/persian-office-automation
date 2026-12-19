@@ -35,9 +35,10 @@ if ($defaultDateGregorian && $defaultEndDateGregorian) {
     }
 }
 
-$formErrors = get_transient('persian_oa_meeting_edit_errors');
-if ($formErrors) {
-    delete_transient('persian_oa_meeting_edit_errors');
+$errorTransientKey = 'persian_oa_meeting_edit_errors_' . get_current_user_id();
+$formErrors = get_transient( $errorTransientKey );
+if ( $formErrors ) {
+    delete_transient( $errorTransientKey );
 }
 $meetingId = $meeting->getId();
 ?>
@@ -176,7 +177,7 @@ $meetingId = $meeting->getId();
                 <label class="persian-oa-label">شرکت کنندگان (دعوت شدگان)</label>
                 <div style="border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px; max-height: 200px; overflow-y: auto;">
                     <?php
-                    $users = get_users();
+                    $users = \PersianOfficeAutomation\Common\UserDirectory::officeUsers();
                     foreach ($users as $user) :
                         $checked = in_array((int) $user->ID, $participantIds, true);
                     ?>

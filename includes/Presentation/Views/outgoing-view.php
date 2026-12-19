@@ -226,7 +226,7 @@ $lh_toggle_btn_id = 'persian-oa-outgoing-lh-toggle';
                     <div style="font-size: 12px; color: var(--persian-oa-gray-500); margin-bottom: 12px;">متن نامه</div>
                     <div class="persian-oa-letter-content" style="font-size: 16px; line-height: 1.8; color: var(--persian-oa-gray-800);">
                         <?php echo wp_kses_post(wpautop($letter->getContent() ?: '—')); ?>
-                        <?php if ( $signer_signature !== '' ) : ?>
+                        <?php if ( $signer_signature !== '' && in_array( (string) $letter->getStatus(), [ 'approved', 'archived' ], true ) ) : ?>
                             <div style="margin-top:24px;white-space:pre-wrap;"><?php echo esc_html( $signer_signature ); ?></div>
                         <?php endif; ?>
                     </div>

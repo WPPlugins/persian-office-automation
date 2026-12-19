@@ -171,6 +171,9 @@ class WorkflowService {
 			return [ 'success' => false, 'message' => 'درخواست یافت نشد.' ];
 		}
 		$user_id = get_current_user_id();
+		if ( ! user_can( $user_id, 'persian_oa_access' ) && ! user_can( $user_id, 'manage_options' ) ) {
+			return [ 'success' => false, 'message' => 'شما مجوز دسترسی به این بخش را ندارید.' ];
+		}
 		if ( (int) $request->current_approver !== $user_id && ! user_can( $user_id, 'persian_oa_manage_workflows' ) && ! user_can( $user_id, 'manage_options' ) ) {
 			return [ 'success' => false, 'message' => 'شما تأییدکننده این مرحله نیستید.' ];
 		}
@@ -368,6 +371,9 @@ class WorkflowService {
 	}
 
 	public static function userCanView( object $request, int $user_id ): bool {
+		if ( $user_id <= 0 || ( ! user_can( $user_id, 'persian_oa_access' ) && ! user_can( $user_id, 'manage_options' ) ) ) {
+			return false;
+		}
 		if ( user_can( $user_id, 'persian_oa_manage_workflows' ) || user_can( $user_id, 'manage_options' ) ) {
 			return true;
 		}

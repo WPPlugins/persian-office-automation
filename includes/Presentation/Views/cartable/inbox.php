@@ -22,14 +22,16 @@ $currentUser = wp_get_current_user();
                 </h1>
                 <p class="persian-oa-subtitle">
                     <?php echo esc_html( (string) ( $totalCount ?? 0 ) ); ?> نامه •
-                    <strong style="color: var(--persian-oa-danger);"><?php echo esc_html( (string) ( $unreadCount ?? 0 ) ); ?> خوانده نشده</strong>
+                    <strong style="color: var(--persian-oa-danger);"><span class="persian-oa-unread-badge"><?php echo esc_html( (string) ( $unreadCount ?? 0 ) ); ?></span> خوانده نشده</strong>
                 </p>
             </div>
             <div style="display: flex; gap: 12px;">
-                <button class="persian-oa-btn persian-oa-btn-primary" onclick="location.href='?page=persian-oa-incoming-letters&action=new'">
+                <?php if ( current_user_can( 'persian_oa_create_letter' ) ) : ?>
+                <a class="persian-oa-btn persian-oa-btn-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-incoming' ) ); ?>">
                     ➕ نامه جدید
-                </button>
-                <button class="persian-oa-btn persian-oa-btn-outline" onclick="location.reload()">
+                </a>
+                <?php endif; ?>
+                <button type="button" class="persian-oa-btn persian-oa-btn-outline" onclick="location.reload()">
                     🔄 بروزرسانی
                 </button>
             </div>
@@ -64,6 +66,9 @@ $currentUser = wp_get_current_user();
                     <option value="pending" <?php selected($filters['status'], 'pending'); ?>>⏳ در انتظار</option>
                     <option value="approved" <?php selected($filters['status'], 'approved'); ?>>✅ تایید شده</option>
                     <option value="rejected" <?php selected($filters['status'], 'rejected'); ?>>❌ رد شده</option>
+                    <option value="sent" <?php selected($filters['status'], 'sent'); ?>>📤 ارسال شده</option>
+                    <option value="read" <?php selected($filters['status'], 'read'); ?>>👁️ خوانده شده</option>
+                    <option value="archived" <?php selected($filters['status'], 'archived'); ?>>📦 بایگانی شده</option>
                 </select>
                 
                 <!-- Unread Only -->
@@ -102,19 +107,28 @@ $currentUser = wp_get_current_user();
                 </div>
             <?php else: ?>
                 <div class="persian-oa-inbox-list">
-                    <?php foreach ($items as $item): 
+                    <?php
+                    $categories = get_option( 'persian_oa_incoming_categories', Constants::LETTER_TYPES );
+                    foreach ($items as $item): 
                         $isUnread = empty($item->read_at);
+                        $isStarred = ! empty( $item->is_starred );
                         $priorityIcons = [
                             'low' => '🟢',
+                            'normal' => '🟡',
                             'medium' => '🟡',
                             'high' => '🟠',
-                            'urgent' => '🔴'
+                            'urgent' => '🔴',
+                            'immediate' => '🔴',
+                            'instant' => '🚨',
                         ];
                         $priorityLabels = [
                             'low' => 'کم',
+                            'normal' => 'عادی',
                             'medium' => 'متوسط',
                             'high' => 'زیاد',
-                            'urgent' => 'فوری'
+                            'urgent' => 'فوری',
+                            'immediate' => 'فوری',
+                            'instant' => 'آنی',
                         ];
                         
                         $statusColors = [
@@ -145,33 +159,31 @@ $currentUser = wp_get_current_user();
                         if ($item->deadline) {
                             $deadlineDate = date_create($item->deadline);
                             $nowDate = date_create(current_time('Y-m-d H:i:s')); // Local time
-                            
-                            // Reset time to midnight for accurate day calculation
-                            $deadlineDate->setTime(0, 0, 0);
-                            $nowDate->setTime(0, 0, 0);
-                            
-                            $diff = $nowDate->diff($deadlineDate);
-                            $days = (int)$diff->format('%r%a');
-                            
-                            if ($days < 0) {
-                                $timeRemaining = '<span style="color: var(--persian-oa-danger);">⚠️ ' . abs($days) . ' روز تاخیر</span>';
-                            } elseif ($days == 0) {
-                                $timeRemaining = '<span style="color: var(--persian-oa-warning);">⏰ امروز</span>';
-                            } elseif ($days <= 3) {
-                                $timeRemaining = '<span style="color: var(--persian-oa-warning);">⏰ ' . $days . ' روز</span>';
-                            } else {
-                                $timeRemaining = '<span style="color: var(--persian-oa-success);">⏰ ' . $days . ' روز</span>';
+
+                            if ($deadlineDate && $nowDate) {
+                                // Reset time to midnight for accurate day calculation
+                                $deadlineDate->setTime(0, 0, 0);
+                                $nowDate->setTime(0, 0, 0);
+
+                                $diff = $nowDate->diff($deadlineDate);
+                                $days = (int)$diff->format('%r%a');
+
+                                if ($days < 0) {
+                                    $timeRemaining = '<span style="color: var(--persian-oa-danger);">⚠️ ' . abs($days) . ' روز تاخیر</span>';
+                                } elseif ($days == 0) {
+                                    $timeRemaining = '<span style="color: var(--persian-oa-warning);">⏰ امروز</span>';
+                                } elseif ($days <= 3) {
+                                    $timeRemaining = '<span style="color: var(--persian-oa-warning);">⏰ ' . $days . ' روز</span>';
+                                } else {
+                                    $timeRemaining = '<span style="color: var(--persian-oa-success);">⏰ ' . $days . ' روز</span>';
+                                }
                             }
                         }
                         ?>
                         <div class="persian-oa-inbox-item <?php echo esc_attr( $isUnread ? 'unread' : '' ); ?>"
                              data-id="<?php echo esc_attr( (string) $item->id ); ?>"
                              data-view-url="<?php echo esc_url( $viewUrl ); ?>">
-                            <div class="persian-oa-inbox-item-checkbox">
-                                <input type="checkbox" class="item-checkbox" value="<?php echo esc_attr( (string) $item->id ); ?>">
-                            </div>
-                            
-                            <div class="persian-oa-inbox-item-star" onclick="toggleStar(<?php echo absint( $item->id ); ?>)">
+                            <div class="persian-oa-inbox-item-star <?php echo esc_attr( $isStarred ? 'starred' : '' ); ?>" onclick="toggleStar(event, <?php echo absint( $item->id ); ?>)">
                                 <span class="star-icon" id="star-<?php echo esc_attr( (string) $item->id ); ?>">⭐</span>
                             </div>
                             
@@ -198,7 +210,6 @@ $currentUser = wp_get_current_user();
                                 <div class="persian-oa-inbox-item-info">
                                     <span><strong>شماره:</strong> #<?php echo esc_html( $item->number ); ?></span>
                                     <?php 
-                                        $categories = get_option('persian_oa_incoming_categories', Constants::LETTER_TYPES);
                                         $catLabel = $categories[$item->category] ?? $item->category;
                                     ?>
                                     <?php if ($catLabel): ?>
@@ -247,8 +258,10 @@ function viewLetter(el) {
     window.location.href = viewUrl;
 }
 
-function toggleStar(id) {
-    event.stopPropagation();
+function toggleStar(e, id) {
+    if (e && e.stopPropagation) {
+        e.stopPropagation();
+    }
     var star = jQuery('#star-' + id);
     var wrap = star.parent();
     if (wrap.hasClass('starred')) {
@@ -264,8 +277,15 @@ function toggleStar(id) {
         });
         return;
     }
-    var note = window.prompt('یادداشت ستاره (اختیاری)') || '';
-    var color = window.prompt('رنگ: gold یا red یا blue یا green', 'gold') || 'gold';
+    var note = window.prompt('یادداشت ستاره (اختیاری)', '');
+    if (note === null) {
+        return;
+    }
+    var color = window.prompt('رنگ: gold یا red یا blue یا green', 'gold');
+    if (color === null) {
+        return;
+    }
+    color = color.trim() || 'gold';
     jQuery.post((window.persianOaData && persianOaData.ajaxUrl) || window.ajaxurl, {
         action: 'persian_oa_toggle_star',
         nonce: '" . esc_js( wp_create_nonce( 'persian_oa_cartable_nonce' ) ) . "',
@@ -282,11 +302,14 @@ function toggleStar(id) {
 
 // Auto refresh unread count every 30 seconds
 setInterval(function() {
+    if (document.hidden) {
+        return;
+    }
     jQuery.post((window.persianOaData && persianOaData.ajaxUrl) || window.ajaxurl, {
-        action: 'persian_oa_get_unread_count'
+        action: 'persian_oa_get_unread_count',
+        nonce: '" . esc_js( wp_create_nonce( 'persian_oa_cartable_nonce' ) ) . "'
     }, function(response) {
         if (response.success) {
-            // Update badge if exists
             jQuery('.persian-oa-unread-badge').text(response.data.count);
         }
     });

@@ -8,6 +8,7 @@
 namespace PersianOfficeAutomation\Presentation\Controllers;
 
 use PersianOfficeAutomation\Application\Services\ProtectedUploadService;
+use PersianOfficeAutomation\Application\Services\SecretariatService;
 use PersianOfficeAutomation\Common\BusinessProcessHelper;
 use PersianOfficeAutomation\Common\NumberingHelper;
 use PersianOfficeAutomation\Common\SettingsHelper;
@@ -144,13 +145,31 @@ class SettingsController {
         if ( ! current_user_can( 'persian_oa_manage_settings' ) ) {
             wp_die( 'شما مجوز تغییر تنظیمات ندارید.' );
         }
-        NumberingHelper::saveFormats(
-            [
-                'incoming' => isset( $_POST['persian_oa_numbering_incoming'] ) ? sanitize_text_field( wp_unslash( $_POST['persian_oa_numbering_incoming'] ) ) : '',
-                'outgoing' => isset( $_POST['persian_oa_numbering_outgoing'] ) ? sanitize_text_field( wp_unslash( $_POST['persian_oa_numbering_outgoing'] ) ) : '',
-                'internal' => isset( $_POST['persian_oa_numbering_internal'] ) ? sanitize_text_field( wp_unslash( $_POST['persian_oa_numbering_internal'] ) ) : '',
-            ]
-        );
+        $formats = [
+            'incoming' => isset( $_POST['persian_oa_numbering_incoming'] ) ? sanitize_text_field( wp_unslash( $_POST['persian_oa_numbering_incoming'] ) ) : '',
+            'outgoing' => isset( $_POST['persian_oa_numbering_outgoing'] ) ? sanitize_text_field( wp_unslash( $_POST['persian_oa_numbering_outgoing'] ) ) : '',
+            'internal' => isset( $_POST['persian_oa_numbering_internal'] ) ? sanitize_text_field( wp_unslash( $_POST['persian_oa_numbering_internal'] ) ) : '',
+        ];
+        NumberingHelper::saveFormats( $formats );
+
+        // Keep default secretariat formats in sync with global numbering settings.
+        $default_sec = SecretariatService::getDefault();
+        if ( $default_sec ) {
+            global $wpdb;
+            $saved = NumberingHelper::getFormats();
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            $wpdb->update(
+                $wpdb->prefix . 'persian_oa_secretariats',
+                [
+                    'incoming_format' => $saved['incoming'],
+                    'outgoing_format' => $saved['outgoing'],
+                    'internal_format' => $saved['internal'],
+                    'updated_at'      => current_time( 'mysql' ),
+                ],
+                [ 'id' => (int) $default_sec->id ]
+            );
+            SecretariatService::clearCache();
+        }
         $this->redirect_settings_success( 'numbering' );
     }
 

@@ -97,6 +97,7 @@ class TaskService {
         }
         
         $previousAssignee = (int) $task->getAssignedTo();
+        $previousStatus = (string) $task->getStatus();
         $task->setTitle($dto->title);
         $task->setDescription($dto->description);
         $task->setPriority($dto->priority);
@@ -109,12 +110,34 @@ class TaskService {
         $task->setIsRecurring($dto->isRecurring ? 1 : 0);
         $task->setRecurrencePattern($dto->recurrencePattern);
         if ( ! empty( $dto->status ) ) {
+            if ( in_array( $dto->status, [ 'completed', 'review' ], true ) && $dto->status !== $previousStatus ) {
+                $deps = $this->repository->getDependencies( $id );
+                foreach ( $deps as $dep ) {
+                    if ( ( $dep['dependency_status'] ?? '' ) !== 'completed' ) {
+                        return [
+                            'success' => false,
+                            'message' => 'امکان تکمیل این وظیفه تا زمان تکمیل وظیفه وابسته («' . ( $dep['dependency_title'] ?? '' ) . '») وجود ندارد.',
+                        ];
+                    }
+                }
+            }
             $task->setStatus( $dto->status );
             if ( $dto->status === 'completed' && ! $task->getCompletedAt() ) {
                 $task->setCompletedAt( current_time( 'mysql' ) );
                 $task->setProgress( 100 );
             } elseif ( $dto->status !== 'completed' ) {
                 $task->setCompletedAt( null );
+                if ( $previousStatus === 'completed' ) {
+                    $checklist = $task->getChecklist();
+                    if ( ! empty( $checklist ) && is_array( $checklist ) ) {
+                        $doneCount = count( array_filter( $checklist, static function ( $item ) {
+                            return ! empty( $item['checked'] );
+                        } ) );
+                        $task->setProgress( (int) round( ( $doneCount / count( $checklist ) ) * 100 ) );
+                    } else {
+                        $task->setProgress( 0 );
+                    }
+                }
             }
         }
         
@@ -123,6 +146,8 @@ class TaskService {
             $task->setDeadline($dto->deadlineGregorian);
         } elseif (!empty($dto->deadline)) {
             $task->setDeadline(JalaliDate::jalaliToGregorianString($dto->deadline));
+        } else {
+            $task->setDeadline(null);
         }
 
         if (!empty($dto->startDateGregorian)) {
@@ -135,6 +160,18 @@ class TaskService {
         
         if ($result) {
             $this->repository->addLog($id, get_current_user_id(), 'update', 'ویرایش اطلاعات وظیفه');
+            if ( $task->getStatus() === 'completed' && $previousStatus !== 'completed' ) {
+                $this->repository->addLog( $id, get_current_user_id(), 'complete', 'تکمیل وظیفه' );
+                if ( (int) $task->getAssignedBy() > 0 && (int) $task->getAssignedBy() !== get_current_user_id() ) {
+                    NotificationService::create(
+                        (int) $task->getAssignedBy(),
+                        NotificationService::TYPE_TASK_COMPLETED,
+                        'تکمیل وظیفه',
+                        'وظیفه «' . $task->getTitle() . '» تکمیل شد.',
+                        'admin.php?page=persian-oa-tasks&action=view&id=' . (int) $id
+                    );
+                }
+            }
             $newAssignee = (int) $task->getAssignedTo();
             if ( $newAssignee !== $previousAssignee && $newAssignee !== get_current_user_id() ) {
                 NotificationService::create(

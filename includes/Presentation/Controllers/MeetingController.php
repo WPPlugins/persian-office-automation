@@ -64,14 +64,17 @@ class MeetingController {
         }
         
         $errors = isset($result['errors']) && is_array($result['errors']) ? $result['errors'] : ['general' => 'خطا در ثبت جلسه.'];
-        set_transient('persian_oa_meeting_create_errors', $errors, 60);
+        set_transient('persian_oa_meeting_create_errors_' . get_current_user_id(), $errors, 60);
         $redirect_url = add_query_arg([
             'page' => 'persian-oa-meetings',
             'action' => 'new',
             'error' => '1'
         ], admin_url('admin.php'));
         if (!empty($_POST['redirect_to'])) {
-            $redirect_url = add_query_arg('redirect_to', sanitize_text_field(wp_unslash($_POST['redirect_to'])), $redirect_url);
+            $redirect_url = add_query_arg([
+                'redirect_to' => sanitize_text_field(wp_unslash($_POST['redirect_to'])),
+                '_wpnonce'    => wp_create_nonce('persian_oa_create_meeting_get'),
+            ], $redirect_url);
         }
         wp_safe_redirect($redirect_url);
         exit;
@@ -87,7 +90,7 @@ class MeetingController {
             }
             return;
         }
-        if ( isset( $_GET['paged'] ) || ( isset( $_GET['message'] ) && $_GET['message'] !== '' ) ) {
+        if ( isset( $_GET['message'] ) && $_GET['message'] !== '' ) {
             wp_die( esc_html__( 'Security check failed.', 'persian-office-automation' ), '', [ 'response' => 403 ] );
         }
     }
@@ -102,18 +105,31 @@ class MeetingController {
         $this->verify_meetings_list_get_nonce();
 
         $current_user_id = get_current_user_id();
-        $paged = isset($_GET['paged']) ? max(1, absint($_GET['paged'])) : 1;
-        $result = $this->service->getUserMeetingsPaginated($current_user_id, $paged, 15);
-
-        $meetings = $result['meetings'];
-        $pagination = [
-            'total'        => $result['total'],
-            'total_pages'  => $result['total_pages'],
-            'current_page' => $result['current_page'],
-            'per_page'     => $result['per_page'],
+        $can_manage_all  = current_user_can( 'persian_oa_manage_meetings' ) || current_user_can( 'manage_options' );
+        $paged           = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
+        $scope           = ( $can_manage_all && isset( $_GET['scope'] ) && sanitize_key( wp_unslash( $_GET['scope'] ) ) === 'all' ) ? 'all' : 'mine';
+        $filter_status   = isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : '';
+        $filter_search   = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
+        $filters         = [
+            'status' => in_array( $filter_status, [ 'scheduled', 'held', 'cancelled' ], true ) ? $filter_status : '',
+            'search' => $filter_search,
         ];
 
+        $per_page   = 15;
         $repository = new MeetingRepository();
+        $scope_uid  = $scope === 'all' ? null : $current_user_id;
+        $total      = $repository->countFiltered( $scope_uid, $filters );
+        $totalPages = max( 1, (int) ceil( $total / $per_page ) );
+        $paged      = min( $paged, $totalPages );
+        $meetings   = $repository->findFilteredPaginated( $scope_uid, $filters, $per_page, ( $paged - 1 ) * $per_page );
+
+        $pagination = [
+            'total'        => $total,
+            'total_pages'  => $totalPages,
+            'current_page' => $paged,
+            'per_page'     => $per_page,
+        ];
+
         $participantsByMeeting = [];
         foreach ($meetings as $meeting) {
             $participantsByMeeting[$meeting->getId()] = $repository->getParticipants($meeting->getId());
@@ -195,7 +211,7 @@ class MeetingController {
         if ( ! $ok ) {
             wp_die( 'امکان ذخیره صورتجلسه نیست.' );
         }
-        wp_safe_redirect( admin_url( 'admin.php?page=persian-oa-meetings&action=view&id=' . $id ) );
+        wp_safe_redirect( add_query_arg( [ 'page' => 'persian-oa-meetings', 'action' => 'view', 'id' => $id, 'message' => 'minutes_saved' ], admin_url( 'admin.php' ) ) );
         exit;
     }
 
@@ -215,7 +231,7 @@ class MeetingController {
         if ( ! $ok ) {
             wp_die( 'امکان ثبت حضور نیست.' );
         }
-        wp_safe_redirect( admin_url( 'admin.php?page=persian-oa-meetings&action=view&id=' . $id ) );
+        wp_safe_redirect( add_query_arg( [ 'page' => 'persian-oa-meetings', 'action' => 'view', 'id' => $id, 'message' => 'attendance_saved' ], admin_url( 'admin.php' ) ) );
         exit;
     }
 
@@ -256,13 +272,19 @@ class MeetingController {
             exit;
         }
         $errors = isset($result['errors']) && is_array($result['errors']) ? $result['errors'] : ['general' => 'خطا در به‌روزرسانی جلسه.'];
-        set_transient('persian_oa_meeting_edit_errors', $errors, 60);
+        set_transient('persian_oa_meeting_edit_errors_' . get_current_user_id(), $errors, 60);
         $edit_id = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0;
         $redirect_url = add_query_arg(
-            [ 'page' => 'persian-oa-meetings', 'action' => 'edit', 'id' => $edit_id, 'error' => '1' ],
+            [
+                'page'     => 'persian-oa-meetings',
+                'action'   => 'edit',
+                'id'       => $edit_id,
+                'error'    => '1',
+                '_wpnonce' => wp_create_nonce( 'persian_oa_meeting_edit' ),
+            ],
             admin_url( 'admin.php' )
         );
-        wp_safe_redirect( wp_nonce_url( $redirect_url, 'persian_oa_meeting_edit' ) );
+        wp_safe_redirect( $redirect_url );
         exit;
     }
 

@@ -16,7 +16,7 @@ if ( ! $meeting ) {
 	wp_die( 'جلسه یافت نشد.' );
 }
 
-$is_organizer = (int) $meeting->getOrganizerId() === get_current_user_id() || current_user_can( 'persian_oa_manage_meetings' );
+$is_organizer = (int) $meeting->getOrganizerId() === get_current_user_id() || current_user_can( 'persian_oa_manage_meetings' ) || current_user_can( 'manage_options' );
 $my_attendance = 'pending';
 foreach ( $participants as $p ) {
 	if ( (int) $p->user_id === get_current_user_id() ) {
@@ -39,6 +39,17 @@ $organizer = get_userdata( (int) $meeting->getOrganizerId() );
 ?>
 
 <div class="persian-oa-wrap">
+	<?php
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only flash message key.
+	$view_msg = isset( $_GET['message'] ) ? sanitize_key( wp_unslash( $_GET['message'] ) ) : '';
+	$view_msgs = [
+		'minutes_saved'    => 'صورتجلسه و مصوبات با موفقیت ذخیره شد.',
+		'attendance_saved' => 'وضعیت حضور شما با موفقیت ثبت شد.',
+	];
+	if ( isset( $view_msgs[ $view_msg ] ) ) :
+	?>
+		<div class="persian-oa-alert persian-oa-alert-success" style="margin-bottom:16px;"><?php echo esc_html( $view_msgs[ $view_msg ] ); ?></div>
+	<?php endif; ?>
 	<div class="persian-oa-header">
 		<div class="persian-oa-header-content">
 			<div>
@@ -83,29 +94,28 @@ $organizer = get_userdata( (int) $meeting->getOrganizerId() );
 				</tbody>
 			</table>
 
-			<?php if ( ! $is_organizer || (int) $meeting->getOrganizerId() !== get_current_user_id() ) : ?>
-				<?php
-				$is_participant = false;
-				foreach ( $participants as $p ) {
-					if ( (int) $p->user_id === get_current_user_id() ) {
-						$is_participant = true;
-					}
+			<?php
+			$is_participant = false;
+			foreach ( $participants as $p ) {
+				if ( (int) $p->user_id === get_current_user_id() ) {
+					$is_participant = true;
 				}
-				?>
-				<?php if ( $is_participant ) : ?>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin-top:16px;display:flex;gap:8px;align-items:center;">
-						<input type="hidden" name="action" value="persian_oa_meeting_attendance">
-						<input type="hidden" name="meeting_id" value="<?php echo esc_attr( (string) $meeting->getId() ); ?>">
-						<?php wp_nonce_field( 'persian_oa_meeting_attendance', 'persian_oa_attendance_nonce' ); ?>
-						<label>پاسخ شما:</label>
-						<select name="attendance" class="persian-oa-select" style="max-width:200px;">
-							<option value="accepted" <?php selected( $my_attendance, 'accepted' ); ?>>حضور دارم</option>
-							<option value="declined" <?php selected( $my_attendance, 'declined' ); ?>>نمی‌توانم شرکت کنم</option>
-							<option value="tentative" <?php selected( $my_attendance, 'tentative' ); ?>>احتمالی</option>
-						</select>
-						<button class="persian-oa-btn persian-oa-btn-primary" type="submit">ثبت پاسخ</button>
-					</form>
-				<?php endif; ?>
+			}
+			?>
+			<?php if ( $is_participant ) : ?>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin-top:16px;display:flex;gap:8px;align-items:center;">
+					<input type="hidden" name="action" value="persian_oa_meeting_attendance">
+					<input type="hidden" name="meeting_id" value="<?php echo esc_attr( (string) $meeting->getId() ); ?>">
+					<?php wp_nonce_field( 'persian_oa_meeting_attendance', 'persian_oa_attendance_nonce' ); ?>
+					<label>پاسخ شما:</label>
+					<select name="attendance" class="persian-oa-select" style="max-width:200px;">
+						<option value="pending" <?php selected( $my_attendance, 'pending' ); ?>>در انتظار</option>
+						<option value="accepted" <?php selected( $my_attendance, 'accepted' ); ?>>حضور دارم</option>
+						<option value="declined" <?php selected( $my_attendance, 'declined' ); ?>>نمی‌توانم شرکت کنم</option>
+						<option value="tentative" <?php selected( $my_attendance, 'tentative' ); ?>>احتمالی</option>
+					</select>
+					<button class="persian-oa-btn persian-oa-btn-primary" type="submit">ثبت پاسخ</button>
+				</form>
 			<?php endif; ?>
 		</div>
 	</div>

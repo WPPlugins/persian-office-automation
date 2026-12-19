@@ -80,7 +80,18 @@ class NotificationController {
 			wp_die( 'امنیت عملیات تایید نشد.' );
 		}
 		NotificationService::delete( $id, get_current_user_id() );
-		wp_safe_redirect( $this->pageUrl() );
+		$referer = wp_get_referer();
+		$dest    = $this->pageUrl();
+		if ( $referer ) {
+			$query = wp_parse_url( $referer, PHP_URL_QUERY );
+			if ( is_string( $query ) ) {
+				parse_str( $query, $ref_args );
+				if ( ! empty( $ref_args['paged'] ) && absint( $ref_args['paged'] ) > 1 ) {
+					$dest = add_query_arg( 'paged', absint( $ref_args['paged'] ), $dest );
+				}
+			}
+		}
+		wp_safe_redirect( $dest );
 		exit;
 	}
 

@@ -86,7 +86,7 @@ $status_labels = [
 		</div>
 	</div>
 
-	<?php if ( current_user_can( 'persian_oa_manage_settings' ) && ! empty( $all ) ) : ?>
+	<?php if ( current_user_can( 'persian_oa_manage_workflows' ) && ! empty( $all ) ) : ?>
 		<div class="persian-oa-card">
 			<div style="padding:20px;">
 				<h3 style="margin-top:0;">همه درخواست‌ها</h3>

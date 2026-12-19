@@ -43,7 +43,7 @@ if ( ! isset( $task_list_filter ) || ! isset( $task_filters[ $task_list_filter ]
                     <a href="#" class="persian-oa-btn-icon active" title="نمای لیست">
                         <span class="dashicons dashicons-list-view"></span>
                     </a>
-                    <a href="<?php echo esc_url( add_query_arg( [ 'view' => 'kanban' ], admin_url( 'admin.php?page=persian-oa-tasks' ) ) ); ?>" class="persian-oa-btn-icon" title="نمای کانبان">
+                    <a href="<?php echo esc_url( add_query_arg( [ 'view' => 'kanban', 'filter' => $task_list_filter ], admin_url( 'admin.php?page=persian-oa-tasks' ) ) ); ?>" class="persian-oa-btn-icon" title="نمای کانبان">
                         <span class="dashicons dashicons-columns"></span>
                     </a>
                 </div>
@@ -115,14 +115,14 @@ if ( ! isset( $task_list_filter ) || ! isset( $task_filters[ $task_list_filter ]
                             <div style="font-size: 13px; color: var(--persian-oa-gray-500); margin-bottom: 8px;">
                                 📅 مهلت: <?php echo esc_html( JalaliDate::format( $task->getDeadline(), 'date' ) ); ?>
                                 <?php 
-                                    // Calculate days remaining
-                                    $deadline = strtotime($task->getDeadline());
-                                    $now = time();
-                                    $diff = $deadline - $now;
-                                    $days = floor($diff / (60 * 60 * 24));
-                                    
-                                    if ($task->getStatus() !== 'completed') {
-                                        if ($days < 0) {
+                                    // Calculate days remaining (midnight-to-midnight in WP local timezone)
+                                    $deadlineDate = date_create( (string) $task->getDeadline() );
+                                    $nowDate      = date_create( current_time( 'Y-m-d H:i:s' ) );
+                                    if ( $deadlineDate && $nowDate && $task->getStatus() !== 'completed' ) {
+                                        $deadlineDate->setTime( 0, 0, 0 );
+                                        $nowDate->setTime( 0, 0, 0 );
+                                        $days = (int) $nowDate->diff( $deadlineDate )->format( '%r%a' );
+                                        if ( $days < 0 ) {
                                             echo wp_kses_post( '<span style="color: #ef4444; font-weight: bold;">(' . esc_html( (string) abs( $days ) ) . ' روز گذشته)</span>' );
                                         } elseif ( $days === 0 ) {
                                             echo '<span style="color: #f59e0b; font-weight: bold;">' . esc_html( '(امروز)' ) . '</span>';
@@ -171,9 +171,11 @@ if ( ! isset( $task_list_filter ) || ! isset( $task_filters[ $task_list_filter ]
                 <p style="color: var(--persian-oa-gray-600); margin-bottom: 24px;">
                     لیست وظایف شما خالی است.
                 </p>
+                <?php if ( current_user_can( 'persian_oa_create_tasks' ) ) : ?>
                 <a href="<?php echo esc_url( add_query_arg( [ 'action' => 'new' ], admin_url( 'admin.php?page=persian-oa-tasks' ) ) ); ?>" class="persian-oa-btn persian-oa-btn-primary">
                     ➕ تعریف اولین وظیفه
                 </a>
+                <?php endif; ?>
             </div>
         </div>
     <?php } ?>

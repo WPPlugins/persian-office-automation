@@ -30,10 +30,10 @@ class DashboardWidgets {
     }
 
     /**
-     * Enqueue styles and scripts on dashboard only
+     * Enqueue styles and scripts on dashboard only for authorized users
      */
     public function enqueueAssets($hook) {
-        if ($hook !== 'index.php') {
+        if ( $hook !== 'index.php' || ! is_user_logged_in() || ! current_user_can( 'persian_oa_access' ) ) {
             return;
         }
         wp_enqueue_style(
@@ -48,19 +48,21 @@ class DashboardWidgets {
             ['vazirmatn'],
             PERSIAN_OA_VERSION
         );
-        wp_enqueue_script(
-            'chartjs',
-            PERSIAN_OA_ASSETS_URL . 'js/vendor/chart.umd.min.js',
-            [],
-            '4.4.7',
-            true
-        );
+        if ( current_user_can( 'persian_oa_view_reports' ) || current_user_can( 'persian_oa_manage_all_letters' ) ) {
+            wp_enqueue_script(
+                'persian-oa-chartjs',
+                PERSIAN_OA_ASSETS_URL . 'js/vendor/chart.umd.min.js',
+                [],
+                '4.4.7',
+                true
+            );
+        }
     }
 
     /**
      * Chart.js config array for the dashboard mini chart (passed via wp_localize_script).
      */
-    private function getMiniChartConfig( array $labels, array $incoming, array $outgoing ): array {
+    private function getMiniChartConfig( array $labels, array $incoming, array $outgoing, array $internal = [] ): array {
         return [
             'type' => 'line',
             'data' => [
@@ -80,6 +82,15 @@ class DashboardWidgets {
                         'data' => $outgoing,
                         'borderColor' => '#f59e0b',
                         'backgroundColor' => 'rgba(245, 158, 11, 0.1)',
+                        'borderWidth' => 2,
+                        'tension' => 0.4,
+                        'fill' => true,
+                    ],
+                    [
+                        'label' => 'داخلی',
+                        'data' => $internal,
+                        'borderColor' => '#8b5cf6',
+                        'backgroundColor' => 'rgba(139, 92, 246, 0.1)',
                         'borderWidth' => 2,
                         'tension' => 0.4,
                         'fill' => true,
@@ -199,11 +210,19 @@ class DashboardWidgets {
         } catch (\Throwable $e) {
             $stats = ['inbox_unread' => 0, 'pending' => 0, 'starred' => 0, 'overdue' => 0];
         }
-        $inboxUrl = admin_url('admin.php?page=persian-oa-cartable-inbox');
+        $inboxUrl       = admin_url( 'admin.php?page=persian-oa-cartable-inbox' );
+        $unreadInboxUrl = add_query_arg(
+            [
+                'page'                    => 'persian-oa-cartable-inbox',
+                'unread'                  => '1',
+                'persian_oa_filter_nonce' => wp_create_nonce( 'persian_oa_filter_inbox' ),
+            ],
+            admin_url( 'admin.php' )
+        );
         ?>
         <div class="persian-oa-dw persian-oa-dw-cartable">
             <div class="persian-oa-dw-stats-row">
-                <a href="<?php echo esc_url($inboxUrl); ?>" class="persian-oa-dw-stat persian-oa-dw-stat-inbox">
+                <a href="<?php echo esc_url($unreadInboxUrl); ?>" class="persian-oa-dw-stat persian-oa-dw-stat-inbox">
                     <span class="persian-oa-dw-stat-value"><?php echo esc_html(number_format($stats['inbox_unread'])); ?></span>
                     <span class="persian-oa-dw-stat-label">خوانده نشده</span>
                 </a>
@@ -280,19 +299,12 @@ class DashboardWidgets {
         $done = 0;
         $total = 0;
         try {
-            $repo  = new TaskRepository();
-            $tasks = $repo->findByAssignee( $userId );
-            foreach ( $tasks as $task ) {
-                $status = (string) $task->getStatus();
-                $total++;
-                if ( $status === 'todo' ) {
-                    $todo++;
-                } elseif ( $status === 'in_progress' || $status === 'review' ) {
-                    $inProgress++;
-                } elseif ( $status === 'completed' || $status === 'done' ) {
-                    $done++;
-                }
-            }
+            $repo       = new TaskRepository();
+            $counts     = $repo->countStatusByAssignee( $userId );
+            $todo       = (int) ( $counts['todo'] ?? 0 );
+            $inProgress = (int) ( $counts['in_progress'] ?? 0 ) + (int) ( $counts['review'] ?? 0 );
+            $done       = (int) ( $counts['completed'] ?? 0 ) + (int) ( $counts['done'] ?? 0 );
+            $total      = $todo + $inProgress + $done;
         } catch (\Throwable $e) {
             // Leave zeroes on error
         }
@@ -356,6 +368,8 @@ class DashboardWidgets {
             <?php endif; ?>
             <?php if ($unreadCount > 0): ?>
             <a href="<?php echo esc_url($notificationsUrl); ?>" class="persian-oa-dw-link">مشاهده <?php echo esc_html(number_format($unreadCount)); ?> اعلان →</a>
+            <?php else: ?>
+            <a href="<?php echo esc_url($notificationsUrl); ?>" class="persian-oa-dw-link">مشاهده همه اعلان‌ها →</a>
             <?php endif; ?>
         </div>
         <?php
@@ -404,22 +418,23 @@ class DashboardWidgets {
         try {
             $chartData = $this->reportService->getChartData();
         } catch (\Throwable $e) {
-            $chartData = ['trends' => ['labels' => [], 'incoming' => [], 'outgoing' => []]];
+            $chartData = ['trends' => ['labels' => [], 'incoming' => [], 'outgoing' => [], 'internal' => []]];
         }
-        $labels = $chartData['trends']['labels'] ?? [];
+        $labels   = $chartData['trends']['labels'] ?? [];
         $incoming = $chartData['trends']['incoming'] ?? [];
         $outgoing = $chartData['trends']['outgoing'] ?? [];
+        $internal = $chartData['trends']['internal'] ?? [];
 
         wp_localize_script(
-            'chartjs',
+            'persian-oa-chartjs',
             'persianOaMiniChart',
             [
-                'spec' => $this->getMiniChartConfig( $labels, $incoming, $outgoing ),
+                'spec' => $this->getMiniChartConfig( $labels, $incoming, $outgoing, $internal ),
             ]
         );
         wp_add_inline_script(
-            'chartjs',
-            "document.addEventListener('DOMContentLoaded',function(){var el=document.getElementById('persian_oa_mini_chart');if(!el||typeof Chart==='undefined'||typeof window.persianOaMiniChart==='undefined'||!window.persianOaMiniChart.spec)return;new Chart(el,window.persianOaMiniChart.spec);});",
+            'persian-oa-chartjs',
+            "(function(){function init(){var el=document.getElementById('persian_oa_mini_chart');if(!el||typeof Chart==='undefined'||typeof window.persianOaMiniChart==='undefined'||!window.persianOaMiniChart.spec)return;new Chart(el,window.persianOaMiniChart.spec);}if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',init);}else{init();}})();",
             'after'
         );
         ?>

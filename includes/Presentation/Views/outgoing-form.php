@@ -114,7 +114,9 @@ $cc_recipients     = array_key_exists( 'cc_recipients', $old_input ) && is_array
                     <?php endif; ?>
 
                     <?php
-                    $outgoing_number = $is_edit ? $letter->getNumber() : ( $next_number ?? '' );
+                    $outgoing_number = $in_val( 'letter_number', $is_edit ? (string) $letter->getNumber() : (string) ( $next_number ?? '' ) );
+                    $v_letter_date   = $in_val( 'letter_date', $is_edit && $letter->getLetterDate() ? JalaliDate::format( $letter->getLetterDate(), 'date' ) : JalaliDate::now( 'Y/m/d' ) );
+                    $v_letter_date_g = $in_val( 'letter_date_gregorian', $is_edit && $letter->getLetterDate() ? substr( (string) $letter->getLetterDate(), 0, 10 ) : current_time( 'Y-m-d' ) );
                     ?>
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label<?php echo esc_attr( $is_edit ? ' required' : '' ); ?>">شماره نامه صادره</label>
@@ -126,10 +128,10 @@ $cc_recipients     = array_key_exists( 'cc_recipients', $old_input ) && is_array
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label required">تاریخ نامه</label>
                         <input type="text" id="letter-date-jalali" name="letter_date" class="persian-oa-input jalali-datepicker"
-                               value="<?php echo esc_attr( $is_edit && $letter->getLetterDate() ? JalaliDate::format( $letter->getLetterDate(), 'date' ) : JalaliDate::now( 'Y/m/d' ) ); ?>"
+                               value="<?php echo esc_attr( $v_letter_date ); ?>"
                                required readonly style="cursor: pointer; background-color: #ffffff;">
                         <input type="hidden" id="letter-date-gregorian" name="letter_date_gregorian"
-                               value="<?php echo esc_attr( $is_edit && $letter->getLetterDate() ? substr( (string) $letter->getLetterDate(), 0, 10 ) : current_time( 'Y-m-d' ) ); ?>">
+                               value="<?php echo esc_attr( $v_letter_date_g ); ?>">
                     </div>
 
                     <div class="persian-oa-form-group">
@@ -258,7 +260,7 @@ $cc_recipients     = array_key_exists( 'cc_recipients', $old_input ) && is_array
         <div class="persian-oa-card">
             <div style="padding: 24px; display: flex; gap: 12px; justify-content: flex-end; background: var(--persian-oa-gray-50); border-top: 2px solid var(--persian-oa-gray-200);">
                 <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-outgoing' ) ); ?>" class="persian-oa-btn persian-oa-btn-outline persian-oa-btn-lg">❌ انصراف</a>
-                <button type="submit" name="save_draft" class="persian-oa-btn persian-oa-btn-outline persian-oa-btn-lg">💾 ذخیره پیش‌نویس</button>
+                <button type="submit" name="save_draft" formnovalidate class="persian-oa-btn persian-oa-btn-outline persian-oa-btn-lg">💾 ذخیره پیش‌نویس</button>
                 <button type="submit" name="submit_approval" class="persian-oa-btn persian-oa-btn-primary persian-oa-btn-lg">📨 ارسال برای تایید</button>
             </div>
         </div>
@@ -323,6 +325,19 @@ jQuery(document).ready(function($) {
             editor.model.document.on('change:data', function() { source.value = editor.getData(); });
             $('.persian-oa-letter-form').on('submit', function() { source.value = editor.getData(); });
         });
+    }
+    var outgoingFormEl = document.querySelector('.persian-oa-letter-form');
+    if (outgoingFormEl) {
+        outgoingFormEl.addEventListener('invalid', function(e) {
+            var tabContent = e.target.closest('.persian-oa-tab-content');
+            if (tabContent && !tabContent.classList.contains('active')) {
+                var tabName = tabContent.getAttribute('data-tab-content');
+                $('.persian-oa-tab').removeClass('active');
+                $('.persian-oa-tab[data-tab=\"' + tabName + '\"]').addClass('active');
+                $('.persian-oa-tab-content').removeClass('active');
+                tabContent.classList.add('active');
+            }
+        }, true);
     }
 });
 " );

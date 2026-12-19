@@ -163,6 +163,8 @@ $page_title = trim( $letter_number . ' — ' . (string) $letter->getSubject() );
 			justify-content: center;
 		}
 		.oa-sheet {
+			position: relative;
+			overflow: hidden;
 			width: 210mm;
 			min-height: 297mm;
 			background: #fff;
@@ -171,6 +173,29 @@ $page_title = trim( $letter_number . ' — ' . (string) $letter->getSubject() );
 			border-radius: 4px;
 			display: flex;
 			flex-direction: column;
+		}
+		.oa-watermark {
+			position: absolute;
+			top: 50%;
+			left: 50%;
+			transform: translate(-50%, -50%) rotate(-32deg);
+			font-size: 84px;
+			font-weight: 800;
+			letter-spacing: 4px;
+			pointer-events: none;
+			user-select: none;
+			z-index: 5;
+			opacity: 0.16;
+			white-space: nowrap;
+			border: 6px solid currentColor;
+			padding: 10px 36px;
+			border-radius: 12px;
+		}
+		.oa-watermark-cancelled {
+			color: #dc2626;
+		}
+		.oa-watermark-draft {
+			color: #475569;
 		}
 		/* Letterhead Header */
 		.oa-lh-header {
@@ -377,6 +402,14 @@ $page_title = trim( $letter_number . ' — ' . (string) $letter->getSubject() );
 
 	<div class="oa-sheet-wrap">
 		<article class="oa-sheet">
+			<?php
+			$export_status = (string) $letter->getStatus();
+			if ( $export_status === 'cancelled' ) :
+			?>
+				<div class="oa-watermark oa-watermark-cancelled">باطل شده</div>
+			<?php elseif ( $export_status === 'draft' ) : ?>
+				<div class="oa-watermark oa-watermark-draft">پیش‌نویس</div>
+			<?php endif; ?>
 			<!-- Letterhead Header -->
 			<header id="oa-lh-header" class="oa-lh-header" style="<?php echo $lh_active ? '' : 'display:none;'; ?> border-bottom-color: <?php echo esc_attr( $lh_color ); ?>;">
 				<div class="oa-lh-right">
@@ -444,13 +477,16 @@ $page_title = trim( $letter_number . ' — ' . (string) $letter->getSubject() );
 			</main>
 
 			<!-- Signer / Signature -->
-			<?php if ( $signer_name !== '' || $signer_signature !== '' ) : ?>
+			<?php
+			$show_signature = $letter->getType() !== 'outgoing' || in_array( (string) $letter->getStatus(), [ 'approved', 'archived' ], true );
+			?>
+			<?php if ( $signer_name !== '' || ( $show_signature && $signer_signature !== '' ) ) : ?>
 			<section class="oa-signature">
 				<div class="oa-signature-inner">
 					<?php if ( $signer_name !== '' ) : ?>
 						<div class="oa-signature-name"><?php echo esc_html( $signer_name ); ?></div>
 					<?php endif; ?>
-					<?php if ( $signer_signature !== '' ) : ?>
+					<?php if ( $show_signature && $signer_signature !== '' ) : ?>
 						<div class="oa-signature-text"><?php echo esc_html( $signer_signature ); ?></div>
 					<?php endif; ?>
 				</div>

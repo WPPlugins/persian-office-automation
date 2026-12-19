@@ -21,13 +21,17 @@ class ReportRepository {
     }
     
     /**
-     * Get correspondence counts by type and status
+     * Get correspondence counts by type and status (excluding cancelled letters)
      * 
      * @return array
      */
-    public function getCorrespondenceStats( $from = null, $to = null ) {
+    public function getCorrespondenceStats( $from = null, $to = null, ?int $secretariatId = null ) {
         $params = [];
-        $where  = '1=1' . $this->rangeClause( 'created_at', $from, $to, $params );
+        $where  = "status <> 'cancelled'" . $this->rangeClause( 'created_at', $from, $to, $params );
+        if ( $secretariatId !== null && $secretariatId > 0 ) {
+            $where   .= ' AND secretariat_id = %d';
+            $params[] = $secretariatId;
+        }
         $sql    = "SELECT type, status, COUNT(*) as count 
                 FROM {$this->wpdb->prefix}persian_oa_correspondence 
                 WHERE {$where}
@@ -36,13 +40,17 @@ class ReportRepository {
     }
     
     /**
-     * Get correspondence counts by priority
+     * Get correspondence counts by priority (excluding cancelled letters)
      * 
      * @return array
      */
-    public function getCorrespondenceByPriority( $from = null, $to = null ) {
+    public function getCorrespondenceByPriority( $from = null, $to = null, ?int $secretariatId = null ) {
         $params = [];
-        $where  = '1=1' . $this->rangeClause( 'created_at', $from, $to, $params );
+        $where  = "status <> 'cancelled'" . $this->rangeClause( 'created_at', $from, $to, $params );
+        if ( $secretariatId !== null && $secretariatId > 0 ) {
+            $where   .= ' AND secretariat_id = %d';
+            $params[] = $secretariatId;
+        }
         $sql    = "SELECT priority, COUNT(*) as count 
                 FROM {$this->wpdb->prefix}persian_oa_correspondence 
                 WHERE {$where}
@@ -51,21 +59,25 @@ class ReportRepository {
     }
 
     /**
-     * Get monthly correspondence stats for the given range (or last 6 months).
+     * Get monthly correspondence stats for the given range (or last 6 months), excluding cancelled letters.
      *
      * @param string|null $from Gregorian Y-m-d start date.
      * @param string|null $to   Gregorian Y-m-d end date.
      * @return array
      */
-    public function getMonthlyStats( $from = null, $to = null ) {
+    public function getMonthlyStats( $from = null, $to = null, ?int $secretariatId = null ) {
         $params = [];
         $range  = $this->rangeClause( 'created_at', $from, $to, $params );
         if ( $range === '' ) {
             $since    = ( new \DateTimeImmutable( current_time( 'Y-m-01' ) . ' 00:00:00' ) )->modify( '-5 months' )->format( 'Y-m-d H:i:s' );
-            $where    = 'created_at >= %s';
+            $where    = "status <> 'cancelled' AND created_at >= %s";
             $params[] = $since;
         } else {
-            $where = '1=1' . $range;
+            $where = "status <> 'cancelled'" . $range;
+        }
+        if ( $secretariatId !== null && $secretariatId > 0 ) {
+            $where   .= ' AND secretariat_id = %d';
+            $params[] = $secretariatId;
         }
         $sql = "SELECT
                     DATE_FORMAT(created_at, '%Y-%m') as month,

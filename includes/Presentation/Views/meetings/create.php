@@ -34,13 +34,21 @@ if ( isset( $_GET['date'] ) || isset( $_GET['redirect_to'] ) ) {
     }
 }
 
-if ( empty( $defaultEndDateGregorian ) ) {
-    $defaultEndDateGregorian = gmdate('Y-m-d H:i:s', strtotime('+1 hour'));
-    $defaultEndDate = JalaliDate::toJalali($defaultEndDateGregorian, 'Y/m/d') . ' ' . gmdate('H:i', strtotime($defaultEndDateGregorian));
+if ( empty( $defaultDateGregorian ) ) {
+    $nowTs = time();
+    $defaultDateGregorian = wp_date( 'Y-m-d H:i:00', $nowTs );
+    $defaultDate = JalaliDate::toJalali( $defaultDateGregorian, 'Y/m/d' ) . ' ' . wp_date( 'H:i', $nowTs );
+    $defaultEndDateGregorian = wp_date( 'Y-m-d H:i:00', $nowTs + 3600 );
+    $defaultEndDate = JalaliDate::toJalali( $defaultEndDateGregorian, 'Y/m/d' ) . ' ' . wp_date( 'H:i', $nowTs + 3600 );
+} elseif ( empty( $defaultEndDateGregorian ) ) {
+    $startTs = strtotime( $defaultDateGregorian ) ?: time();
+    $defaultEndDateGregorian = wp_date( 'Y-m-d H:i:00', $startTs + 3600 );
+    $defaultEndDate = JalaliDate::toJalali( $defaultEndDateGregorian, 'Y/m/d' ) . ' ' . wp_date( 'H:i', $startTs + 3600 );
 }
-$formErrors = get_transient('persian_oa_meeting_create_errors');
-if ($formErrors) {
-    delete_transient('persian_oa_meeting_create_errors');
+$errorTransientKey = 'persian_oa_meeting_create_errors_' . get_current_user_id();
+$formErrors = get_transient( $errorTransientKey );
+if ( $formErrors ) {
+    delete_transient( $errorTransientKey );
 }
 ?>
 
@@ -55,7 +63,7 @@ if ($formErrors) {
                 </h1>
                 <p class="persian-oa-subtitle">برنامه‌ریزی و دعوت از همکاران</p>
             </div>
-            <a href="<?php echo esc_url( $redirectTo === 'calendar' ? '?page=persian-oa-calendar' : '?page=persian-oa-meetings' ); ?>" class="persian-oa-btn persian-oa-btn-outline">
+            <a href="<?php echo esc_url( admin_url( $redirectTo === 'calendar' ? 'admin.php?page=persian-oa-calendar' : 'admin.php?page=persian-oa-meetings' ) ); ?>" class="persian-oa-btn persian-oa-btn-outline">
                 ← بازگشت
             </a>
         </div>
@@ -193,7 +201,7 @@ if ($formErrors) {
                 <label class="persian-oa-label">شرکت کنندگان (دعوت شدگان)</label>
                 <div style="border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px; max-height: 200px; overflow-y: auto;">
                     <?php 
-                    $users = get_users();
+                    $users = \PersianOfficeAutomation\Common\UserDirectory::officeUsers();
                     foreach ($users as $user): 
                     ?>
                         <label class="persian-oa-checkbox-item">

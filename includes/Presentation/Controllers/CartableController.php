@@ -282,7 +282,11 @@ class CartableController {
         
         $notifications = NotificationService::getUnread($userId, 10);
         foreach ( $notifications as $notification ) {
-            $notification->open_url = NotificationService::openUrl( (int) $notification->id );
+            $plain                        = wp_strip_all_tags( (string) ( $notification->message ?? '' ) );
+            $notification->open_url       = html_entity_decode( NotificationService::openUrl( (int) $notification->id ), ENT_QUOTES, 'UTF-8' );
+            $notification->time_ago       = JalaliDate::timeAgo( $notification->created_at ?? '' );
+            $notification->preview        = wp_trim_words( $plain, 8 );
+            $notification->plain_message  = $plain;
         }
         
         wp_send_json_success([
@@ -296,6 +300,9 @@ class CartableController {
      */
     public function ajaxMarkNotificationAsRead() {
         check_ajax_referer('persian_oa_cartable_nonce', 'nonce');
+        if ( ! current_user_can( 'persian_oa_access' ) ) {
+            wp_send_json_error( [ 'message' => 'دسترسی غیرمجاز' ], 403 );
+        }
         
         $notificationId = isset($_POST['notification_id']) ? absint(wp_unslash($_POST['notification_id'])) : 0;
         $userId = get_current_user_id();
@@ -314,21 +321,40 @@ class CartableController {
     }
 
     /**
-     * Handle AJAX - Mark all notifications as read (GET for admin bar link, then redirect)
+     * Handle AJAX - Mark all notifications as read (supports both AJAX POST and admin bar GET redirect)
      */
     public function ajaxMarkAllNotificationsAsRead() {
-        if ( ! get_current_user_id() ) {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked below before any mutation.
+        $isAjaxPost = ! empty( $_POST['ajax'] );
+
+        if ( ! get_current_user_id() || ! current_user_can( 'persian_oa_access' ) ) {
+            if ( $isAjaxPost ) {
+                wp_send_json_error( [ 'message' => 'دسترسی غیرمجاز' ], 403 );
+            }
             wp_safe_redirect( admin_url() );
             exit;
         }
         if ( ! isset( $_REQUEST['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['nonce'] ) ), 'persian_oa_cartable_nonce' ) ) {
+            if ( $isAjaxPost ) {
+                wp_send_json_error( [ 'message' => 'امنیت نامعتبر است.' ], 403 );
+            }
             wp_die( esc_html__( 'امنیت نامعتبر است.', 'persian-office-automation' ), 403 );
         }
         NotificationService::markAllAsRead( get_current_user_id() );
-        $fallback = admin_url( 'admin.php?page=persian-oa-notifications' );
+        if ( $isAjaxPost ) {
+            wp_send_json_success( [ 'count' => 0 ] );
+        }
+        $fallback     = admin_url( 'admin.php?page=persian-oa-notifications' );
         $raw_redirect = isset( $_GET['redirect'] ) ? esc_url_raw( wp_unslash( $_GET['redirect'] ) ) : '';
         if ( $raw_redirect !== '' && strpos( $raw_redirect, '/' ) === 0 ) {
-            $raw_redirect = home_url( $raw_redirect );
+            $parsed = wp_parse_url( home_url() );
+            if ( ! empty( $parsed['host'] ) ) {
+                $scheme       = ! empty( $parsed['scheme'] ) ? $parsed['scheme'] : ( is_ssl() ? 'https' : 'http' );
+                $port         = ! empty( $parsed['port'] ) ? ':' . $parsed['port'] : '';
+                $raw_redirect = $scheme . '://' . $parsed['host'] . $port . $raw_redirect;
+            } else {
+                $raw_redirect = home_url( $raw_redirect );
+            }
         }
         $redirect = wp_validate_redirect( $raw_redirect, $fallback );
         wp_safe_redirect( $redirect );

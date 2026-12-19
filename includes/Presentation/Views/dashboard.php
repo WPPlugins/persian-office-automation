@@ -48,7 +48,7 @@ $monthNames = [
     7 => 'مهر', 8 => 'آبان', 9 => 'آذر', 10 => 'دی', 11 => 'بهمن', 12 => 'اسفند'
 ];
 
-list($currentJY, $currentJM, $currentJD) = JalaliDate::gregorianToJalali( (int) gmdate( 'Y' ), (int) gmdate( 'm' ), (int) gmdate( 'd' ) );
+list($currentJY, $currentJM, $currentJD) = JalaliDate::gregorianToJalali( (int) wp_date( 'Y' ), (int) wp_date( 'm' ), (int) wp_date( 'd' ) );
 
 if ( $can_view_org_stats ) {
     for ( $i = 5; $i >= 0; $i-- ) {
@@ -135,6 +135,7 @@ $hidden_cards = NotificationService::hiddenDashboardCards( $current_user_id );
             <div class="persian-oa-stat-icon">📋</div>
             <div class="persian-oa-stat-label"><?php echo esc_html( $can_view_letters ? 'کل نامه‌ها' : 'صندوق ورودی من' ); ?></div>
             <div class="persian-oa-stat-value"><?php echo esc_html( number_format( $total ) ); ?></div>
+            <?php if ( $can_view_org_stats ) : ?>
             <span class="persian-oa-stat-change <?php echo esc_attr( $pctTotal >= 0 ? 'up' : 'down' ); ?>">
                 <?php
                 if ( $pctTotal > 0 ) {
@@ -146,6 +147,7 @@ $hidden_cards = NotificationService::hiddenDashboardCards( $current_user_id );
                 }
                 ?>
             </span>
+            <?php endif; ?>
         </a>
         <?php endif; ?>
 
@@ -155,6 +157,7 @@ $hidden_cards = NotificationService::hiddenDashboardCards( $current_user_id );
             <div class="persian-oa-stat-icon">📥</div>
             <div class="persian-oa-stat-label"><?php echo esc_html( $can_view_letters ? 'نامه‌های وارده' : 'خوانده‌نشده' ); ?></div>
             <div class="persian-oa-stat-value"><?php echo esc_html( number_format( $incoming ) ); ?></div>
+            <?php if ( $can_view_org_stats ) : ?>
             <span class="persian-oa-stat-change <?php echo esc_attr( $pctIncoming >= 0 ? 'up' : 'down' ); ?>">
                 <?php
                 if ( $pctIncoming > 0 ) {
@@ -166,6 +169,7 @@ $hidden_cards = NotificationService::hiddenDashboardCards( $current_user_id );
                 }
                 ?>
             </span>
+            <?php endif; ?>
         </a>
         <?php endif; ?>
 
@@ -175,6 +179,7 @@ $hidden_cards = NotificationService::hiddenDashboardCards( $current_user_id );
             <div class="persian-oa-stat-icon">📤</div>
             <div class="persian-oa-stat-label"><?php echo esc_html( $can_view_letters ? 'نامه‌های صادره' : 'ارسالی‌های من' ); ?></div>
             <div class="persian-oa-stat-value"><?php echo esc_html( number_format( $outgoing ) ); ?></div>
+            <?php if ( $can_view_org_stats ) : ?>
             <span class="persian-oa-stat-change <?php echo esc_attr( $pctOutgoing >= 0 ? 'up' : 'down' ); ?>">
                 <?php
                 if ( $pctOutgoing > 0 ) {
@@ -186,6 +191,7 @@ $hidden_cards = NotificationService::hiddenDashboardCards( $current_user_id );
                 }
                 ?>
             </span>
+            <?php endif; ?>
         </a>
         <?php endif; ?>
 
@@ -277,7 +283,7 @@ $hidden_cards = NotificationService::hiddenDashboardCards( $current_user_id );
                     </thead>
                     <tbody>
                         <?php
-                        $recent_raw = $repo->getRecent( 30 );
+                        $recent_raw = $repo->getRecent( 100 );
                         $recent     = [];
                         foreach ( (array) $recent_raw as $candidate_row ) {
                             $entity = Correspondence::fromArray( (array) $candidate_row );

@@ -54,7 +54,7 @@ class OutgoingLetterController {
             'letter_date' => isset($_POST['letter_date']) ? sanitize_text_field(wp_unslash($_POST['letter_date'])) : '',
             'letter_date_gregorian' => isset($_POST['letter_date_gregorian']) ? sanitize_text_field(wp_unslash($_POST['letter_date_gregorian'])) : '',
             'recipient' => isset($_POST['recipient']) ? sanitize_text_field(wp_unslash($_POST['recipient'])) : '',
-            'signer' => isset($_POST['signer']) ? absint($_POST['signer']) : 0,
+            'signer' => ( ! empty( $_POST['signer'] ) && ! empty( UserDirectory::filterOfficeIds( [ absint( $_POST['signer'] ) ] ) ) ) ? absint( $_POST['signer'] ) : 0,
             'subject' => isset($_POST['subject']) ? sanitize_text_field(wp_unslash($_POST['subject'])) : '',
             'content' => isset($_POST['content']) ? wp_kses_post(wp_unslash($_POST['content'])) : '',
             'priority' => isset($_POST['priority']) ? sanitize_text_field(wp_unslash($_POST['priority'])) : 'normal',
@@ -193,7 +193,7 @@ class OutgoingLetterController {
             wp_die( 'نامه مورد نظر یافت نشد.' );
         }
 
-        $editable = $letter && LetterAccessService::canEdit( $letter, $user_id ) && $letter->getStatus() !== 'approved';
+        $editable = $letter && LetterAccessService::canEdit( $letter, $user_id ) && ! in_array( (string) $letter->getStatus(), [ 'approved', 'archived', 'cancelled' ], true );
         if ( $letter && ( $get_action === 'view' || ! $editable ) ) {
             $this->renderView( $letter );
             return;
@@ -265,7 +265,7 @@ class OutgoingLetterController {
         $pending_referral  = $pending_referrals[0] ?? null;
         $view_page        = 'persian-oa-outgoing';
         $view_message     = isset( $_GET['message'] ) ? sanitize_key( wp_unslash( $_GET['message'] ) ) : '';
-        $can_edit         = LetterAccessService::canEdit( $letter, $user_id ) && $letter->getStatus() !== 'approved';
+        $can_edit         = LetterAccessService::canEdit( $letter, $user_id ) && ! in_array( (string) $letter->getStatus(), [ 'approved', 'archived', 'cancelled' ], true );
         $can_delete       = LetterAccessService::canDelete( $letter, $user_id );
         $can_refer        = LetterAccessService::canRefer( $letter, $user_id );
         $can_approve      = LetterAccessService::canApproveOutgoing( $letter, $user_id ) && $letter->getStatus() === 'pending';

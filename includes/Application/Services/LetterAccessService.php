@@ -48,8 +48,12 @@ class LetterAccessService {
 			&& in_array( (string) $letter->getConfidentiality(), [ 'confidential', 'highly_confidential' ], true );
 	}
 
+	public static function hasOfficeAccess( int $userId ): bool {
+		return $userId > 0 && ( user_can( $userId, 'persian_oa_access' ) || user_can( $userId, 'manage_options' ) );
+	}
+
 	public static function canView( $letter, int $userId ): bool {
-		if ( ! $letter instanceof Correspondence || $userId <= 0 ) {
+		if ( ! $letter instanceof Correspondence || ! self::hasOfficeAccess( $userId ) ) {
 			return false;
 		}
 
@@ -76,7 +80,7 @@ class LetterAccessService {
 	}
 
 	public static function canEdit( $letter, int $userId ): bool {
-		if ( ! $letter instanceof Correspondence || $userId <= 0 ) {
+		if ( ! $letter instanceof Correspondence || ! self::hasOfficeAccess( $userId ) ) {
 			return false;
 		}
 		if ( $letter->getStatus() === 'cancelled' ) {
@@ -105,7 +109,7 @@ class LetterAccessService {
 	}
 
 	public static function canDelete( $letter, int $userId ): bool {
-		if ( ! $letter instanceof Correspondence || $userId <= 0 ) {
+		if ( ! $letter instanceof Correspondence || ! self::hasOfficeAccess( $userId ) ) {
 			return false;
 		}
 		if ( $letter->getStatus() === 'cancelled' ) {
@@ -140,7 +144,7 @@ class LetterAccessService {
 	 * Signer of an outgoing letter or a correspondence supervisor.
 	 */
 	public static function canApproveOutgoing( $letter, int $userId ): bool {
-		if ( ! $letter instanceof Correspondence || $letter->getType() !== 'outgoing' || $userId <= 0 ) {
+		if ( ! $letter instanceof Correspondence || $letter->getType() !== 'outgoing' || ! self::hasOfficeAccess( $userId ) ) {
 			return false;
 		}
 		return self::isSupervisor( $userId ) || (int) $letter->getPrimaryRecipient() === $userId;
@@ -150,7 +154,10 @@ class LetterAccessService {
 	 * Primary recipient (or a supervisor) may record the response of an incoming letter.
 	 */
 	public static function canRecordReply( $letter, int $userId ): bool {
-		if ( ! $letter instanceof Correspondence || $letter->getType() !== 'incoming' || $letter->getRepliedAt() ) {
+		if ( ! $letter instanceof Correspondence || $letter->getType() !== 'incoming' || $letter->getRepliedAt() || ! self::hasOfficeAccess( $userId ) ) {
+			return false;
+		}
+		if ( in_array( (string) $letter->getStatus(), [ 'cancelled', 'draft', 'archived' ], true ) ) {
 			return false;
 		}
 		return (int) $letter->getPrimaryRecipient() === $userId || self::canEdit( $letter, $userId );

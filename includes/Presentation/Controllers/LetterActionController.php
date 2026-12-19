@@ -143,7 +143,7 @@ class LetterActionController {
 			'persian_oa_list_nonce' => wp_create_nonce( self::listNonceAction( $type ) ),
 		];
 		if ( $type === 'internal' ) {
-			$args['tab'] = 'sent';
+			$args['tab'] = $outcome === 'deleted' ? 'drafts' : 'sent';
 		}
 		wp_safe_redirect( add_query_arg( $args, admin_url( 'admin.php' ) ) );
 		exit;
@@ -205,6 +205,9 @@ class LetterActionController {
 		$letter = $this->requireLetter( (int) $attachment->correspondence_id );
 		if ( ! LetterAccessService::canEdit( $letter, get_current_user_id() ) ) {
 			wp_die( 'شما مجوز حذف پیوست این نامه را ندارید.', '', [ 'response' => 403 ] );
+		}
+		if ( $letter->getType() === 'outgoing' && in_array( (string) $letter->getStatus(), [ 'approved', 'archived', 'cancelled' ], true ) ) {
+			wp_die( 'پیوست‌های نامهٔ تاییدشده، بایگانی یا باطل‌شده قابل حذف نیستند.', '', [ 'response' => 403 ] );
 		}
 		$this->service->deleteAttachment( $attachment );
 

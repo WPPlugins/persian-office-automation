@@ -49,14 +49,12 @@ $message = isset( $message ) ? (string) $message : '';
                 </p>
             </div>
             <div style="display: flex; gap: 12px;">
-                <?php if ( current_user_can( 'persian_oa_create_letter' ) ) : ?>
                 <?php if ( current_user_can( 'persian_oa_create_letter' ) || current_user_can( 'manage_options' ) ) : ?>
-                <button class="persian-oa-btn persian-oa-btn-primary" onclick="location.href='?page=persian-oa-internal&action=new'">
+                <a class="persian-oa-btn persian-oa-btn-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-internal&action=new' ) ); ?>">
                     ➕ نامه جدید
-                </button>
+                </a>
                 <?php endif; ?>
-                <?php endif; ?>
-                <button class="persian-oa-btn persian-oa-btn-outline" onclick="location.reload()">
+                <button type="button" class="persian-oa-btn persian-oa-btn-outline" onclick="location.reload()">
                     🔄 بروزرسانی
                 </button>
             </div>
@@ -65,21 +63,21 @@ $message = isset( $message ) ? (string) $message : '';
 
     <!-- Tabs -->
     <div class="persian-oa-internal-tabs">
-        <a href="?page=persian-oa-internal&tab=inbox" class="persian-oa-internal-tab <?php echo esc_attr( ( $activeTab === 'inbox' ) ? 'active' : '' ); ?>">
+        <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-internal&tab=inbox' ) ); ?>" class="persian-oa-internal-tab <?php echo esc_attr( ( $activeTab === 'inbox' ) ? 'active' : '' ); ?>">
             <span class="persian-oa-internal-tab-icon">📥</span>
             <span class="persian-oa-internal-tab-label">صندوق ورودی</span>
             <?php if ($activeTab === 'inbox'): ?>
                 <span class="persian-oa-internal-tab-indicator"></span>
             <?php endif; ?>
         </a>
-        <a href="?page=persian-oa-internal&tab=sent" class="persian-oa-internal-tab <?php echo esc_attr( ( $activeTab === 'sent' ) ? 'active' : '' ); ?>">
+        <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-internal&tab=sent' ) ); ?>" class="persian-oa-internal-tab <?php echo esc_attr( ( $activeTab === 'sent' ) ? 'active' : '' ); ?>">
             <span class="persian-oa-internal-tab-icon">📤</span>
             <span class="persian-oa-internal-tab-label">ارسال شده</span>
             <?php if ($activeTab === 'sent'): ?>
                 <span class="persian-oa-internal-tab-indicator"></span>
             <?php endif; ?>
         </a>
-        <a href="?page=persian-oa-internal&tab=drafts" class="persian-oa-internal-tab <?php echo esc_attr( ( $activeTab === 'drafts' ) ? 'active' : '' ); ?>">
+        <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-internal&tab=drafts' ) ); ?>" class="persian-oa-internal-tab <?php echo esc_attr( ( $activeTab === 'drafts' ) ? 'active' : '' ); ?>">
             <span class="persian-oa-internal-tab-icon">📝</span>
             <span class="persian-oa-internal-tab-label">پیش‌نویس‌ها<?php echo $draft_count ? ' (' . esc_html( JalaliDate::convertNumbers( (string) $draft_count ) ) . ')' : ''; ?></span>
             <?php if ($activeTab === 'drafts'): ?>
@@ -133,6 +131,7 @@ $message = isset( $message ) ? (string) $message : '';
                     
                     $priorityIcons = [
                         'low' => '🟢',
+                        'normal' => '🟡',
                         'medium' => '🟡',
                         'high' => '🟠',
                         'urgent' => '🔴'
@@ -149,6 +148,8 @@ $message = isset( $message ) ? (string) $message : '';
                                 <div class="persian-oa-list-item-meta">
                                     <?php if ( $letter->getStatus() === 'draft' ): ?>
                                         <span class="persian-oa-badge persian-oa-badge-warning">پیش‌نویس</span>
+                                    <?php elseif ( $letter->getStatus() === 'cancelled' ): ?>
+                                        <span class="persian-oa-badge persian-oa-badge-danger">باطل شده</span>
                                     <?php else: ?>
                                         <span class="persian-oa-badge persian-oa-badge-<?php echo esc_attr( ( $letter->getStatus() === 'read' ) ? 'success' : 'warning' ); ?>">
                                             <?php echo esc_html( ( $letter->getStatus() === 'read' ) ? 'خوانده شده' : 'خوانده نشده' ); ?>
@@ -161,7 +162,7 @@ $message = isset( $message ) ? (string) $message : '';
                                 </div>
                             </div>
                             <div class="persian-oa-list-item-details">
-                                <span><strong>شماره:</strong> <?php echo esc_html( $letter->getNumber() ); ?></span>
+                                <span><strong>شماره:</strong> <?php echo esc_html( JalaliDate::convertNumbers( (string) $letter->getNumber() ) ); ?></span>
                                 <span><strong><?php echo esc_html( $targetLabel ); ?></strong> <?php echo esc_html( $targetName ); ?></span>
                                 <span>📅 <?php echo esc_html( JalaliDate::format( $letter->getLetterDate() ) ); ?></span>
                             </div>

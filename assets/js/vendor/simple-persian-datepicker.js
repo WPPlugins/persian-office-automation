@@ -171,7 +171,7 @@
         createCalendar: function() {
             this.calendar = document.createElement('div');
             this.calendar.className = 'simple-persian-calendar';
-            this.calendar.style.cssText = 'position:absolute;display:none;background:#fff;border:1px solid #ddd;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,0.15);z-index:99999;padding:16px;font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;min-width:320px;';
+            this.calendar.style.cssText = 'position:absolute;display:none;background:#fff;border:1px solid #ddd;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,0.15);z-index:100005;padding:16px;font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;min-width:320px;';
             document.body.appendChild(this.calendar);
         },
         

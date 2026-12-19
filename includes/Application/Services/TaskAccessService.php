@@ -27,8 +27,12 @@ class TaskAccessService {
 		return $assignee > 0 && OrgChartService::getManagerId( $assignee ) === $userId;
 	}
 
+	private static function hasTaskAccess( int $userId ): bool {
+		return $userId > 0 && ( user_can( $userId, 'persian_oa_access_tasks' ) || user_can( $userId, 'manage_options' ) );
+	}
+
 	public static function canView( $task, int $userId ): bool {
-		if ( ! $task instanceof Task || $userId <= 0 ) {
+		if ( ! $task instanceof Task || ! self::hasTaskAccess( $userId ) ) {
 			return false;
 		}
 		return self::isAdmin( $userId )
@@ -45,7 +49,7 @@ class TaskAccessService {
 	}
 
 	public static function canEdit( $task, int $userId ): bool {
-		if ( ! $task instanceof Task || $userId <= 0 ) {
+		if ( ! $task instanceof Task || ! self::hasTaskAccess( $userId ) ) {
 			return false;
 		}
 		return self::isAdmin( $userId )

@@ -130,13 +130,15 @@ class CorrespondenceRepository implements CorrespondenceRepositoryInterface {
     /**
      * Update correspondence
      */
-    public function update(Correspondence $correspondence) {
+    public function update(Correspondence $correspondence, bool $allowCreatedAt = false) {
         $data = $correspondence->toArray();
         $id = $data['id'];
         
-        // Remove id and created_at for update
+        // Remove id (and created_at unless explicitly allowed, e.g. sending a draft)
         unset($data['id']);
-        unset($data['created_at']);
+        if ( ! $allowCreatedAt ) {
+            unset($data['created_at']);
+        }
         
         // Update updated_at
         $data['updated_at'] = current_time('mysql');
@@ -237,14 +239,15 @@ class CorrespondenceRepository implements CorrespondenceRepositoryInterface {
             $cc    = $this->wpdb->prefix . 'persian_oa_cc_recipients';
             $ref   = $this->wpdb->prefix . 'persian_oa_referrals';
             $scope .= $this->wpdb->prepare(
-                " AND (
+                " AND (status <> 'draft' OR created_by = %d)
+                  AND (
                     (type <> 'internal' AND (confidentiality NOT IN ('confidential','highly_confidential') OR confidentiality IS NULL))
                     OR created_by = %d
                     OR primary_recipient = %d
                     OR id IN (SELECT correspondence_id FROM {$cc} WHERE user_id = %d)
                     OR id IN (SELECT correspondence_id FROM {$ref} WHERE to_user = %d OR from_user = %d)
                 )",
-                $uid, $uid, $uid, $uid, $uid
+                $uid, $uid, $uid, $uid, $uid, $uid
             );
         }
         $total    = (int) $this->wpdb->get_var( "SELECT COUNT(*) FROM {$this->table} WHERE {$scope}" );
@@ -296,11 +299,11 @@ class CorrespondenceRepository implements CorrespondenceRepositoryInterface {
         if ( ! empty( $filters['secretariat_id'] ) ) {
             $where .= $this->wpdb->prepare( ' AND secretariat_id = %d', (int) $filters['secretariat_id'] );
         }
-        if ( ! empty( $filters['secretariat_ids'] ) && is_array( $filters['secretariat_ids'] ) ) {
+        if ( array_key_exists( 'secretariat_ids', $filters ) && is_array( $filters['secretariat_ids'] ) ) {
             $secIds = array_values( array_filter( array_map( 'intval', $filters['secretariat_ids'] ) ) );
+            $uid    = isset( $filters['exclude_confidential_for'] ) ? (int) $filters['exclude_confidential_for'] : 0;
             if ( ! empty( $secIds ) ) {
                 $placeholders = implode( ',', array_fill( 0, count( $secIds ), '%d' ) );
-                $uid          = isset( $filters['exclude_confidential_for'] ) ? (int) $filters['exclude_confidential_for'] : 0;
                 if ( $uid > 0 ) {
                     $where .= $this->wpdb->prepare(
                         " AND (secretariat_id IN ({$placeholders}) OR created_by = %d OR primary_recipient = %d
@@ -311,6 +314,15 @@ class CorrespondenceRepository implements CorrespondenceRepositoryInterface {
                 } else {
                     $where .= $this->wpdb->prepare( " AND secretariat_id IN ({$placeholders})", $secIds );
                 }
+            } elseif ( $uid > 0 ) {
+                $where .= $this->wpdb->prepare(
+                    " AND (created_by = %d OR primary_recipient = %d
+                        OR id IN (SELECT correspondence_id FROM {$this->wpdb->prefix}persian_oa_cc_recipients WHERE user_id = %d)
+                        OR id IN (SELECT correspondence_id FROM {$this->wpdb->prefix}persian_oa_referrals WHERE to_user = %d OR from_user = %d))",
+                    $uid, $uid, $uid, $uid, $uid
+                );
+            } else {
+                $where .= ' AND 1 = 0';
             }
         }
         if ( ! empty( $filters['status'] ) ) {
@@ -335,8 +347,8 @@ class CorrespondenceRepository implements CorrespondenceRepositoryInterface {
         if ( ! empty( $filters['search'] ) ) {
             $like   = '%' . $this->wpdb->esc_like( $filters['search'] ) . '%';
             $where .= $this->wpdb->prepare(
-                ' AND (subject LIKE %s OR number LIKE %s OR sender LIKE %s OR recipient LIKE %s OR reference_number LIKE %s OR tags LIKE %s OR keywords LIKE %s)',
-                $like, $like, $like, $like, $like, $like, $like
+                ' AND (subject LIKE %s OR number LIKE %s OR sender LIKE %s OR recipient LIKE %s OR reference_number LIKE %s OR tags LIKE %s OR keywords LIKE %s OR description LIKE %s OR content LIKE %s)',
+                $like, $like, $like, $like, $like, $like, $like, $like, $like
             );
         }
         if ( ! empty( $filters['exclude_confidential_for'] ) ) {

@@ -142,9 +142,14 @@ $status_options = [ 'todo' => 'برای انجام', 'in_progress' => 'در حا
                         <option value="">بدون نامه</option>
                         <?php
                         global $wpdb;
+                        $current_uid = get_current_user_id();
                         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Table from prefix.
-                        $recent_letters = $wpdb->get_results( "SELECT id, number, subject FROM {$wpdb->prefix}persian_oa_correspondence WHERE status <> 'draft' ORDER BY id DESC LIMIT 80" );
+                        $recent_letters = $wpdb->get_results( "SELECT * FROM {$wpdb->prefix}persian_oa_correspondence WHERE status NOT IN ('draft', 'cancelled') ORDER BY id DESC LIMIT 120" );
                         foreach ( $recent_letters as $letter_row ) :
+                            $letter_entity = \PersianOfficeAutomation\Domain\Entity\Correspondence::fromArray( (array) $letter_row );
+                            if ( ! \PersianOfficeAutomation\Application\Services\LetterAccessService::canView( $letter_entity, $current_uid ) ) {
+                                continue;
+                            }
                         ?>
                             <option value="<?php echo esc_attr( (string) $letter_row->id ); ?>" <?php selected( (int) $letter_row->id, (int) $prefill_letter ); ?>><?php echo esc_html( $letter_row->number . ' — ' . $letter_row->subject ); ?></option>
                         <?php endforeach; ?>

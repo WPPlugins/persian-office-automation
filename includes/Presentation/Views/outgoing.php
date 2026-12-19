@@ -65,8 +65,13 @@ $card_styles = [
     </div>
 
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 24px;">
-        <?php foreach ( $card_styles as $status_key => $style ) : ?>
-            <a href="<?php echo esc_url( add_query_arg( [ 'page' => 'persian-oa-outgoing', 'status' => $status_key, 'persian_oa_list_nonce' => wp_create_nonce( 'persian_oa_outgoing_list' ) ], admin_url( 'admin.php' ) ) ); ?>"
+        <?php foreach ( $card_styles as $status_key => $style ) :
+            $card_args = [ 'page' => 'persian-oa-outgoing', 'status' => $status_key, 'persian_oa_list_nonce' => wp_create_nonce( 'persian_oa_outgoing_list' ) ];
+            if ( ! empty( $outgoing_secretariat ) ) {
+                $card_args['secretariat_id'] = (int) $outgoing_secretariat;
+            }
+        ?>
+            <a href="<?php echo esc_url( add_query_arg( $card_args, admin_url( 'admin.php' ) ) ); ?>"
                style="text-decoration:none;background: linear-gradient(135deg, <?php echo esc_attr( $style[0] ); ?>); padding: 20px; border-radius: var(--persian-oa-radius-lg); box-shadow: var(--persian-oa-shadow-sm);">
                 <div style="font-size: 14px; color: <?php echo esc_attr( $style[1] ); ?>; font-weight: 600; margin-bottom: 8px;"><?php echo esc_html( $statusConfig[ $status_key ]['icon'] . ' ' . $statusConfig[ $status_key ]['label'] ); ?></div>
                 <div style="font-size: 32px; font-weight: 800; color: <?php echo esc_attr( $style[1] ); ?>;"><?php echo esc_html( JalaliDate::convertNumbers( (string) $status_counts[ $status_key ] ) ); ?></div>
@@ -106,7 +111,7 @@ $card_styles = [
             <?php foreach ( $letters as $letter ) {
                 $entity = Correspondence::fromArray( (array) $letter );
                 $config = $statusConfig[ $letter->status ] ?? $statusConfig['draft'];
-                $can_edit_row    = LetterAccessService::canEdit( $entity, $current_user_id ) && $letter->status !== 'approved';
+                $can_edit_row    = LetterAccessService::canEdit( $entity, $current_user_id ) && ! in_array( (string) $letter->status, [ 'approved', 'archived', 'cancelled' ], true );
                 $can_approve_row = $letter->status === 'pending' && LetterAccessService::canApproveOutgoing( $entity, $current_user_id );
             ?>
                 <div style="padding: 24px 28px; border-bottom: 1px solid var(--persian-oa-gray-200); position: relative;">
@@ -121,7 +126,7 @@ $card_styles = [
                             <div style="font-size: 14px; color: var(--persian-oa-gray-600);">
                                 <?php if ( ! empty( $letter->recipient ) ) : ?>📤 گیرنده: <strong><?php echo esc_html( $letter->recipient ); ?></strong> • <?php endif; ?>
                                 <?php if ( ! empty( $letter->reference_number ) ) : ?>↩️ عطف: <?php echo esc_html( JalaliDate::convertNumbers( $letter->reference_number ) ); ?> • <?php endif; ?>
-                                📅 <?php echo esc_html( JalaliDate::format( $letter->created_at, 'datetime' ) ); ?>
+                                📅 <?php echo esc_html( JalaliDate::format( $letter->letter_date ?: $letter->created_at, 'date' ) ); ?>
                             </div>
                         </div>
                         <div style="display: flex; gap: 8px; flex-wrap: wrap;">

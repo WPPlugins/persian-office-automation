@@ -18,6 +18,13 @@ $secretariat_previews = isset( $secretariat_previews ) && is_array( $secretariat
 $in_val = static function ( string $key, string $fallback = '' ) use ( $old_input ): string {
     return array_key_exists( $key, $old_input ) ? (string) $old_input[ $key ] : $fallback;
 };
+$v_number      = $in_val( 'number', $is_edit ? (string) $letter->getNumber() : (string) $next_number );
+$v_letter_date = $in_val( 'letter_date', $is_edit && $letter->getLetterDate() ? JalaliDate::format( $letter->getLetterDate(), 'date' ) : '' );
+$v_letter_date_g = $in_val( 'letter_date_gregorian', $is_edit && $letter->getLetterDate() ? substr( (string) $letter->getLetterDate(), 0, 10 ) : '' );
+$v_received_at = $in_val( 'received_at', $is_edit && $letter->getReceivedAt() ? JalaliDate::format( $letter->getReceivedAt(), 'date' ) : JalaliDate::now( 'Y/m/d' ) );
+$v_received_at_g = $in_val( 'received_at_gregorian', $is_edit && $letter->getReceivedAt() ? substr( (string) $letter->getReceivedAt(), 0, 10 ) : current_time( 'Y-m-d' ) );
+$v_deadline    = $in_val( 'deadline', $is_edit && $letter->getDeadline() ? JalaliDate::format( $letter->getDeadline(), 'date' ) : '' );
+$v_deadline_g  = $in_val( 'deadline_gregorian', $is_edit && $letter->getDeadline() ? substr( (string) $letter->getDeadline(), 0, 10 ) : '' );
 $v_subject     = $in_val( 'subject', $is_edit ? (string) $letter->getSubject() : '' );
 $v_ref_num     = $in_val( 'reference_number', $is_edit ? (string) $letter->getReferenceNumber() : '' );
 $v_sender      = $in_val( 'sender', $is_edit ? (string) $letter->getSender() : '' );
@@ -127,7 +134,7 @@ $page_icon = $is_edit ? '✏️' : '➕';
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label<?php echo esc_attr( $is_edit ? ' required' : '' ); ?>">شماره نامه وارده</label>
                         <input type="text" id="persian-oa-number-preview" <?php echo $is_edit ? 'name="number" required' : 'readonly'; ?> class="persian-oa-input" 
-                               value="<?php echo $is_edit ? esc_attr( JalaliDate::convertNumbers( $letter->getNumber() ) ) : esc_attr( JalaliDate::convertNumbers( $next_number ) ); ?>" 
+                               value="<?php echo esc_attr( JalaliDate::convertNumbers( $v_number ) ); ?>" 
                                placeholder="<?php echo esc_attr( $is_edit ? 'مثال: IN-1403/0001' : '' ); ?>">
                         <small class="persian-oa-help-text"><?php echo esc_html( $is_edit ? 'شماره یکتای نامه در سیستم' : 'شماره یکتا بر اساس دبیرخانه انتخابی به‌صورت خودکار تخصیص می‌یابد' ); ?></small>
                     </div>
@@ -145,10 +152,10 @@ $page_icon = $is_edit ? '✏️' : '➕';
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label required">تاریخ نامه</label>
                         <input type="text" id="letter-date-jalali" name="letter_date" class="persian-oa-input jalali-datepicker" 
-                               value="<?php echo esc_attr( $is_edit && $letter->getLetterDate() ? JalaliDate::format( $letter->getLetterDate(), 'date' ) : '' ); ?>" 
+                               value="<?php echo esc_attr( $v_letter_date ); ?>" 
                                required readonly placeholder="انتخاب تاریخ" style="cursor: pointer; background-color: #ffffff;">
                         <input type="hidden" id="letter-date-gregorian" name="letter_date_gregorian" 
-                               value="<?php echo esc_attr( $is_edit && $letter->getLetterDate() ? substr( (string) $letter->getLetterDate(), 0, 10 ) : '' ); ?>">
+                               value="<?php echo esc_attr( $v_letter_date_g ); ?>">
                         <small class="persian-oa-help-text">تاریخ درج شده روی نامه</small>
                     </div>
 
@@ -156,10 +163,10 @@ $page_icon = $is_edit ? '✏️' : '➕';
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label">تاریخ دریافت</label>
                         <input type="text" id="received-date-jalali" name="received_at" class="persian-oa-input jalali-datepicker" 
-                               value="<?php echo esc_attr( $is_edit && $letter->getReceivedAt() ? JalaliDate::format( $letter->getReceivedAt(), 'date' ) : JalaliDate::now( 'Y/m/d' ) ); ?>" 
+                               value="<?php echo esc_attr( $v_received_at ); ?>" 
                                readonly placeholder="انتخاب تاریخ" style="cursor: pointer; background-color: #ffffff;">
                         <input type="hidden" id="received-date-gregorian" name="received_at_gregorian" 
-                               value="<?php echo esc_attr( $is_edit && $letter->getReceivedAt() ? substr( (string) $letter->getReceivedAt(), 0, 10 ) : current_time( 'Y-m-d' ) ); ?>">
+                               value="<?php echo esc_attr( $v_received_at_g ); ?>">
                         <small class="persian-oa-help-text">تاریخ دریافت نامه در دبیرخانه</small>
                     </div>
                 </div>
@@ -278,7 +285,7 @@ $page_icon = $is_edit ? '✏️' : '➕';
                 <!-- محتوای کامل -->
                 <div class="persian-oa-form-group persian-oa-mt-4">
                     <label class="persian-oa-label">متن کامل نامه</label>
-                    <textarea name="content" id="editor-content" class="persian-oa-textarea" style="visibility:hidden; height:0;"><?php echo esc_textarea( $v_content ); ?></textarea>
+                    <textarea name="content" id="editor-content" class="persian-oa-textarea" rows="6"><?php echo esc_textarea( $v_content ); ?></textarea>
                     <small class="persian-oa-help-text">متن کامل و تفصیلی نامه</small>
                 </div>
 
@@ -357,11 +364,14 @@ $page_icon = $is_edit ? '✏️' : '➕';
                     <!-- مهلت پاسخ -->
                     <div class="persian-oa-form-group">
                         <label class="persian-oa-label">مهلت پاسخگویی</label>
-                        <input type="text" id="deadline-jalali" name="deadline" class="persian-oa-input jalali-datepicker" 
-                               value="<?php echo esc_attr( $is_edit && $letter->getDeadline() ? JalaliDate::format( $letter->getDeadline(), 'date' ) : '' ); ?>" 
-                               readonly placeholder="انتخاب تاریخ" style="cursor: pointer; background-color: #ffffff;">
+                        <div style="display:flex;gap:8px;align-items:center;">
+                            <input type="text" id="deadline-jalali" name="deadline" class="persian-oa-input jalali-datepicker" 
+                                   value="<?php echo esc_attr( $v_deadline ); ?>" 
+                                   readonly placeholder="انتخاب تاریخ" style="cursor: pointer; background-color: #ffffff; flex:1;">
+                            <button type="button" class="persian-oa-btn persian-oa-btn-outline" style="padding:8px 12px;" title="پاک کردن تاریخ" onclick="document.getElementById('deadline-jalali').value='';document.getElementById('deadline-gregorian').value='';">×</button>
+                        </div>
                         <input type="hidden" id="deadline-gregorian" name="deadline_gregorian" 
-                               value="<?php echo esc_attr( $is_edit && $letter->getDeadline() ? substr( (string) $letter->getDeadline(), 0, 10 ) : '' ); ?>">
+                               value="<?php echo esc_attr( $v_deadline_g ); ?>">
                         <small class="persian-oa-help-text">تاریخ پایان مهلت پاسخ</small>
                     </div>
                 </div>
@@ -449,12 +459,14 @@ $page_icon = $is_edit ? '✏️' : '➕';
         <!-- Action Buttons -->
         <div class="persian-oa-card">
             <div style="padding: 24px; display: flex; gap: 12px; justify-content: flex-end; background: var(--persian-oa-gray-50); border-top: 2px solid var(--persian-oa-gray-200);">
-                <a href="?page=persian-oa-incoming-letters" class="persian-oa-btn persian-oa-btn-outline persian-oa-btn-lg">
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-incoming-letters' ) ); ?>" class="persian-oa-btn persian-oa-btn-outline persian-oa-btn-lg">
                     ❌ انصراف
                 </a>
+                <?php if ( ! $is_edit || $letter->getStatus() === 'draft' ) : ?>
                 <button type="submit" name="submit_mode" value="draft" class="persian-oa-btn persian-oa-btn-outline persian-oa-btn-lg">
                     💾 ذخیره پیش‌نویس
                 </button>
+                <?php endif; ?>
                 <button type="submit" name="submit_mode" value="final" class="persian-oa-btn persian-oa-btn-primary persian-oa-btn-lg">
                     ✅ <?php echo esc_html( $is_edit ? 'ذخیره تغییرات' : 'ثبت نهایی' ); ?>
                 </button>
@@ -512,12 +524,27 @@ jQuery(document).ready(function($) {
         $('.persian-oa-tab-content').removeClass('active');
         $('.persian-oa-tab-content[data-tab-content=\"' + tab + '\"]').addClass('active');
     });
+
+    // Reveal tab containing the first invalid required input before HTML5 validation blocks submit silently
+    var incomingFormEl = document.querySelector('.persian-oa-letter-form');
+    if (incomingFormEl) {
+        incomingFormEl.addEventListener('invalid', function(e) {
+            var tabContent = e.target.closest('.persian-oa-tab-content');
+            if (tabContent && !tabContent.classList.contains('active')) {
+                var tabName = tabContent.getAttribute('data-tab-content');
+                $('.persian-oa-tab').removeClass('active');
+                $('.persian-oa-tab[data-tab=\"' + tabName + '\"]').addClass('active');
+                $('.persian-oa-tab-content').removeClass('active');
+                tabContent.classList.add('active');
+            }
+        }, true);
+    }
     
     // File upload preview
     $('#attachments').on('change', function() {
         var files = this.files;
         var fileList = $('#file-list');
-        fileList.html('');
+        fileList.empty();
         
         var maxSizeMB = " . esc_js(get_option('persian_oa_max_upload_size', 10)) . ";
         var maxSizeBytes = maxSizeMB * 1024 * 1024;
@@ -528,21 +555,33 @@ jQuery(document).ready(function($) {
             var file = files[i];
             var size = (file.size / 1024 / 1024).toFixed(2);
             var ext = file.name.split('.').pop().toLowerCase();
+            var item = $('<div class=\"persian-oa-file-item\"></div>');
+            var sizeSpan = $('<span class=\"persian-oa-file-size\"></span>');
             
             if (file.size > maxSizeBytes) {
-                fileList.append('<div class=\"persian-oa-file-item\" style=\"color: #c33; border: 1px solid #c33;\">❌ ' + file.name + ' <span class=\"persian-oa-file-size\">(' + size + ' MB - بیش از حد مجاز)</span></div>');
+                item.css({ color: '#c33', border: '1px solid #c33' }).text('❌ ' + file.name + ' ');
+                sizeSpan.text('(' + size + ' MB - بیش از حد مجاز)');
                 hasError = true;
             } else if (allowedTypes.indexOf(ext) === -1) {
-                fileList.append('<div class=\"persian-oa-file-item\" style=\"color: #c33; border: 1px solid #c33;\">❌ ' + file.name + ' <span class=\"persian-oa-file-size\">(فرمت مجاز نیست)</span></div>');
+                item.css({ color: '#c33', border: '1px solid #c33' }).text('❌ ' + file.name + ' ');
+                sizeSpan.text('(فرمت مجاز نیست)');
                 hasError = true;
             } else {
-                fileList.append('<div class=\"persian-oa-file-item\">📄 ' + file.name + ' <span class=\"persian-oa-file-size\">(' + size + ' MB)</span></div>');
+                item.text('📄 ' + file.name + ' ');
+                sizeSpan.text('(' + size + ' MB)');
             }
+            item.append(sizeSpan);
+            fileList.append(item);
         }
         
         $('button[type=\"submit\"]').prop('disabled', hasError);
         if (hasError) {
-            fileList.prepend('<div style=\"padding:12px;background:#fee;border:1px solid #c33;border-radius:4px;margin-bottom:12px;color:#c33;\">⚠️ برخی فایل‌ها نامعتبر هستند.</div>');
+            var warn = $('<div style=\"padding:12px;background:#fee;border:1px solid #c33;border-radius:4px;margin-bottom:12px;color:#c33;display:flex;justify-content:space-between;align-items:center;\"><span>⚠️ برخی فایل‌ها نامعتبر هستند.</span></div>');
+            var clearBtn = $('<button type=\"button\" class=\"button button-small\">پاک کردن فایل‌ها</button>').on('click', function() {
+                $('#attachments').val('').trigger('change');
+            });
+            warn.append(clearBtn);
+            fileList.prepend(warn);
         }
     });
     

@@ -38,20 +38,25 @@ $cc_names = [];
 foreach ($cc_ids as $uid) {
     $u = get_userdata((int) $uid);
     if ($u) {
-        $recipient_names[] = $u->display_name;
         $cc_names[] = $u->display_name;
     }
 }
-$recipient_label = count($recipient_names) > 1 ? 'گیرندگان' : 'گیرنده';
-$recipient_display = $recipient_names ? implode('، ', array_map('esc_html', $recipient_names)) : 'نامشخص';
+$recipient_label = 'گیرنده';
+$recipient_display = $recipient_names ? implode('، ', $recipient_names) : 'نامشخص';
 $confidentiality_labels = ['normal' => 'عادی', 'confidential' => 'محرمانه', 'highly_confidential' => 'خیلی محرمانه'];
 $confidentiality_text = $confidentiality_labels[$letter->getConfidentiality()] ?? 'عادی';
 if (!isset($attachments)) {
     $attachments = [];
 }
 
-$status_labels = ['draft' => 'پیش‌نویس', 'sent' => 'ارسال شده', 'pending' => 'در انتظار'];
-$status_class = $letter->getStatus() === 'draft' ? 'warning' : 'success';
+$status_labels = [
+    'draft'     => 'پیش‌نویس',
+    'sent'      => 'ارسال شده',
+    'read'      => 'خوانده شده',
+    'pending'   => 'در انتظار',
+    'cancelled' => 'باطل شده',
+];
+$status_class = $letter->getStatus() === 'cancelled' ? 'danger' : ( $letter->getStatus() === 'draft' ? 'warning' : 'success' );
 $status_label = $status_labels[$letter->getStatus()] ?? 'نامشخص';
 
 // Data for letterhead partial
@@ -69,16 +74,18 @@ $lh_toggle_btn_id = 'persian-oa-internal-lh-toggle';
     <?php endif; ?>
     <?php if ( $letter->getStatus() === 'draft' ) : ?>
         <div class="persian-oa-alert persian-oa-alert-info" style="margin-bottom:16px;">این نامه پیش‌نویس است و هنوز برای گیرندگان ارسال نشده است.</div>
+    <?php elseif ( $letter->getStatus() === 'cancelled' ) : ?>
+        <div class="persian-oa-alert persian-oa-alert-danger" style="margin-bottom:16px;background:#fee2e2;color:#991b1b;padding:12px 16px;border-radius:8px;">🚫 این مکاتبه باطل شده است و صرفاً در سوابق نگهداری می‌شود.</div>
     <?php endif; ?>
     <div class="persian-oa-header">
         <div class="persian-oa-header-content">
             <div>
                 <h1 class="persian-oa-title">
                     <span class="persian-oa-title-icon"><?php echo wp_kses_post( UIHelper::getTitleIcon( '✉️' ) ); ?></span>
-                    <a href="?page=persian-oa-internal" class="persian-oa-title-link">مکاتبات داخلی</a>
+                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-internal' ) ); ?>" class="persian-oa-title-link">مکاتبات داخلی</a>
                     <span class="persian-oa-breadcrumb-sep">/</span>
                     <span>مشاهده نامه</span>
-                    <?php if ($letter->getStatus() === 'draft'): ?>
+                    <?php if ( in_array( $letter->getStatus(), [ 'draft', 'cancelled' ], true ) ): ?>
                         <span class="persian-oa-badge persian-oa-badge-<?php echo esc_attr( $status_class ); ?> persian-oa-badge-sm">
                             <?php echo esc_html( $status_label ); ?>
                         </span>
@@ -96,7 +103,7 @@ $lh_toggle_btn_id = 'persian-oa-internal-lh-toggle';
                     <button class="persian-oa-btn persian-oa-btn-outline" onclick="persianOaOpenReferral()">↪️ ارجاع</button>
                 <?php endif; ?>
                 <?php if ( ! empty( $can_delete ) ) : ?>
-                    <a class="persian-oa-btn persian-oa-btn-outline" style="color:#dc2626;border-color:#dc2626;" href="<?php echo esc_url( LetterActionController::deleteUrl( (int) $letter->getId() ) ); ?>" onclick="return confirm('آیا از حذف این نامه اطمینان دارید؟');">🗑️ حذف</a>
+                    <a class="persian-oa-btn persian-oa-btn-outline" style="color:#dc2626;border-color:#dc2626;" href="<?php echo esc_url( LetterActionController::deleteUrl( (int) $letter->getId() ) ); ?>" onclick="return confirm('<?php echo esc_js( $letter->getStatus() === 'draft' ? 'آیا از حذف این پیش‌نویس اطمینان دارید؟' : 'این مکاتبه باطل می‌شود و شماره آن در سوابق باقی می‌ماند. ادامه می‌دهید؟' ); ?>');"><?php echo esc_html( $letter->getStatus() === 'draft' ? '🗑️ حذف' : '🚫 ابطال' ); ?></a>
                 <?php endif; ?>
                 <button class="persian-oa-btn persian-oa-btn-outline" id="persian-oa-internal-lh-toggle"
                         onclick="toggleLetterheadMode('persian-oa-internal-paper','persian-oa-internal-lh-toggle')">
@@ -104,7 +111,7 @@ $lh_toggle_btn_id = 'persian-oa-internal-lh-toggle';
                 </button>
                 <a class="persian-oa-btn persian-oa-btn-outline" data-persian-oa-export-link="1" target="_blank" rel="noopener" href="<?php echo esc_url( \PersianOfficeAutomation\Presentation\Controllers\LetterActionController::exportUrl( (int) $letter->getId() ) ); ?>">📄 خروجی رسمی / PDF</a>
                 <button class="persian-oa-btn persian-oa-btn-outline" onclick="window.print()">🖨️ چاپ</button>
-                <a href="javascript:history.back()" class="persian-oa-btn persian-oa-btn-outline">← بازگشت</a>
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-internal' ) ); ?>" class="persian-oa-btn persian-oa-btn-outline">← بازگشت</a>
             </div>
         </div>
     </div>
@@ -132,6 +139,14 @@ $lh_toggle_btn_id = 'persian-oa-internal-lh-toggle';
                     <span class="persian-oa-meta-label">موضوع:</span>
                     <strong><?php echo esc_html( $letter->getSubject() ); ?></strong>
                 </div>
+                <?php if ( ! empty( $reference_letter ) ) : ?>
+                <div style="margin-top:8px;font-size:13px;">
+                    <span class="persian-oa-meta-label">عطف به نامه:</span>
+                    <a href="<?php echo esc_url( UIHelper::letterViewUrl( (string) $reference_letter->getType(), (int) $reference_letter->getId() ) ); ?>">
+                        #<?php echo esc_html( JalaliDate::convertNumbers( (string) $reference_letter->getNumber() ) ); ?> — <?php echo esc_html( (string) $reference_letter->getSubject() ); ?>
+                    </a>
+                </div>
+                <?php endif; ?>
             </div>
 
             <div class="persian-oa-paper-body">
@@ -163,7 +178,7 @@ $lh_toggle_btn_id = 'persian-oa-internal-lh-toggle';
             <?php
             $current_user_id = get_current_user_id();
             $is_cc = $letter->getId() && in_array($current_user_id, array_map('intval', $cc_ids), true);
-            $can_reply = $letter->getStatus() !== 'draft' && ( (int) $letter->getPrimaryRecipient() === (int) $current_user_id || $is_cc );
+            $can_reply = ! in_array( (string) $letter->getStatus(), [ 'draft', 'cancelled' ], true ) && ( (int) $letter->getPrimaryRecipient() === (int) $current_user_id || $is_cc );
             $reply_url = $can_reply
                 ? wp_nonce_url( admin_url( 'admin.php?page=persian-oa-internal&action=reply&id=' . $letter->getId() ), 'persian_oa_internal_reply' )
                 : '';

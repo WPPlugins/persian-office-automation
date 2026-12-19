@@ -58,6 +58,16 @@ $form_title = $is_reply ? 'پاسخ به نامه' : ( $editing_letter ? 'ویر
 
     <div class="persian-oa-card persian-oa-form-card">
         <div class="persian-oa-form-card-body">
+            <?php if ( ! empty( $form_errors ) && is_array( $form_errors ) ) : ?>
+                <div class="persian-oa-alert persian-oa-alert-danger" style="margin-bottom:20px;">
+                    <strong>⚠️ لطفاً خطاهای زیر را برطرف کنید:</strong>
+                    <ul style="margin:8px 0 0 0;padding-right:20px;">
+                        <?php foreach ( $form_errors as $err_msg ) : ?>
+                            <li><?php echo esc_html( (string) $err_msg ); ?></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            <?php endif; ?>
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="persian-oa-form persian-oa-letter-form" enctype="multipart/form-data">
                 <input type="hidden" name="action" value="persian_oa_create_internal_letter">
                 <?php wp_nonce_field('persian_oa_create_internal_letter_nonce', '_wpnonce'); ?>
@@ -199,7 +209,7 @@ $form_title = $is_reply ? 'پاسخ به نامه' : ( $editing_letter ? 'ویر
                         <span class="dashicons dashicons-email-alt"></span>
                         <?php echo $is_reply ? esc_html( 'ارسال پاسخ' ) : esc_html( 'ارسال نامه' ); ?>
                     </button>
-                    <button type="submit" name="submit_action" value="draft" class="persian-oa-btn persian-oa-btn-outline persian-oa-btn-lg">
+                    <button type="submit" name="submit_action" value="draft" formnovalidate class="persian-oa-btn persian-oa-btn-outline persian-oa-btn-lg">
                         <span class="dashicons dashicons-saved"></span>
                         ذخیره پیش‌نویس
                     </button>
@@ -216,16 +226,54 @@ wp_add_inline_script('persian-oa-admin', "
 (function() {
     var fileInput = document.getElementById('attachments');
     var fileList = document.getElementById('persian-oa-internal-file-list');
+    var maxSizeMB = " . esc_js( (string) get_option( 'persian_oa_max_upload_size', 10 ) ) . ";
+    var maxSizeBytes = parseFloat(maxSizeMB) * 1024 * 1024;
+    var allowedTypes = " . wp_json_encode( AttachmentUploadService::allowedExtensions() ) . ";
     if (fileInput && fileList) {
         fileInput.addEventListener('change', function() {
             fileList.innerHTML = '';
             var files = Array.prototype.slice.call(this.files);
+            var hasError = false;
             files.forEach(function(f) {
                 var span = document.createElement('span');
                 span.className = 'persian-oa-file-item';
-                span.textContent = '\uD83D\uDCC4 ' + f.name + ' (' + (f.size < 1024 ? f.size + ' B' : (f.size < 1024*1024 ? (f.size/1024).toFixed(1) + ' KB' : (f.size/1024/1024).toFixed(1) + ' MB')) + ')';
+                var ext = (f.name.split('.').pop() || '').toLowerCase();
+                var sizeLabel = f.size < 1024 ? f.size + ' B' : (f.size < 1024*1024 ? (f.size/1024).toFixed(1) + ' KB' : (f.size/1024/1024).toFixed(1) + ' MB');
+                if (f.size > maxSizeBytes) {
+                    span.style.color = '#c33';
+                    span.style.border = '1px solid #c33';
+                    span.textContent = '\u274C ' + f.name + ' (' + sizeLabel + ' - بیش از حد مجاز)';
+                    hasError = true;
+                } else if (allowedTypes.indexOf(ext) === -1) {
+                    span.style.color = '#c33';
+                    span.style.border = '1px solid #c33';
+                    span.textContent = '\u274C ' + f.name + ' (فرمت مجاز نیست)';
+                    hasError = true;
+                } else {
+                    span.textContent = '\uD83D\uDCC4 ' + f.name + ' (' + sizeLabel + ')';
+                }
                 fileList.appendChild(span);
             });
+            document.querySelectorAll('.persian-oa-letter-form button[type=\"submit\"]').forEach(function(btn) {
+                btn.disabled = hasError;
+            });
+            if (hasError) {
+                var warn = document.createElement('div');
+                warn.style.cssText = 'padding:10px 12px;background:#fee2e2;border:1px solid #dc2626;border-radius:6px;margin-bottom:8px;color:#991b1b;display:flex;justify-content:space-between;align-items:center;width:100%;';
+                var txt = document.createElement('span');
+                txt.textContent = '⚠️ برخی فایل‌های انتخابی مجاز نیستند.';
+                var clr = document.createElement('button');
+                clr.type = 'button';
+                clr.className = 'button button-small';
+                clr.textContent = 'پاک کردن فایل‌ها';
+                clr.addEventListener('click', function() {
+                    fileInput.value = '';
+                    fileInput.dispatchEvent(new Event('change'));
+                });
+                warn.appendChild(txt);
+                warn.appendChild(clr);
+                fileList.insertBefore(warn, fileList.firstChild);
+            }
         });
     }
 })();

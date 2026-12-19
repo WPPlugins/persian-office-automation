@@ -103,11 +103,12 @@ $estimate_hours = $task->getEstimatedTime() ? round( (int) $task->getEstimatedTi
                 <!-- مهلت -->
                 <div class="persian-oa-form-group">
                     <label class="persian-oa-label">مهلت انجام (ددلاین)</label>
-                    <div class="persian-oa-input-group">
+                    <div class="persian-oa-input-group" style="display:flex;gap:6px;align-items:center;">
                         <span class="persian-oa-input-icon dashicons dashicons-calendar-alt"></span>
                         <input type="text" id="deadline-jalali" name="deadline" class="persian-oa-input jalali-datepicker" 
-                               readonly placeholder="انتخاب تاریخ" style="cursor: pointer; background-color: #ffffff;"
+                               readonly placeholder="انتخاب تاریخ" style="cursor: pointer; background-color: #ffffff; flex:1;"
                                value="<?php echo esc_attr( $task->getDeadline() ? JalaliDate::toJalali( $task->getDeadline() ) : '' ); ?>">
+                        <button type="button" class="persian-oa-btn persian-oa-btn-outline" style="padding:6px 10px;" title="پاک کردن تاریخ" onclick="document.getElementById('deadline-jalali').value='';document.getElementById('deadline-gregorian').value='';">×</button>
                     </div>
                     <input type="hidden" id="deadline-gregorian" name="deadline_gregorian" value="<?php echo esc_attr($task->getDeadline()); ?>">
                 </div>
@@ -165,8 +166,13 @@ $estimate_hours = $task->getEstimatedTime() ? round( (int) $task->getEstimatedTi
                         <option value="">بدون نامه</option>
                         <?php
                         global $wpdb;
-                        $recent_letters = $wpdb->get_results( "SELECT id, number, subject FROM {$wpdb->prefix}persian_oa_correspondence ORDER BY id DESC LIMIT 80" );
+                        $current_uid = get_current_user_id();
+                        $recent_letters = $wpdb->get_results( "SELECT * FROM {$wpdb->prefix}persian_oa_correspondence WHERE status NOT IN ('draft', 'cancelled') ORDER BY id DESC LIMIT 120" );
                         foreach ( $recent_letters as $letter_row ) :
+                            $letter_entity = \PersianOfficeAutomation\Domain\Entity\Correspondence::fromArray( (array) $letter_row );
+                            if ( (int) $task->getCorrespondenceId() !== (int) $letter_row->id && ! \PersianOfficeAutomation\Application\Services\LetterAccessService::canView( $letter_entity, $current_uid ) ) {
+                                continue;
+                            }
                         ?>
                             <option value="<?php echo esc_attr( (string) $letter_row->id ); ?>" <?php selected( (int) $task->getCorrespondenceId(), (int) $letter_row->id ); ?>>
                                 <?php echo esc_html( $letter_row->number . ' — ' . $letter_row->subject ); ?>
@@ -178,10 +184,10 @@ $estimate_hours = $task->getEstimatedTime() ? round( (int) $task->getEstimatedTi
                 <div class="persian-oa-form-group">
                     <label class="persian-oa-label">تکرارشونده</label>
                     <label class="persian-oa-checkbox-label">
-                        <input type="checkbox" name="is_recurring" value="1" <?php checked( ! empty( $task->getIsRecurring() ) ); ?>>
+                        <input type="checkbox" id="persian-oa-recurring-check" name="is_recurring" value="1" <?php checked( ! empty( $task->getIsRecurring() ) ); ?>>
                         این وظیفه تکرار شونده است
                     </label>
-                    <select name="recurrence_pattern" class="persian-oa-select" style="margin-top:10px;">
+                    <select id="persian-oa-recurring-pattern" name="recurrence_pattern" class="persian-oa-select" style="margin-top:10px;<?php echo empty( $task->getIsRecurring() ) ? 'display:none;' : ''; ?>">
                         <option value="daily" <?php selected( $task->getRecurrencePattern(), 'daily' ); ?>>روزانه</option>
                         <option value="weekly" <?php selected( $task->getRecurrencePattern(), 'weekly' ); ?>>هفتگی</option>
                         <option value="monthly" <?php selected( $task->getRecurrencePattern(), 'monthly' ); ?>>ماهانه</option>

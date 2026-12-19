@@ -98,7 +98,31 @@ class TaskRepository implements TaskRepositoryInterface {
         $sql .= " ORDER BY created_at DESC";
 
         $results = $wpdb->get_results( $sql, ARRAY_A );
-        return array_map( [ Task::class, 'fromArray' ], $results );
+        return array_map( [ Task::class, 'fromArray' ], $results ?: [] );
+    }
+
+    /**
+     * Count tasks assigned to a user grouped by status.
+     *
+     * @param int $userId
+     * @return array<string, int>
+     */
+    public function countStatusByAssignee( $userId ) {
+        global $wpdb;
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT status, COUNT(*) AS cnt FROM {$this->table} WHERE assigned_to = %d GROUP BY status",
+                (int) $userId
+            ),
+            ARRAY_A
+        );
+        $counts = [];
+        if ( is_array( $rows ) ) {
+            foreach ( $rows as $row ) {
+                $counts[ (string) ( $row['status'] ?? '' ) ] = (int) ( $row['cnt'] ?? 0 );
+            }
+        }
+        return $counts;
     }
 
     public function findByCreator($userId, $status = null) {
@@ -113,7 +137,7 @@ class TaskRepository implements TaskRepositoryInterface {
         $sql .= " ORDER BY created_at DESC";
 
         $results = $wpdb->get_results( $sql, ARRAY_A );
-        return array_map( [ Task::class, 'fromArray' ], $results );
+        return array_map( [ Task::class, 'fromArray' ], $results ?: [] );
     }
 
     /**
@@ -165,7 +189,7 @@ class TaskRepository implements TaskRepositoryInterface {
         global $wpdb;
         // Table from prefix. phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
         $results = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}persian_oa_tasks ORDER BY created_at DESC LIMIT %d OFFSET %d", $limit, $offset), ARRAY_A);
-        return array_map([Task::class, 'fromArray'], $results);
+        return array_map([Task::class, 'fromArray'], $results ?: []);
     }
 
     public function findBetween($userId, $start, $end) {
@@ -182,7 +206,7 @@ class TaskRepository implements TaskRepositoryInterface {
         global $wpdb;
         // Table from prefix. phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
         $results = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}persian_oa_tasks WHERE parent_id = %d ORDER BY created_at ASC", $parentId), ARRAY_A);
-        return array_map([Task::class, 'fromArray'], $results);
+        return array_map([Task::class, 'fromArray'], $results ?: []);
     }
 
     public function addComment($taskId, $userId, $comment, $attachment = null) {

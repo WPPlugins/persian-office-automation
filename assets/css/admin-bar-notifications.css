@@ -83,12 +83,14 @@
 #wpadminbar #wp-admin-bar-persian-oa-notifications .ab-submenu {
     min-width: 320px !important;
     max-width: 380px;
+    max-height: min(70vh, 480px);
     padding: 0 !important;
     background: var(--persian-oa-ab-bg) !important;
     border-radius: var(--persian-oa-ab-radius) !important;
     box-shadow: var(--persian-oa-ab-shadow) !important;
     border: 1px solid var(--persian-oa-ab-border) !important;
-    overflow: hidden;
+    overflow-y: auto;
+    overflow-x: hidden;
     font-family: var(--persian-oa-ab-font) !important;
     direction: rtl;
 }
@@ -104,8 +106,10 @@
 
 /* ========== Empty state ========== */
 #wpadminbar #wp-admin-bar-persian-oa-notifications .persian-oa-ab-empty .ab-item {
+    display: block !important;
+    height: auto !important;
     padding: 20px 16px !important;
-    text-align: center;
+    text-align: center !important;
     cursor: default !important;
 }
 
@@ -118,6 +122,7 @@
 /* ========== Notification items ========== */
 #wpadminbar #wp-admin-bar-persian-oa-notifications .persian-oa-ab-notification-item .ab-item {
     display: block !important;
+    height: auto !important;
     padding: 12px 16px !important;
     white-space: normal !important;
     line-height: 1.4;

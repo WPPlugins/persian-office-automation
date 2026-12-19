@@ -29,32 +29,32 @@ class OrgChartController {
 		if ( ! current_user_can( 'persian_oa_manage_settings' ) ) {
 			wp_die( 'شما مجوز تغییر چارت را ندارید.' );
 		}
-
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Values sanitized per field below.
-		$nodes = isset( $_POST['nodes'] ) ? wp_unslash( $_POST['nodes'] ) : [];
-		if ( is_array( $nodes ) ) {
-			foreach ( $nodes as $user_id => $row ) {
-				if ( ! is_array( $row ) ) {
-					continue;
-				}
-				OrgChartService::saveNode(
-					(int) $user_id,
-					isset( $row['manager_id'] ) ? (int) $row['manager_id'] : 0,
-					isset( $row['department'] ) ? sanitize_text_field( (string) $row['department'] ) : '',
-					isset( $row['title'] ) ? sanitize_text_field( (string) $row['title'] ) : ''
-				);
-			}
+		if ( ! BusinessProcessHelper::isEnabled() ) {
+			wp_die( 'مدیریت فرآیندهای کسب و کار غیرفعال است. از تنظیمات → فرآیندهای کسب و کار آن را فعال کنید.' );
 		}
+
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Values sanitized per field inside OrgChartService::saveNodesBatch.
+		$nodes        = isset( $_POST['nodes'] ) ? wp_unslash( $_POST['nodes'] ) : [];
+		$cyclic_users = is_array( $nodes ) ? OrgChartService::saveNodesBatch( $nodes ) : [];
 
 		$department_text = isset( $_POST['departments_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['departments_text'] ) ) : '';
 		OrgChartService::saveDepartments( preg_split( '/\r\n|\r|\n/', $department_text ) ?: [] );
 
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Values sanitized inside OrgChartService::saveVacancies.
 		$vacancies = isset( $_POST['vacancies'] ) ? wp_unslash( $_POST['vacancies'] ) : [];
 		if ( is_array( $vacancies ) ) {
 			OrgChartService::saveVacancies( $vacancies );
 		}
 
-		wp_safe_redirect( add_query_arg( [ 'page' => 'persian-oa-org-chart', 'message' => 'saved' ], admin_url( 'admin.php' ) ) );
+		$redirect_args = [
+			'page'    => 'persian-oa-org-chart',
+			'message' => 'saved',
+		];
+		if ( ! empty( $cyclic_users ) ) {
+			$redirect_args['cycle_warning'] = '1';
+		}
+
+		wp_safe_redirect( add_query_arg( $redirect_args, admin_url( 'admin.php' ) ) );
 		exit;
 	}
 }

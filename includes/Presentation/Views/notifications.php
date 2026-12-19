@@ -93,8 +93,13 @@ use PersianOfficeAutomation\Common\UIHelper;
 	</div>
 	<script>
 	document.getElementById('persian-oa-desktop-notify') && document.getElementById('persian-oa-desktop-notify').addEventListener('change', function () {
-		if (this.checked && window.Notification && Notification.permission === 'default') {
+		if (!this.checked || !window.Notification) {
+			return;
+		}
+		if (Notification.permission === 'default') {
 			Notification.requestPermission();
+		} else if (Notification.permission === 'denied') {
+			alert('مجوز اعلان مرورگر قبلاً مسدود شده است. لطفاً از تنظیمات مرورگر (آیکون قفل کنار آدرس) اعلان را برای این سایت فعال کنید.');
 		}
 	});
 	</script>
@@ -107,14 +112,14 @@ use PersianOfficeAutomation\Common\UIHelper;
 				<thead><tr><th>نوع</th><th>عنوان</th><th>متن</th><th>زمان</th><th></th></tr></thead>
 				<tbody>
 					<?php foreach ( $notifications as $n ) : ?>
-						<tr style="<?php echo $n->is_read ? '' : 'background:#f0fdf4;font-weight:600;'; ?>">
+						<tr class="<?php echo $n->is_read ? '' : 'persian-oa-notification-unread'; ?>">
 							<td><span class="persian-oa-badge persian-oa-badge-primary"><?php echo esc_html( NotificationService::typeLabel( (string) $n->type ) ); ?></span></td>
 							<td><?php echo esc_html( $n->title ); ?></td>
 							<td><?php echo esc_html( wp_trim_words( wp_strip_all_tags( (string) $n->message ), 18 ) ); ?></td>
 							<td style="white-space:nowrap;"><?php echo esc_html( JalaliDate::timeAgo( $n->created_at ) ); ?></td>
 							<td style="white-space:nowrap;">
 								<a class="persian-oa-btn persian-oa-btn-outline" style="padding:4px 10px;font-size:12px;" href="<?php echo esc_url( NotificationService::openUrl( (int) $n->id ) ); ?>">مشاهده</a>
-								<a style="color:#dc2626;font-size:12px;margin-right:8px;" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=persian_oa_delete_notification&id=' . (int) $n->id ), 'persian_oa_delete_notification_' . (int) $n->id ) ); ?>">حذف</a>
+								<a style="color:#dc2626;font-size:12px;margin-right:8px;" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=persian_oa_delete_notification&id=' . (int) $n->id ), 'persian_oa_delete_notification_' . (int) $n->id ) ); ?>" onclick="return confirm('آیا از حذف این اعلان اطمینان دارید؟');">حذف</a>
 							</td>
 						</tr>
 					<?php endforeach; ?>

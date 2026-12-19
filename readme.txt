@@ -4,7 +4,7 @@ Tags: automation, office, correspondence, dabirkhane, letter-management
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.5.4
+Stable tag: 3.5.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -41,6 +41,15 @@ Office automation for WordPress: mailroom, letters, cartable, letterheads, daily
 * **اعلان‌ها:** صفحهٔ اعلان‌ها، نشان زنده در منو و نوار مدیریت، علامت‌گذاری خوانده‌شده، ترجیح ایمیل هر کاربر و یادآوری مهلت.
 * **آمادهٔ چندزبانگی:** بستهٔ ترجمه و Text Domain استاندارد برای توسعهٔ آینده.
 * **حفاظت از فایل‌های آپلودشده:** پیوست نامه‌ها، فایل وظایف، لوگو و آیکون در پوشهٔ خصوصی ذخیره می‌شوند و فقط کاربر لاگین‌شده با مجوز مجاز می‌تواند آن‌ها را دانلود کند.
+
+**امکانات نسخه ۳.۵.۵**
+
+* **بهبود چارت سازمانی:** اعتبارسنجی یکپارچهٔ گراف مدیران هنگام ذخیره (رفع خطای حلقه در جابه‌جایی همزمان جایگاه کاربران)، نمایش هشدار حلقه و بررسی فعال بودن ماژول فرآیندها در ذخیره و فرانت‌اند.
+* **تقویت سطوح دسترسی و امنیت:** الزام قابلیت پایهٔ دسترسی دبیرخانه در کنترل دسترسی نامه‌ها، وظایف، درخواست‌ها و فایل‌های محافظت‌شده (قطع دسترسی کاربران تنزل‌نقش‌یافته)، تفکیک مجوز ایجاد و مشاهده در شورت‌کد فرانت‌اند، هماهنگ‌سازی گزارش‌ها و لیست همهٔ درخواست‌ها، و حفظ نقش‌های دوم کاربران چندنقشه.
+* **مکاتبات و پیش‌نویس:** جلوگیری از ثبت نامه بدون دبیرخانهٔ فعال، ذخیرهٔ پیش‌نویس بدون اعتبارسنجی سخت، ارسال پیش‌نویس با زمان ثبت صحیح و اعلان مناسب، پاسخ داخلی به نامهٔ مرجع، الزام متن پاسخ ارجاع، جلوگیری از بایگانی نامهٔ صادره پیش از تأیید، و واترمارک پیش‌نویس/باطل در چاپ.
+* **کارتابل، اعلان و رابط کاربری:** نمایش صحیح ستاره و فیلترهای بیشتر در صندوق ورودی، به‌روزرسانی زندهٔ اعلان نوار مدیر، نظرات سلسله‌مراتبی نامه، و برچسب فارسی تاریخچهٔ تغییرات.
+* **جلسات و وظایف:** جستجو و فیلتر وضعیت جلسات، مشاهدهٔ همهٔ جلسات برای مدیر جلسات، مسدودسازی تکمیل وظیفه تا پایان وابستگی‌ها، اعلان تکمیل به واگذارکننده، و حذف آیتم چک‌لیست.
+* **داشبورد و گزارش:** روند ماه‌به‌ماه فقط برای نقش‌های گزارش‌دهنده، نمودار نامهٔ داخلی در داشبورد وردپرس، و حذف نامه‌های باطل از آمار.
 
 **امکانات نسخه ۳.۵.۴**
 
@@ -104,6 +113,15 @@ Office automation for WordPress: mailroom, letters, cartable, letterheads, daily
 * **Notifications:** A notifications page, a live menu badge, mark-as-read, a per-user e-mail preference and deadline reminders.
 * **Translation-ready:** Text domain and languages folder for i18n.
 * **Protected uploads:** Letter attachments, task files, letterhead logos and title icons are stored privately and downloaded only by logged-in users with permission.
+
+**Added in version 3.5.5**
+
+* **Org chart improvements:** Atomic batch cycle validation when saving manager relationships (allowing hierarchy swaps in one save), cycle warning notices, and business-process module checks on save and frontend views.
+* **Access control & security hardening:** Required base office capabilities in letter, task, workflow, and protected file access checks; separated create vs view permissions on the frontend shortcode; aligned reports and all-requests list capabilities; preserved secondary roles for multi-role users.
+* **Correspondence and drafts:** Block letter registration without an active secretariat; save drafts without strict field validation; send drafts with the correct registration time and notifications; mark referenced internal letters as replied; require referral response text; block archiving outgoing letters before approval; add draft/cancelled watermarks on print.
+* **Cartable, notifications and UI:** Correct starred state and extra inbox filters; live admin-bar notification refresh; threaded letter comments; Persian labels on the letter audit log.
+* **Meetings and tasks:** Meeting list search and status filters; meeting managers can see all meetings; block task completion until dependencies finish; notify the assigner when a task is completed; allow deleting checklist items.
+* **Dashboard and reports:** Month-over-month trends only for report-capable roles; internal letters on the WordPress dashboard chart; cancelled letters excluded from statistics.
 
 **Added in version 3.5.4**
 
@@ -188,6 +206,30 @@ No. Since 3.0.19, plugin uploads are stored in a private folder (`wp-content/upl
 2. **ثبت نامه / Letter registration:** رابط کاربری برای ثبت نامه وارده یا صادره با فیلدهای استاندارد دبیرخانه / Standard mailroom fields for incoming or outgoing letters.
 
 == Changelog ==
+
+= 3.5.5 =
+* Fixed org chart batch save so swapping managers in one save no longer falsely triggers a cycle; added cycle warning notice and business-process enabled checks on save and frontend shortcode.
+* رفع باگ ذخیرهٔ همزمان چارت سازمانی هنگام جابه‌جایی مدیران، افزودن هشدار حلقه و کنترل فعال بودن ماژول فرآیندها در ذخیره و شورت‌کد فرانت‌اند.
+* Hardened letter, task, workflow, and protected file access services to require base office capabilities (`persian_oa_access` / `persian_oa_access_tasks`) so demoted users lose access immediately.
+* تقویت کنترل دسترسی نامه‌ها، وظایف، درخواست‌ها و فایل‌های محافظت‌شده با الزام قابلیت پایهٔ دبیرخانه برای قطع فوری دسترسی کاربران تنزل‌نقش‌یافته.
+* Separated frontend shortcode create vs view permissions, added secretariats management on the shortcode, aligned reports and all-requests capabilities, and preserved non-plugin roles for multi-role users.
+* تفکیک مجوز ایجاد و مشاهده در شورت‌کد فرانت‌اند، افزودن مدیریت دبیرخانه‌ها، هماهنگ‌سازی گزارش‌ها و لیست همهٔ درخواست‌ها، و حفظ نقش‌های دوم کاربران چندنقشه.
+* Blocked letter registration without an active secretariat; drafts can be saved without strict validation; sending a draft sets the registration time and sends the right notifications.
+* جلوگیری از ثبت نامه بدون دبیرخانهٔ فعال؛ ذخیرهٔ پیش‌نویس بدون اعتبارسنجی سخت؛ ارسال پیش‌نویس با زمان ثبت صحیح و اعلان مناسب.
+* Internal replies mark the referenced letter as replied; referral responses require text and only work while pending; outgoing letters cannot be archived before approval; signatures appear only after approval.
+* پاسخ داخلی نامهٔ مرجع را پاسخ‌داده‌شده می‌کند؛ پاسخ ارجاع متن اجباری دارد و فقط در حالت در انتظار ثبت می‌شود؛ نامهٔ صادره پیش از تأیید بایگانی نمی‌شود و امضا پس از تأیید نمایش داده می‌شود.
+* Print/export adds draft and cancelled watermarks; letter lists show the letter date; search includes description and content; numbering settings stay in sync with the default secretariat.
+* واترمارک پیش‌نویس و باطل در چاپ و خروجی؛ نمایش تاریخ نامه در فهرست‌ها؛ جستجو در شرح و متن؛ همگام‌سازی قالب شماره‌گذاری با دبیرخانهٔ پیش‌فرض.
+* Cartable inbox shows stars correctly, adds status filters, and polls unread counts with a nonce. Admin-bar notifications refresh live and mark-all-read works over AJAX.
+* صندوق ورودی ستاره را درست نشان می‌دهد، فیلتر وضعیت بیشتری دارد و تعداد خوانده‌نشده را با nonce به‌روز می‌کند. اعلان نوار مدیر زنده به‌روز می‌شود و خواندن همه از طریق AJAX انجام می‌شود.
+* Meeting lists support search and status filters; meeting managers can view all meetings; default times use the site timezone.
+* فهرست جلسات جستجو و فیلتر وضعیت دارد؛ مدیر جلسات همهٔ جلسات را می‌بیند؛ زمان پیش‌فرض با منطقهٔ زمانی سایت تنظیم می‌شود.
+* Tasks cannot be completed or sent to review until dependencies finish; assigners are notified on completion; checklist items can be removed; status changes roll back if the request fails.
+* تکمیل یا ارسال وظیفه به بازبینی تا پایان وابستگی‌ها ممکن نیست؛ واگذارکننده هنگام تکمیل اعلان می‌گیرد؛ آیتم چک‌لیست قابل حذف است و تغییر وضعیت در صورت خطا برمی‌گردد.
+* Dashboard month-over-month trends are limited to report-capable roles; the WordPress dashboard chart includes internal letters; reports ignore cancelled letters.
+* روند ماه‌به‌ماه داشبورد فقط برای نقش‌های گزارش‌دهنده نمایش داده می‌شود؛ نمودار داشبورد وردپرس نامهٔ داخلی را هم نشان می‌دهد؛ گزارش‌ها نامه‌های باطل را حساب نمی‌کنند.
+* Letter comments are threaded with a reply banner, and the audit log uses Persian action labels.
+* نظرات نامه به‌صورت سلسله‌مراتبی با نوار پاسخ نمایش داده می‌شوند و تاریخچهٔ تغییرات برچسب فارسی دارد.
 
 = 3.5.4 =
 * Full compatibility with WordPress 7.2 (`Tested up to: 7.2`) and PHP 8.6 (replaced PHP 8.5+ deprecated `__wakeup()` with `__unserialize()`, hardened nullable string/date/array handling, and moved admin capability checks to `admin_init`).
@@ -305,6 +347,10 @@ No. Since 3.0.19, plugin uploads are stored in a private folder (`wp-content/upl
 *   Fixed Jalali date picker issues.
 
 == Upgrade Notice ==
+
+= 3.5.5 =
+Security hardening, org chart fixes, draft/referral corrections, live notifications, and meeting/task improvements. Back up before updating.
+تقویت امنیت، رفع چارت سازمانی، اصلاح پیش‌نویس و ارجاع، اعلان زنده و بهبود جلسات و وظایف. پیش از به‌روزرسانی پشتیبان بگیرید.
 
 = 3.5.4 =
 WordPress 7.2 and PHP 8.6 compatibility, multi-secretariat management, and letters CSV export. Back up the site before updating on production.

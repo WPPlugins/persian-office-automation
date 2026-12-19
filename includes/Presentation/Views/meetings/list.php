@@ -67,6 +67,28 @@ $listMessages = [
         </div>
     <?php endif; ?>
 
+    <!-- Filters -->
+    <div class="persian-oa-card" style="margin-bottom: 20px;">
+        <form method="get" action="" style="padding: 16px 20px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
+            <input type="hidden" name="page" value="persian-oa-meetings">
+            <input type="text" name="s" class="persian-oa-input" style="flex: 1; min-width: 200px;" placeholder="🔍 جستجو در عنوان، مکان یا توضیحات..." value="<?php echo esc_attr( $filters['search'] ?? '' ); ?>">
+            <select name="status" class="persian-oa-select" style="width: 160px;">
+                <option value="">همه وضعیت‌ها</option>
+                <option value="scheduled" <?php selected( $filters['status'] ?? '', 'scheduled' ); ?>>برنامه‌ریزی شده</option>
+                <option value="held" <?php selected( $filters['status'] ?? '', 'held' ); ?>>برگزار شده</option>
+                <option value="cancelled" <?php selected( $filters['status'] ?? '', 'cancelled' ); ?>>لغو شده</option>
+            </select>
+            <?php if ( ! empty( $can_manage_all ) ) : ?>
+            <select name="scope" class="persian-oa-select" style="width: 150px;">
+                <option value="mine" <?php selected( $scope ?? 'mine', 'mine' ); ?>>جلسات من</option>
+                <option value="all" <?php selected( $scope ?? 'mine', 'all' ); ?>>همه جلسات</option>
+            </select>
+            <?php endif; ?>
+            <button type="submit" class="persian-oa-btn persian-oa-btn-primary">فیلتر</button>
+            <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-meetings' ) ); ?>" class="persian-oa-btn persian-oa-btn-outline">پاک کردن</a>
+        </form>
+    </div>
+
     <?php if (!empty($meetings)) { ?>
         <div style="display: grid; gap: 20px;">
             <?php
@@ -88,7 +110,8 @@ $listMessages = [
                 ];
                 foreach ($meetings as $meeting) {
                     $meetingParticipants = $participantsByMeeting[$meeting->getId()] ?? [];
-                    $cardColor = $meeting->getColor() ?: '#3b82f6';
+                    $rawColor = (string) ( $meeting->getColor() ?: '#3b82f6' );
+                    $cardColor = preg_match( '/^#[0-9a-fA-F]{6}$/', $rawColor ) ? $rawColor : '#3b82f6';
             ?>
                 <div class="persian-oa-card" style="border-right: 4px solid <?php echo esc_attr( $cardColor ); ?>;">
                     <div style="padding: 24px; display: flex; align-items: flex-start; gap: 24px;">
@@ -153,7 +176,7 @@ $listMessages = [
                             <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-meetings&action=view&id=' . $meeting->getId() ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="font-size: 13px; text-align: center;">
                                 👁️ مشاهده
                             </a>
-                            <?php if ( (int) $meeting->getOrganizerId() === get_current_user_id() || current_user_can( 'persian_oa_manage_meetings' ) ) : ?>
+                            <?php if ( (int) $meeting->getOrganizerId() === get_current_user_id() || current_user_can( 'persian_oa_manage_meetings' ) || current_user_can( 'manage_options' ) ) : ?>
                             <a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=persian-oa-meetings&action=edit&id=' . $meeting->getId() ), 'persian_oa_meeting_edit' ) ); ?>" class="persian-oa-btn persian-oa-btn-outline" style="font-size: 13px; text-align: center;">
                                 ✏️ ویرایش
                             </a>
@@ -172,11 +195,16 @@ $listMessages = [
                 <?php
                 $baseUrl = admin_url( 'admin.php' );
                 $queryArgs = [
-					'page'                  => 'persian-oa-meetings',
-					'persian_oa_list_nonce' => wp_create_nonce( 'persian_oa_meetings_list' ),
+					'page' => 'persian-oa-meetings',
 				];
-                if ( $listMessage ) {
-                    $queryArgs['message'] = $listMessage;
+                if ( ! empty( $filters['search'] ) ) {
+                    $queryArgs['s'] = $filters['search'];
+                }
+                if ( ! empty( $filters['status'] ) ) {
+                    $queryArgs['status'] = $filters['status'];
+                }
+                if ( ! empty( $scope ) && $scope === 'all' ) {
+                    $queryArgs['scope'] = 'all';
                 }
                 ?>
                 <?php if ( $currentPage > 1 ) : ?>

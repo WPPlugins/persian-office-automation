@@ -1767,6 +1767,14 @@ body.persian-oa-theme-dark .persian-oa-textarea {
     color: #e2e8f0;
     border-color: #334155;
 }
+.persian-oa-notification-unread {
+    background: #f0fdf4;
+    font-weight: 600;
+}
+body.persian-oa-theme-dark .persian-oa-notification-unread {
+    background: rgba(34, 197, 94, 0.14);
+    color: #f8fafc;
+}
 body.persian-oa-theme-dark .persian-oa-paper {
     --persian-oa-gray-50: #f8fafc;
     --persian-oa-gray-100: #f1f5f9;
@@ -2078,3 +2086,40 @@ body.persian-oa-theme-dark .persian-oa-paper {
     gap: 2px;
 }
 .persian-oa-org-card small { color: #64748b; }
+
+/* ==================== Alerts ==================== */
+.persian-oa-alert {
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 1.6;
+    border: 1px solid transparent;
+}
+.persian-oa-alert-success {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+    color: #166534;
+}
+.persian-oa-alert-info {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #1e40af;
+}
+.persian-oa-alert-danger {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #991b1b;
+}
+
+@media print {
+    .persian-oa-card,
+    .persian-oa-stat-card {
+        opacity: 1 !important;
+        transform: none !important;
+    }
+    .persian-oa-no-print,
+    .persian-oa-pagination,
+    .persian-oa-header-actions {
+        display: none !important;
+    }
+}

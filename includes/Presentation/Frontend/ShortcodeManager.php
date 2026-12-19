@@ -26,6 +26,7 @@ use PersianOfficeAutomation\Presentation\Controllers\ReportController;
 use PersianOfficeAutomation\Presentation\Controllers\LetterheadController;
 use PersianOfficeAutomation\Presentation\Controllers\RequestController;
 use PersianOfficeAutomation\Presentation\Controllers\OrgChartController;
+use PersianOfficeAutomation\Presentation\Controllers\SecretariatController;
 
 class ShortcodeManager {
     private $cartableController;
@@ -42,6 +43,7 @@ class ShortcodeManager {
     private $letterheadController;
     private $requestController;
     private $orgChartController;
+    private $secretariatController;
 
     public function __construct() {
         $this->cartableController = new CartableController();
@@ -58,6 +60,7 @@ class ShortcodeManager {
         $this->letterheadController = new LetterheadController();
         $this->requestController = new RequestController();
         $this->orgChartController = new OrgChartController();
+        $this->secretariatController = new SecretariatController();
 
         add_shortcode( PERSIAN_OA_SHORTCODE_TAG, [ $this, 'renderShortcode' ] );
         add_shortcode( PERSIAN_OA_SHORTCODE_LEGACY, [ $this, 'renderShortcode' ] );
@@ -201,33 +204,39 @@ class ShortcodeManager {
         switch ($view) {
             case 'persian-oa-incoming':
             case 'persian-oa-incoming-letters':
-                // Check permissions logic copied from AdminMenu (persian_oa_view_letter from RoleService)
-                if (!current_user_can('persian_oa_view_letter') && !current_user_can('manage_options')) {
-                     echo '<div class="persian-oa-alert persian-oa-alert-danger">شما مجوز دسترسی به این بخش را ندارید.</div>';
-                } else {
-                    $action = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : '';
-                    $get_id = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
-                    if ( ( $action === 'new' ) || $view === 'persian-oa-incoming' ) {
-                        $this->incomingController->renderForm();
-                    } elseif ( ( $action === 'edit' || $action === 'view' ) && $get_id ) {
-                        $this->incomingController->renderForm();
+                $action = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : '';
+                $get_id = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
+                if ( ( $action === 'new' ) || $view === 'persian-oa-incoming' ) {
+                    if ( ! current_user_can( 'persian_oa_create_letter' ) && ! current_user_can( 'manage_options' ) ) {
+                        echo '<div class="persian-oa-alert persian-oa-alert-danger">شما مجوز ایجاد نامه ندارید.</div>';
                     } else {
-                        $this->incomingController->renderList();
+                        $this->incomingController->renderForm();
                     }
+                } elseif ( ( $action === 'edit' || $action === 'view' ) && $get_id ) {
+                    // Per-letter access (including referrals) is enforced inside IncomingLetterController::renderForm().
+                    $this->incomingController->renderForm();
+                } elseif ( ! current_user_can( 'persian_oa_view_letter' ) && ! current_user_can( 'manage_options' ) ) {
+                    echo '<div class="persian-oa-alert persian-oa-alert-danger">شما مجوز دسترسی به این بخش را ندارید.</div>';
+                } else {
+                    $this->incomingController->renderList();
                 }
                 break;
 
             case 'persian-oa-outgoing':
-                if ( ! current_user_can( 'persian_oa_view_letter' ) ) {
+                $action = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : '';
+                $get_id = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
+                if ( $action === 'new' ) {
+                    if ( ! current_user_can( 'persian_oa_create_letter' ) && ! current_user_can( 'manage_options' ) ) {
+                        echo '<div class="persian-oa-alert persian-oa-alert-danger">شما مجوز ایجاد نامه ندارید.</div>';
+                    } else {
+                        $this->outgoingController->renderForm();
+                    }
+                } elseif ( ( $action === 'view' || $action === 'edit' ) && $get_id ) {
+                    $this->outgoingController->renderForm();
+                } elseif ( ! current_user_can( 'persian_oa_view_letter' ) && ! current_user_can( 'manage_options' ) ) {
                     echo '<div class="persian-oa-alert persian-oa-alert-danger">شما مجوز دسترسی به این بخش را ندارید.</div>';
                 } else {
-                    $action = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : '';
-                    $get_id = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
-                    if ( $action === 'new' || ( ( $action === 'view' || $action === 'edit' ) && $get_id ) ) {
-                        $this->outgoingController->renderForm();
-                    } else {
-                        $this->outgoingController->renderList();
-                    }
+                    $this->outgoingController->renderList();
                 }
                 break;
                 
@@ -293,6 +302,14 @@ class ShortcodeManager {
                 }
                 break;
 
+            case 'persian-oa-secretariats':
+                if ( ! current_user_can( 'persian_oa_manage_settings' ) ) {
+                    echo '<div class="persian-oa-alert persian-oa-alert-danger">دسترسی محدود شده است.</div>';
+                } else {
+                    $this->secretariatController->render();
+                }
+                break;
+
             case 'persian-oa-letterheads':
                 if ( ! current_user_can( 'persian_oa_manage_settings' ) ) {
                     echo '<div class="persian-oa-alert persian-oa-alert-danger">دسترسی محدود شده است.</div>';
@@ -310,7 +327,7 @@ class ShortcodeManager {
                 break;
 
             case 'persian-oa-org-chart':
-                if ( ! current_user_can( 'persian_oa_manage_settings' ) ) {
+                if ( ! BusinessProcessHelper::isEnabled() || ! current_user_can( 'persian_oa_manage_settings' ) ) {
                     echo '<div class="persian-oa-alert persian-oa-alert-danger">دسترسی محدود شده است.</div>';
                 } else {
                     $this->orgChartController->render();
@@ -393,6 +410,7 @@ class ShortcodeManager {
             $menu_items['persian-oa-reports'] = ['title' => 'گزارش', 'icon' => '📈'];
         }
         if ( current_user_can( 'persian_oa_manage_settings' ) ) {
+            $menu_items['persian-oa-secretariats'] = ['title' => 'دبیرخانه‌ها', 'icon' => '🏢'];
             $menu_items['persian-oa-letterheads'] = ['title' => 'سربرگ', 'icon' => '🖋️'];
             $menu_items['persian-oa-settings'] = ['title' => 'تنظیمات', 'icon' => '⚙️'];
             if ( BusinessProcessHelper::isEnabled() ) {

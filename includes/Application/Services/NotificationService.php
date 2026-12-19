@@ -10,6 +10,7 @@
 
 namespace PersianOfficeAutomation\Application\Services;
 
+use PersianOfficeAutomation\Common\JalaliDate;
 use PersianOfficeAutomation\Common\SettingsHelper;
 use PersianOfficeAutomation\Domain\Entity\Notification;
 
@@ -161,7 +162,8 @@ class NotificationService {
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table from prefix.
         $deleted = $wpdb->query(
             $wpdb->prepare(
-                "DELETE FROM $table WHERE is_read = 1 AND read_at < DATE_SUB(NOW(), INTERVAL %d DAY)",
+                "DELETE FROM $table WHERE is_read = 1 AND read_at < DATE_SUB(%s, INTERVAL %d DAY)",
+                current_time( 'mysql' ),
                 $days
             )
         );
@@ -223,7 +225,8 @@ class NotificationService {
         if ( ! $settings || empty( $settings->notification_sms ) ) {
             return;
         }
-        $phone = preg_replace( '/\D+/', '', (string) get_user_meta( (int) $userId, 'persian_oa_mobile', true ) );
+        $raw_phone = JalaliDate::toEnglishNumbers( (string) get_user_meta( (int) $userId, 'persian_oa_mobile', true ) );
+        $phone     = preg_replace( '/\D+/', '', $raw_phone );
         if ( ! is_string( $phone ) || strlen( $phone ) < 10 ) {
             return;
         }
@@ -365,7 +368,8 @@ class NotificationService {
             $row['user_id'] = $userId;
             $wpdb->insert( $table, $row );
         }
-        $mobile = preg_replace( '/\D+/', '', (string) ( $prefs['mobile'] ?? '' ) );
+        $raw_mobile = JalaliDate::toEnglishNumbers( (string) ( $prefs['mobile'] ?? '' ) );
+        $mobile     = preg_replace( '/\D+/', '', $raw_mobile );
         update_user_meta( $userId, 'persian_oa_mobile', is_string( $mobile ) ? $mobile : '' );
         unset( self::$userSettingsCache[ (int) $userId ] );
     }

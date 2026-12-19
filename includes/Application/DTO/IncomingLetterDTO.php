@@ -126,7 +126,7 @@ class IncomingLetterDTO {
             $errors['priority'] = 'اولویت نامعتبر است.';
         }
         
-        if (!in_array($this->status, ['draft', 'pending', 'approved', 'rejected', 'archived', 'cancelled'], true)) {
+        if (!in_array($this->status, ['draft', 'pending', 'approved', 'rejected', 'archived'], true)) {
             $errors['status'] = 'وضعیت نامعتبر است.';
         }
         

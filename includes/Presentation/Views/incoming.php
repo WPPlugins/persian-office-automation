@@ -176,12 +176,14 @@ if ( isset( $incoming_flash[ $incoming_message ] ) ) {
                 ];
                 $priorityIcons = [
                     'low' => '🟢',
+                    'normal' => '🟡',
                     'medium' => '🟡',
                     'high' => '🟠',
                     'urgent' => '🔴'
                 ];
                 $priorityLabels = [
                     'low' => 'کم',
+                    'normal' => 'عادی',
                     'medium' => 'متوسط',
                     'high' => 'زیاد',
                     'urgent' => 'فوری'
@@ -218,7 +220,7 @@ if ( isset( $incoming_flash[ $incoming_message ] ) ) {
                                         <span>📋 <strong><?php echo esc_html($catLabel); ?></strong></span>
                                     <?php endif; ?>
                                     <span>👤 فرستنده: <strong><?php echo esc_html($letter->sender ?? 'نامشخص'); ?></strong></span>
-                                    <span>📅 تاریخ: <strong><?php echo esc_html(JalaliDate::format($letter->created_at, 'date')); ?></strong></span>
+                                    <span>📅 تاریخ: <strong><?php echo esc_html( JalaliDate::format( $letter->letter_date ?: $letter->created_at, 'date' ) ); ?></strong></span>
                                     <span>🕐 زمان: <strong><?php echo esc_html(JalaliDate::timeAgo($letter->created_at)); ?></strong></span>
                                 </div>
                             </div>

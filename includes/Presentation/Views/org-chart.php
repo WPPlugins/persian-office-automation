@@ -61,6 +61,12 @@ if ( ! function_exists( 'persian_oa_render_org_branch' ) ) {
 		</div>
 	<?php endif; ?>
 
+	<?php if ( ! empty( $_GET['cycle_warning'] ) ) : ?>
+		<div class="persian-oa-card" style="background:#fff3cd;border-right:4px solid #f59e0b;margin-bottom:16px;padding:16px;">
+			<strong>هشدار:</strong> برخی از رابطه‌های مدیر مستقیم به دلیل ایجاد حلقه (ارجاع چرخه‌ای) به حالت «بدون مدیر» بازنشانی شدند.
+		</div>
+	<?php endif; ?>
+
 	<div class="persian-oa-card" style="margin-bottom:20px;">
 		<div style="padding:24px;">
 			<h3 style="margin-top:0;">ویرایش ساختار</h3>

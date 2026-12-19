@@ -74,7 +74,14 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 - **تاریخ شمسی (جلالی):** پشتیبانی کامل از تاریخ جلالی در فرم‌ها و لیست‌ها.
 - **رابط کاربری:** داشبورد و منوی فارسی با طراحی واکنش‌گرا.
 
-### امکانات نسخه ۳.۴.۰
+### امکانات نسخه ۳.۵.۵
+
+- بهبود **چارت سازمانی**: اعتبارسنجی یکپارچهٔ گراف مدیران در ذخیرهٔ دسته‌ای (رفع خطای حلقه هنگام جابه‌جایی مدیران)، نمایش هشدار حلقه و کنترل فعال بودن ماژول فرآیندها.
+- تقویت **سطوح دسترسی و امنیت**: الزام قابلیت پایهٔ دبیرخانه در کنترل دسترسی نامه‌ها، وظایف، درخواست‌ها و فایل‌ها، تفکیک مجوز ایجاد و مشاهده در شورت‌کد فرانت‌اند، هماهنگ‌سازی گزارش‌ها و همهٔ درخواست‌ها، و حفظ نقش‌های دوم کاربران چندنقشه.
+- اصلاح **مکاتبات و پیش‌نویس**: جلوگیری از ثبت نامه بدون دبیرخانهٔ فعال، ذخیره و ارسال درست پیش‌نویس، پاسخ داخلی به نامهٔ مرجع، الزام متن پاسخ ارجاع، و واترمارک پیش‌نویس/باطل در چاپ.
+- بهبود **کارتابل، اعلان، جلسات و وظایف**: ستاره و فیلتر صندوق ورودی، اعلان زندهٔ نوار مدیر، جستجو و فیلتر جلسات، وابستگی وظایف، اعلان تکمیل، و حذف آیتم چک‌لیست.
+
+### امکانات نسخه ۳.۵.۴
 
 - سازگاری کامل با **وردپرس ۷.۲** و **PHP 8.6** (جایگزینی `__wakeup()` منسوخ‌شده در PHP 8.5+ با `__unserialize()`، ایمن‌سازی توابع رشته‌ای/تاریخ/آرایه و انتقال بررسی دسترسی مدیر به `admin_init`).
 - مدیریت **چند دبیرخانه** با کد اختصاصی، مدیران، اعضا، سربرگ و دنبالهٔ شماره‌گذاری سالانه مجزا.
@@ -122,6 +129,13 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 - **Notifications:** Notifications page, live badge, per-user e-mail preference and deadline reminders.
 - **Jalali date:** Full support for Persian (Jalali) dates in forms and lists.
 - **UI:** Persian dashboard and menu with a responsive layout.
+
+### Added in version 3.5.5
+
+- **Org chart improvements:** Atomic batch cycle validation on save (supporting hierarchy swaps in one save), cycle warning notices, and business-process module guards on save and frontend views.
+- **Access control & security hardening:** Enforced base office capabilities across letter, task, workflow, and protected file access; separated create vs view permissions on the frontend shortcode; aligned reports and all-requests capabilities; preserved secondary roles for multi-role users.
+- **Correspondence and drafts:** Blocked letter registration without an active secretariat; corrected draft save/send notifications; internal replies mark the source letter as replied; referral responses require text; print/export shows draft and cancelled watermarks.
+- **Cartable, notifications, meetings and tasks:** Correct inbox stars and extra filters; live admin-bar notifications; meeting search and status filters; task dependency checks, completion notices, and checklist item removal.
 
 ### Added in version 3.5.4
 
@@ -217,6 +231,14 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 ---
 
 ## Changelog
+
+### 3.5.5
+
+- Fixed org chart batch save cycle detection when swapping managers, added cycle warning notice, and enforced business-process module checks on save and frontend shortcode.
+- Enforced base office capabilities in letter, task, workflow, and protected file access checks so demoted users cannot retain access.
+- Separated frontend shortcode create vs view permissions, added secretariats management, aligned reports and all-requests capabilities, and preserved secondary roles for multi-role users.
+- Corrected draft save/send, internal reply tracking, referral responses, outgoing archive rules, print watermarks, inbox stars, live notifications, meeting filters, and task dependency/completion handling.
+- رفع باگ ذخیرهٔ همزمان چارت سازمانی، تقویت امنیت سطوح دسترسی، اصلاح پیش‌نویس و ارجاع، اعلان زنده، فیلتر جلسات، و کنترل وابستگی و تکمیل وظایف.
 
 ### 3.5.4
 

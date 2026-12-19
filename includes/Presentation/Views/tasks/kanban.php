@@ -38,7 +38,7 @@ if ( ! isset( $task_list_filter ) || ! isset( $task_filters[ $task_list_filter ]
                 </div>
                 
                 <div class="persian-oa-view-switcher-group">
-                    <a href="<?php echo esc_url( add_query_arg( [ 'view' => 'list' ], admin_url( 'admin.php?page=persian-oa-tasks' ) ) ); ?>" class="persian-oa-btn-icon" title="نمای لیست">
+                    <a href="<?php echo esc_url( add_query_arg( [ 'view' => 'list', 'filter' => isset( $_GET['filter'] ) ? sanitize_key( wp_unslash( $_GET['filter'] ) ) : 'my_tasks' ], admin_url( 'admin.php?page=persian-oa-tasks' ) ) ); ?>" class="persian-oa-btn-icon" title="نمای لیست">
                         <span class="dashicons dashicons-list-view"></span>
                     </a>
                     <a href="#" class="persian-oa-btn-icon active" title="نمای کانبان">
@@ -112,7 +112,7 @@ if ( ! isset( $task_list_filter ) || ! isset( $task_filters[ $task_list_filter ]
                                 <div class="persian-oa-card-footer">
                                     <div class="persian-oa-card-meta">
                                         <span class="dashicons dashicons-clock"></span>
-                                        <?php echo esc_html( $task->getDeadline() ? JalaliDate::format( $task->getDeadline(), 'j F' ) : 'بدون مهلت' ); ?>
+                                        <?php echo esc_html( $task->getDeadline() ? JalaliDate::toJalali( $task->getDeadline(), 'j F' ) : 'بدون مهلت' ); ?>
                                     </div>
                                     
                                     <div class="persian-oa-avatars">
@@ -133,11 +133,13 @@ if ( ! isset( $task_list_filter ) || ! isset( $task_filters[ $task_list_filter ]
                     </div>
                     
                     <!-- Quick Add Button -->
+                    <?php if ( current_user_can( 'persian_oa_create_tasks' ) ) : ?>
                     <div style="margin-top: 12px;">
                         <button class="persian-oa-btn-ghost" onclick="window.location.href='<?php echo esc_js( esc_url( add_query_arg( [ 'action' => 'new', 'status' => $key ], admin_url( 'admin.php?page=persian-oa-tasks' ) ) ) ); ?>'">
                             <span class="dashicons dashicons-plus"></span> افزودن سریع
                         </button>
                     </div>
+                    <?php endif; ?>
                 </div>
             <?php endforeach; ?>
         </div>

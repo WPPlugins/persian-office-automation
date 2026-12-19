@@ -209,14 +209,15 @@ $time_log_total = array_sum( array_map( static function ( $log ) {
                     <div class="persian-oa-checklist-wrapper">
                         <ul id="persian-oa-checklist-items" class="persian-oa-checklist-modern">
                             <?php foreach($checklistItems as $idx => $item): ?>
-                                <li class="persian-oa-checklist-row">
-                                    <label class="persian-oa-checkbox-container">
+                                <li class="persian-oa-checklist-row" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                                    <label class="persian-oa-checkbox-container" style="flex:1;margin:0;">
                                         <input type="checkbox" class="persian-oa-checklist-cb" data-idx="<?php echo esc_attr( (string) $idx ); ?>" <?php checked(!empty($item['checked'])); ?>>
                                         <span class="persian-oa-checkmark"></span>
                                         <span class="persian-oa-text <?php echo esc_attr( ! empty( $item['checked'] ) ? 'completed' : '' ); ?>">
                                             <?php echo esc_html($item['text']); ?>
                                         </span>
                                     </label>
+                                    <button type="button" class="persian-oa-checklist-delete" title="حذف مورد" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:16px;padding:2px 6px;">×</button>
                                 </li>
                             <?php endforeach; ?>
                         </ul>
@@ -479,7 +480,7 @@ $time_log_total = array_sum( array_map( static function ( $log ) {
                                         <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-tasks&action=view&id=' . (int) $dep['dependency_id'] ) ); ?>">
                                             <?php echo esc_html( $dep['dependency_title'] ?? '' ); ?>
                                         </a>
-                                        (<?php echo esc_html( $dep['dependency_status'] ?? '' ); ?>)
+                                        (<?php echo esc_html( $statusLabels[ $dep['dependency_status'] ?? '' ] ?? ( $dep['dependency_status'] ?? '' ) ); ?>)
                                     </li>
                                 <?php endforeach; ?>
                             </ul>
@@ -489,7 +490,7 @@ $time_log_total = array_sum( array_map( static function ( $log ) {
             </div>
             
             <!-- Manual Time Log Button -->
-            <button class="persian-oa-btn persian-oa-btn-secondary persian-oa-w-full" onclick="jQuery('#persian-oa-manual-time-modal').fadeIn()">
+            <button type="button" id="persian-oa-open-manual-time-btn" class="persian-oa-btn persian-oa-btn-secondary persian-oa-w-full">
                 <span class="dashicons dashicons-clock"></span> ثبت دستی زمان
             </button>
 

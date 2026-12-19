@@ -73,6 +73,67 @@ class OrgChartService {
 	}
 
 	/**
+	 * Save multiple org chart nodes atomically with respect to cycle detection,
+	 * so swapping two users' hierarchy in one save does not falsely trigger a cycle.
+	 *
+	 * @param array<int|string, array<string, mixed>> $rows Keyed by user ID.
+	 * @return int[] User IDs whose manager assignment was cleared due to a cycle.
+	 */
+	public static function saveNodesBatch( array $rows ): array {
+		$proposedManagers = [];
+		$cleanRows        = [];
+
+		foreach ( $rows as $userId => $row ) {
+			$uid = (int) $userId;
+			if ( $uid <= 0 || ! is_array( $row ) || ! get_userdata( $uid ) ) {
+				continue;
+			}
+			$managerId = isset( $row['manager_id'] ) ? (int) $row['manager_id'] : 0;
+			if ( $managerId > 0 && ( $managerId === $uid || ! UserDirectory::isOfficeUser( $managerId ) ) ) {
+				$managerId = 0;
+			}
+			$proposedManagers[ $uid ] = $managerId;
+			$cleanRows[ $uid ]        = [
+				'manager_id' => $managerId,
+				'department' => isset( $row['department'] ) ? sanitize_text_field( (string) $row['department'] ) : '',
+				'title'      => isset( $row['title'] ) ? sanitize_text_field( (string) $row['title'] ) : '',
+			];
+		}
+
+		// Break genuine cycles on the proposed graph (combining submitted values with existing DB values).
+		$cyclicUsers = [];
+		foreach ( $cleanRows as $uid => $data ) {
+			$managerId = $data['manager_id'];
+			if ( $managerId <= 0 ) {
+				continue;
+			}
+			$seen  = [ $uid => true ];
+			$walk  = $managerId;
+			$guard = 0;
+			while ( $walk > 0 && $guard++ < 50 ) {
+				if ( isset( $seen[ $walk ] ) ) {
+					$cleanRows[ $uid ]['manager_id'] = 0;
+					$proposedManagers[ $uid ]        = 0;
+					$cyclicUsers[]                   = $uid;
+					break;
+				}
+				$seen[ $walk ] = true;
+				$walk          = array_key_exists( $walk, $proposedManagers )
+					? $proposedManagers[ $walk ]
+					: self::getManagerId( $walk );
+			}
+		}
+
+		foreach ( $cleanRows as $uid => $data ) {
+			update_user_meta( $uid, self::META_MANAGER, $data['manager_id'] );
+			update_user_meta( $uid, self::META_DEPARTMENT, $data['department'] );
+			update_user_meta( $uid, self::META_JOB_TITLE, $data['title'] );
+		}
+
+		return $cyclicUsers;
+	}
+
+	/**
 	 * @return array<int, array<string, mixed>>
 	 */
 	public static function getNodes(): array {

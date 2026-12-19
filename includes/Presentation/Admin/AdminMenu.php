@@ -315,10 +315,11 @@ class AdminMenu {
                 if ( ! $user ) {
                     continue;
                 }
+                $target_roles = array_values( (array) $user->roles );
+                $other_roles  = array_diff( $target_roles, $allowed );
                 // Non-WP-admins cannot modify WordPress privileged/content roles (admin, editor, author, contributor, custom) or their own role.
                 if ( ! $is_wp_admin ) {
-                    $target_roles   = (array) $user->roles;
-                    $has_other_role = ! empty( array_diff( $target_roles, $allowed ) );
+                    $has_other_role = ! empty( $other_roles );
                     if ( $user_id === $current_user_id || user_can( $user, 'manage_options' ) || user_can( $user, 'edit_posts' ) || $has_other_role ) {
                         continue;
                     }
@@ -327,7 +328,19 @@ class AdminMenu {
                 if ( $user_id === $current_user_id && user_can( $user, 'manage_options' ) && $role !== 'administrator' ) {
                     continue;
                 }
-                $user->set_role( $role );
+                $managed_hit  = array_values( array_intersect( $target_roles, $allowed ) );
+                $current_role = ! empty( $managed_hit ) ? $managed_hit[0] : ( ! empty( $target_roles ) ? $target_roles[0] : 'subscriber' );
+                if ( $current_role === $role ) {
+                    continue;
+                }
+                if ( empty( $other_roles ) ) {
+                    $user->set_role( $role );
+                } else {
+                    foreach ( $managed_hit as $old_role ) {
+                        $user->remove_role( $old_role );
+                    }
+                    $user->add_role( $role );
+                }
             }
         }
 

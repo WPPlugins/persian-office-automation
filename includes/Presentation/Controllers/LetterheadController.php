@@ -8,6 +8,7 @@
 namespace PersianOfficeAutomation\Presentation\Controllers;
 
 use PersianOfficeAutomation\Application\Services\ProtectedUploadService;
+use PersianOfficeAutomation\Application\Services\SecretariatService;
 use PersianOfficeAutomation\Domain\Entity\Letterhead;
 use PersianOfficeAutomation\Infrastructure\Repository\LetterheadRepository;
 
@@ -210,6 +211,15 @@ class LetterheadController {
                 wp_delete_attachment( $lh->getLogoAttachmentId(), true );
             }
             $this->repo->delete( $id );
+            // Clear any secretariat referencing this deleted letterhead.
+            global $wpdb;
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            $wpdb->update(
+                $wpdb->prefix . 'persian_oa_secretariats',
+                [ 'letterhead_id' => null ],
+                [ 'letterhead_id' => $id ]
+            );
+            SecretariatService::clearCache();
         }
 
         wp_safe_redirect( admin_url( 'admin.php?page=persian-oa-letterheads&msg=deleted' ) );

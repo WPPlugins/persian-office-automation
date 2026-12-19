@@ -32,4 +32,5 @@ interface TaskRepositoryInterface {
     public function removeDependencies($taskId);
     public function getCommentAttachmentPaths($taskId);
     public function findByAssignees(array $userIds);
+    public function countStatusByAssignee($userId);
 }

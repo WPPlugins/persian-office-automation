@@ -72,9 +72,14 @@ class MeetingDTO {
             ? array_map('intval', $data['participants']) 
             : [];
             
-        $dto->status = isset($data['status']) ? sanitize_text_field($data['status']) : 'scheduled';
-        $dto->recurrence = isset($data['recurrence']) ? sanitize_text_field($data['recurrence']) : 'none';
-        $dto->color = isset($data['color']) ? sanitize_text_field($data['color']) : '#3b82f6';
+        $rawStatus = isset($data['status']) ? sanitize_key($data['status']) : 'scheduled';
+        $dto->status = in_array($rawStatus, ['scheduled', 'held', 'cancelled'], true) ? $rawStatus : 'scheduled';
+
+        $rawRecurrence = isset($data['recurrence']) ? sanitize_key($data['recurrence']) : 'none';
+        $dto->recurrence = in_array($rawRecurrence, ['none', 'daily', 'weekly', 'monthly'], true) ? $rawRecurrence : 'none';
+
+        $rawColor = isset($data['color']) ? trim(sanitize_text_field($data['color'])) : '#3b82f6';
+        $dto->color = preg_match('/^#[0-9a-fA-F]{6}$/', $rawColor) ? $rawColor : '#3b82f6';
         $dto->minutes = isset($data['minutes']) ? wp_kses_post($data['minutes']) : '';
         $dto->decisions = isset($data['decisions']) ? wp_kses_post($data['decisions']) : '';
         

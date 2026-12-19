@@ -182,37 +182,39 @@ jQuery(document).ready(function($) {
         
         if(!confirm('آیا مطمئن هستید؟')) return;
 
-        // Intelligent Linking
-        if (newStatus === 'in_progress') {
-            // Auto-start timer if not running
-            if (!localStorage.getItem(STORAGE_KEY)) {
-                startTimer();
+        updateStatus(newStatus, function() {
+            // Intelligent Linking (only after server accepts status change)
+            if (newStatus === 'in_progress') {
+                if (!localStorage.getItem(STORAGE_KEY)) {
+                    startTimer();
+                }
+            } else if (newStatus === 'completed') {
+                if (localStorage.getItem(STORAGE_KEY)) {
+                    stopTimer();
+                }
             }
-        } else if (newStatus === 'completed') {
-            // Auto-stop timer if running (cleanup)
-            if (localStorage.getItem(STORAGE_KEY)) {
-                // Optional: We could prompt to log time here, 
-                // but for now we just stop it to prevent "ghost" timers on completed tasks.
-                stopTimer(); 
-            }
-        }
-
-        updateStatus(newStatus);
+        });
     });
 
     // 3. Status Select
-    $('#persian-oa-status-select').change(function() {
+    const $statusSelect = $('#persian-oa-status-select');
+    let prevStatusVal = $statusSelect.val();
+    $statusSelect.on('focus', function() {
+        prevStatusVal = $(this).val();
+    }).change(function() {
         const newStatus = $(this).val();
         if(!confirm('آیا از تغییر وضعیت اطمینان دارید؟')) {
-            location.reload();
+            $(this).val(prevStatusVal);
             return;
         }
-        updateStatus(newStatus);
+        updateStatus(newStatus, null, function() {
+            $statusSelect.val(prevStatusVal);
+        });
     });
 
     // --- Core Actions ---
 
-    function updateStatus(status) {
+    function updateStatus(status, onSuccess, onError) {
         $.post(ajaxUrl, {
             action: 'persian_oa_task_update_status',
             task_id: taskId,
@@ -220,12 +222,15 @@ jQuery(document).ready(function($) {
             nonce: nonce
         }, function(res) {
             if(res.success) {
+                if (typeof onSuccess === 'function') onSuccess();
                 location.reload();
             } else {
-                alert(res.message || 'خطا در تغییر وضعیت');
+                alert((res.data && res.data.message) || res.message || 'خطا در تغییر وضعیت');
+                if (typeof onError === 'function') onError();
             }
         }).fail(function() {
             alert('خطا در ارتباط با سرور');
+            if (typeof onError === 'function') onError();
         });
     }
 
@@ -233,12 +238,14 @@ jQuery(document).ready(function($) {
 
     function openManualTimeModal(durationSeconds = 0) {
         const now = new Date();
-        const start = new Date(now.getTime() - durationSeconds * 1000);
+        const effectiveSeconds = durationSeconds > 0 ? Math.max(60, durationSeconds) : 0;
+        const start = new Date(now.getTime() - effectiveSeconds * 1000);
         const startIso = toLocalISOString(start);
+        const endIso = toLocalISOString(now);
 
         $('#persian-oa-time-date').val(startIso.slice(0, 10));
         $('#persian-oa-time-start').val(startIso.slice(11, 16));
-        $('#persian-oa-time-end').val(toLocalISOString(now).slice(11, 16));
+        $('#persian-oa-time-end').val(startIso.slice(0, 10) === endIso.slice(0, 10) ? endIso.slice(11, 16) : '23:59');
 
         if (!timeDatePicker && typeof SimplePersianDatePicker !== 'undefined' && document.getElementById('persian-oa-time-date-jalali')) {
             timeDatePicker = new SimplePersianDatePicker(
@@ -250,7 +257,7 @@ jQuery(document).ready(function($) {
         $('#persian-oa-manual-time-modal').fadeIn();
     }
 
-    $('[onclick*="persian-oa-manual-time-modal"]').off('click').removeAttr('onclick').on('click', function(e) {
+    $('#persian-oa-open-manual-time-btn').on('click', function(e) {
         e.preventDefault();
         openManualTimeModal(0);
     });
@@ -299,9 +306,12 @@ jQuery(document).ready(function($) {
         }, function(res) {
             if(res.success) location.reload();
             else {
-                alert(res.message || 'خطا');
+                alert((res.data && res.data.message) || res.message || 'خطا');
                 $btn.prop('disabled', false).text('ذخیره');
             }
+        }).fail(function() {
+            alert('خطا در ارتباط با سرور');
+            $btn.prop('disabled', false).text('ذخیره');
         });
     });
 
@@ -316,7 +326,9 @@ jQuery(document).ready(function($) {
             nonce: nonce
         }, function(res) {
             if(res.success) window.location.href = oaTaskData.tasksListUrl || 'admin.php?page=persian-oa-tasks';
-            else alert(res.message);
+            else alert((res.data && res.data.message) || res.message || 'خطا در حذف وظیفه');
+        }).fail(function() {
+            alert('خطا در ارتباط با سرور');
         });
     });
 
@@ -333,17 +345,24 @@ jQuery(document).ready(function($) {
         if(e.which === 13) addChecklistItem();
     });
 
+    $(document).on('click', '.persian-oa-checklist-delete', function() {
+        $(this).closest('li').remove();
+        updateChecklistProgress();
+        saveChecklist();
+    });
+
     function addChecklistItem() {
         const text = $('#persian-oa-new-checklist-text').val().trim();
         if(!text) return;
         
         const html = `
-            <li class="persian-oa-checklist-row">
-                <label class="persian-oa-checkbox-container">
+            <li class="persian-oa-checklist-row" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <label class="persian-oa-checkbox-container" style="flex:1;margin:0;">
                     <input type="checkbox" class="persian-oa-checklist-cb">
                     <span class="persian-oa-checkmark"></span>
                     <span class="persian-oa-text">${$('<div>').text(text).html()}</span>
                 </label>
+                <button type="button" class="persian-oa-checklist-delete" title="حذف مورد" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:16px;padding:2px 6px;">×</button>
             </li>`;
             
         $('#persian-oa-checklist-items').append(html);
@@ -372,11 +391,24 @@ jQuery(document).ready(function($) {
             task_id: taskId,
             checklist: JSON.stringify(items),
             nonce: nonce
+        }, function(res) {
+            if (res && res.success) {
+                const progress = (res.data && typeof res.data.progress !== 'undefined') ? res.data.progress : res.progress;
+                if (typeof progress !== 'undefined') {
+                    $('.persian-oa-progress-value').text(progress + '%');
+                    $('.persian-oa-progress-bar-fill').css('width', progress + '%');
+                }
+            } else {
+                alert((res && res.data && res.data.message) || (res && res.message) || 'خطا در ذخیره چک‌لیست');
+            }
+        }).fail(function() {
+            alert('خطا در ارتباط با سرور هنگام ذخیره چک‌لیست');
         });
     }
 
     // Manual Time Log Submit
     $('#persian-oa-submit-time-manual').click(function() {
+        const $btn = $(this);
         const date = $('#persian-oa-time-date').val();
         const start = $('#persian-oa-time-start').val();
         const end = $('#persian-oa-time-end').val();
@@ -385,6 +417,7 @@ jQuery(document).ready(function($) {
         if (!date || !start || !end) return alert('تاریخ و ساعت شروع و پایان را وارد کنید');
         if (end <= start) return alert('ساعت پایان باید بعد از ساعت شروع باشد');
         
+        $btn.prop('disabled', true);
         $.post(ajaxUrl, {
             action: 'persian_oa_task_add_time_log',
             task_id: taskId,
@@ -395,7 +428,13 @@ jQuery(document).ready(function($) {
             nonce: nonce
         }, function(res) {
             if(res.success) location.reload();
-            else alert(res.message || 'خطا');
+            else {
+                alert((res.data && res.data.message) || res.message || 'خطا');
+                $btn.prop('disabled', false);
+            }
+        }).fail(function() {
+            alert('خطا در ارتباط با سرور');
+            $btn.prop('disabled', false);
         });
     });
     

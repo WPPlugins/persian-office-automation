@@ -51,12 +51,16 @@ class IncomingLetterController {
 
         $submit_mode = isset( $_POST['submit_mode'] ) ? sanitize_key( wp_unslash( $_POST['submit_mode'] ) ) : '';
         $raw_status  = isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : 'draft';
-        if ( $submit_mode === 'draft' ) {
+        $is_registered_edit = $letter_id > 0 && isset( $existing ) && $existing && $existing->getStatus() !== 'draft';
+        if ( $submit_mode === 'draft' && ! $is_registered_edit ) {
             $resolved_status = 'draft';
         } elseif ( $submit_mode === 'final' ) {
             $resolved_status = ( $raw_status === 'draft' || $raw_status === '' ) ? 'pending' : $raw_status;
         } else {
-            $resolved_status = $raw_status ?: 'draft';
+            $resolved_status = $raw_status ?: ( $is_registered_edit ? (string) $existing->getStatus() : 'draft' );
+            if ( $is_registered_edit && $resolved_status === 'draft' ) {
+                $resolved_status = (string) $existing->getStatus();
+            }
         }
 
         $data = [
@@ -84,7 +88,7 @@ class IncomingLetterController {
             'archive_code' => isset($_POST['archive_code']) ? sanitize_text_field(wp_unslash($_POST['archive_code'])) : '',
             'physical_location' => isset($_POST['physical_location']) ? sanitize_text_field(wp_unslash($_POST['physical_location'])) : '',
             'shelf_folder' => isset($_POST['shelf_folder']) ? sanitize_text_field(wp_unslash($_POST['shelf_folder'])) : '',
-            'primary_recipient' => isset($_POST['primary_recipient']) ? absint($_POST['primary_recipient']) : null,
+            'primary_recipient' => ( ! empty( $_POST['primary_recipient'] ) && ! empty( UserDirectory::filterOfficeIds( [ absint( $_POST['primary_recipient'] ) ] ) ) ) ? absint( $_POST['primary_recipient'] ) : null,
             'cc_recipients' => isset($_POST['cc_recipients']) && is_array($_POST['cc_recipients']) ? UserDirectory::filterOfficeIds( wp_unslash( $_POST['cc_recipients'] ) ) : [], // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- IDs cast in filterOfficeIds().
             'instruction' => isset($_POST['instruction']) ? sanitize_textarea_field(wp_unslash($_POST['instruction'])) : '',
             'tags' => isset($_POST['tags']) ? sanitize_text_field(wp_unslash($_POST['tags'])) : '',
@@ -346,9 +350,15 @@ class IncomingLetterController {
         $referral_id = isset( $_POST['referral_id'] ) ? absint( $_POST['referral_id'] ) : 0;
         $letter_id   = isset( $_POST['correspondence_id'] ) ? absint( $_POST['correspondence_id'] ) : 0;
         $text        = isset( $_POST['response_text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['response_text'] ) ) : '';
-        $this->service->respondToReferral( $referral_id, get_current_user_id(), $text );
+        $res         = $this->service->respondToReferral( $referral_id, get_current_user_id(), $text );
+        if ( empty( $res['success'] ) ) {
+            wp_die( esc_html( (string) ( $res['message'] ?? 'خطا در ثبت پاسخ ارجاع.' ) ) );
+        }
         $letter = ( new CorrespondenceRepository() )->findById( $letter_id );
-        wp_safe_redirect( $letter ? admin_url( CorrespondenceService::adminViewUrl( $letter ) ) : admin_url( 'admin.php?page=persian-oa-cartable-inbox' ) );
+        $dest   = $letter
+            ? add_query_arg( 'message', 'referral_responded', admin_url( CorrespondenceService::adminViewUrl( $letter ) ) )
+            : admin_url( 'admin.php?page=persian-oa-cartable-inbox' );
+        wp_safe_redirect( $dest );
         exit;
     }
 }

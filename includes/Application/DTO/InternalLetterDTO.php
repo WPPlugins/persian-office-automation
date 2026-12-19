@@ -53,8 +53,10 @@ class InternalLetterDTO {
         }
         $dto->subject = isset($data['subject']) ? sanitize_text_field($data['subject']) : '';
         $dto->content = isset($data['content']) ? wp_kses_post($data['content']) : '';
-        $dto->priority = isset($data['priority']) ? sanitize_text_field($data['priority']) : 'normal';
-        $dto->confidentiality = isset($data['confidentiality']) ? sanitize_text_field($data['confidentiality']) : 'normal';
+        $priority = isset($data['priority']) ? sanitize_key($data['priority']) : 'normal';
+        $dto->priority = in_array($priority, ['low', 'normal', 'medium', 'high', 'urgent'], true) ? $priority : 'normal';
+        $confidentiality = isset($data['confidentiality']) ? sanitize_key($data['confidentiality']) : 'normal';
+        $dto->confidentiality = in_array($confidentiality, ['normal', 'confidential', 'highly_confidential'], true) ? $confidentiality : 'normal';
         
         if (isset($data['status'])) {
             $dto->status = sanitize_text_field($data['status']);
@@ -85,16 +87,18 @@ class InternalLetterDTO {
             $errors['letter_date'] = 'تاریخ نامه الزامی است.';
         }
         
-        if (empty($this->recipientIds)) {
-            $errors['recipient_ids'] = 'حداقل یک گیرنده انتخاب کنید.';
-        }
-        
         if (empty($this->subject)) {
             $errors['subject'] = 'موضوع نامه الزامی است.';
         }
-        
-        if (empty($this->content)) {
-            $errors['content'] = 'متن نامه الزامی است.';
+
+        if ($this->status !== 'draft') {
+            if (empty($this->recipientIds)) {
+                $errors['recipient_ids'] = 'حداقل یک گیرنده انتخاب کنید.';
+            }
+
+            if (empty(trim(wp_strip_all_tags($this->content)))) {
+                $errors['content'] = 'متن نامه الزامی است.';
+            }
         }
         
         return $errors;

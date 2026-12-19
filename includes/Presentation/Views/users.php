@@ -91,7 +91,11 @@ $plugin_roles = $is_wp_admin
 
 		<div style="display: grid; gap: 16px;">
 			<?php foreach ( $users as $user ) : ?>
-				<?php $current_role = ! empty( $user->roles ) ? $user->roles[0] : 'subscriber'; ?>
+				<?php
+				$user_roles   = array_values( (array) $user->roles );
+				$managed_hit  = array_values( array_intersect( $user_roles, array_keys( $plugin_roles ) ) );
+				$current_role = ! empty( $managed_hit ) ? $managed_hit[0] : ( ! empty( $user_roles ) ? $user_roles[0] : 'subscriber' );
+				?>
 				<div class="persian-oa-card">
 					<div style="padding: 20px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap;">
 						<div style="width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(135deg, var(--persian-oa-primary), var(--persian-oa-primary-dark)); color: white; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700;">
