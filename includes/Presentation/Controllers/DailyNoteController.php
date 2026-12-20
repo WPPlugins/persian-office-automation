@@ -39,7 +39,12 @@ class DailyNoteController {
         $day    = isset( $_GET['d'] ) ? absint( wp_unslash( $_GET['d'] ) ) : $currentDay;
         $action = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : '';
         $id     = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
-        $search = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
+        $search = '';
+        if ( isset( $_GET['note_search'] ) ) {
+            $search = sanitize_text_field( wp_unslash( $_GET['note_search'] ) );
+        } elseif ( is_admin() && isset( $_GET['s'] ) ) {
+            $search = sanitize_text_field( wp_unslash( $_GET['s'] ) );
+        }
         // phpcs:enable WordPress.Security.NonceVerification.Recommended
 
         if ( $month < 1 ) {
@@ -108,17 +113,24 @@ class DailyNoteController {
         $prevLink  = add_query_arg( [ 'y' => $prevYear, 'm' => $prevMonth, 'd' => 1 ], $baseUrl );
         $todayLink = $baseUrl;
 
-        $message = '';
+        $message      = '';
+        $errorMessage = '';
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended
         if ( isset( $_GET['msg'] ) ) {
             // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-            $msg_key = sanitize_text_field( wp_unslash( $_GET['msg'] ) );
+            $msg_key  = sanitize_text_field( wp_unslash( $_GET['msg'] ) );
             $messages = [
                 'saved'   => '✅ یادداشت با موفقیت ذخیره شد.',
                 'updated' => '✅ یادداشت بروزرسانی شد.',
                 'deleted' => '🗑️ یادداشت حذف شد.',
             ];
-            $message = $messages[ $msg_key ] ?? '';
+            $errors = [
+                'empty'     => '⚠️ متن یادداشت نمی‌تواند خالی باشد.',
+                'not_found' => '⚠️ یادداشت مورد نظر یافت نشد.',
+                'error'     => '⚠️ خطایی در ذخیره یادداشت رخ داد. لطفاً دوباره تلاش کنید.',
+            ];
+            $message      = $messages[ $msg_key ] ?? '';
+            $errorMessage = $errors[ $msg_key ] ?? '';
         }
 
         $moodOptions = DailyNote::moodOptions();
@@ -146,15 +158,33 @@ class DailyNoteController {
         $gregorian = isset( $_POST['note_date'] ) ? sanitize_text_field( wp_unslash( $_POST['note_date'] ) ) : '';
         // phpcs:enable WordPress.Security.NonceVerification.Missing
 
+        if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $gregorian ) ) {
+            $gregorian = '';
+        }
         if ( empty( $gregorian ) && ! empty( $jalali ) ) {
             $gregorian = JalaliDate::jalaliToGregorianString( $jalali );
         }
-        if ( empty( $gregorian ) ) {
+        if ( empty( $gregorian ) || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $gregorian ) ) {
             $gregorian = current_time( 'Y-m-d' );
         }
 
+        $redirectJalali = JalaliDate::toEnglishNumbers( JalaliDate::toJalali( $gregorian, 'Y/m/d' ) );
+        list( $ry, $rm, $rd ) = array_map( 'intval', explode( '/', $redirectJalali ) );
+
         if ( trim( wp_strip_all_tags( $content ) ) === '' ) {
-            wp_die( 'متن یادداشت نمی‌تواند خالی باشد.' );
+            $errorArgs = [
+                'page' => 'persian-oa-daily-notes',
+                'y'    => $ry,
+                'm'    => $rm,
+                'd'    => $rd,
+                'msg'  => 'empty',
+            ];
+            if ( $id ) {
+                $errorArgs['action'] = 'edit';
+                $errorArgs['id']     = $id;
+            }
+            wp_safe_redirect( add_query_arg( $errorArgs, admin_url( 'admin.php' ) ) );
+            exit;
         }
 
         $validMoods = array_keys( DailyNote::moodOptions() );
@@ -176,20 +206,29 @@ class DailyNoteController {
         if ( $id ) {
             $existing = $this->repo->findByIdForUser( $id, $userId );
             if ( ! $existing ) {
-                wp_die( 'یادداشت یافت نشد.' );
+                wp_safe_redirect(
+                    add_query_arg(
+                        [
+                            'page' => 'persian-oa-daily-notes',
+                            'y'    => $ry,
+                            'm'    => $rm,
+                            'd'    => $rd,
+                            'msg'  => 'not_found',
+                        ],
+                        admin_url( 'admin.php' )
+                    )
+                );
+                exit;
             }
             $data['id'] = $id;
             $note       = new DailyNote( $data );
-            $this->repo->update( $note );
-            $msg = 'updated';
+            $ok         = $this->repo->update( $note );
+            $msg        = $ok ? 'updated' : 'error';
         } else {
             $note = new DailyNote( $data );
-            $this->repo->save( $note );
-            $msg = 'saved';
+            $ok   = $this->repo->save( $note ) > 0;
+            $msg  = $ok ? 'saved' : 'error';
         }
-
-        $redirectJalali = JalaliDate::toEnglishNumbers( JalaliDate::toJalali( $gregorian, 'Y/m/d' ) );
-        list( $ry, $rm, $rd ) = array_map( 'intval', explode( '/', $redirectJalali ) );
 
         wp_safe_redirect(
             add_query_arg(
@@ -223,13 +262,14 @@ class DailyNoteController {
         $userId = get_current_user_id();
         $note   = $this->repo->findByIdForUser( $id, $userId );
 
-        if ( $note ) {
-            $this->repo->delete( $id, $userId );
+        if ( $note && $this->repo->delete( $id, $userId ) ) {
             $redirectJalali = JalaliDate::toEnglishNumbers( JalaliDate::toJalali( $note->getNoteDate(), 'Y/m/d' ) );
             list( $ry, $rm, $rd ) = array_map( 'intval', explode( '/', $redirectJalali ) );
+            $msg = 'deleted';
         } else {
             $nowJalali = JalaliDate::toEnglishNumbers( JalaliDate::now( 'Y/m/d' ) );
             list( $ry, $rm, $rd ) = array_map( 'intval', explode( '/', $nowJalali ) );
+            $msg = 'not_found';
         }
 
         wp_safe_redirect(
@@ -239,7 +279,7 @@ class DailyNoteController {
                     'y'    => $ry,
                     'm'    => $rm,
                     'd'    => $rd,
-                    'msg'  => 'deleted',
+                    'msg'  => $msg,
                 ],
                 admin_url( 'admin.php' )
             )

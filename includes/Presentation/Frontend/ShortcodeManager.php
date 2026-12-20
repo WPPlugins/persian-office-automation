@@ -132,8 +132,9 @@ class ShortcodeManager {
         $is_letter_page   = in_array( $current_page, [ 'persian-oa-incoming', 'persian-oa-incoming-letters', 'persian-oa-outgoing', 'persian-oa-internal' ], true );
         $is_cartable_page = strpos( $current_page, 'persian-oa-cartable-' ) === 0;
 
-        if ( $current_page === '' || $current_page === 'dashboard' || $current_page === 'persian-oa-reports' ) {
+        if ( $current_page === '' || $current_page === 'dashboard' || $current_page === 'office-automation' || $current_page === 'persian-oa-reports' ) {
             wp_enqueue_script('chartjs', PERSIAN_OA_ASSETS_URL . 'js/vendor/chart.umd.min.js', [], '4.4.7', true);
+            $admin_deps[] = 'chartjs';
         }
 
         if ( $is_letter_page || $is_cartable_page ) {
@@ -339,7 +340,11 @@ class ShortcodeManager {
                 break;
 
             case 'persian-oa-internal':
-                if ( ! current_user_can( 'persian_oa_view_letter' ) ) {
+                $action = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : '';
+                $get_id = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
+                if ( $action === 'view' && $get_id ) {
+                    $this->internalController->renderList();
+                } elseif ( ! current_user_can( 'persian_oa_view_letter' ) && ! current_user_can( 'manage_options' ) ) {
                     echo '<div class="persian-oa-alert persian-oa-alert-danger">شما مجوز دسترسی به این بخش را ندارید.</div>';
                 } else {
                     $this->internalController->renderList();

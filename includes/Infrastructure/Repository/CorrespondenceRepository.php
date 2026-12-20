@@ -215,7 +215,10 @@ class CorrespondenceRepository implements CorrespondenceRepositoryInterface {
      * Find correspondence with deadline in range
      */
     public function findDeadlinesBetween($start, $end) {
-        $sql = "SELECT * FROM {$this->wpdb->prefix}persian_oa_correspondence WHERE deadline >= %s AND deadline <= %s ORDER BY deadline ASC";
+        $sql = "SELECT * FROM {$this->wpdb->prefix}persian_oa_correspondence
+                WHERE deadline >= %s AND deadline <= %s
+                  AND (status IS NULL OR status NOT IN ('cancelled', 'archived', 'replied', 'rejected'))
+                ORDER BY deadline ASC";
         $results = $this->wpdb->get_results($this->wpdb->prepare($sql, $start, $end), ARRAY_A);
         
         $entities = [];
@@ -227,12 +230,14 @@ class CorrespondenceRepository implements CorrespondenceRepositoryInterface {
 
     /**
      * Get dashboard counts (total, incoming, outgoing, pending).
-     * When $excludeConfidentialFor is set, excludes confidential letters and other users' internal letters.
+     * When $excludeConfidentialFor is set, excludes confidential letters, other users' internal letters,
+     * and (when $secretariatIds is provided) letters outside the user's accessible secretariats.
      *
-     * @param int|null $excludeConfidentialFor User ID to scope counts for, or null for supervisors.
+     * @param int|null   $excludeConfidentialFor User ID to scope counts for, or null for supervisors.
+     * @param int[]|null $secretariatIds         Accessible secretariat IDs for non-supervisors, or null to skip.
      * @return array{total: int, incoming: int, outgoing: int, pending: int}
      */
-    public function getDashboardCounts( ?int $excludeConfidentialFor = null ) {
+    public function getDashboardCounts( ?int $excludeConfidentialFor = null, ?array $secretariatIds = null ) {
         $scope = "status <> 'cancelled'";
         if ( $excludeConfidentialFor !== null && $excludeConfidentialFor > 0 ) {
             $uid   = (int) $excludeConfidentialFor;
@@ -249,6 +254,26 @@ class CorrespondenceRepository implements CorrespondenceRepositoryInterface {
                 )",
                 $uid, $uid, $uid, $uid, $uid, $uid
             );
+
+            if ( $secretariatIds !== null ) {
+                $secIds = array_values( array_filter( array_map( 'intval', $secretariatIds ) ) );
+                if ( ! empty( $secIds ) ) {
+                    $placeholders = implode( ',', array_fill( 0, count( $secIds ), '%d' ) );
+                    $scope .= $this->wpdb->prepare(
+                        " AND (secretariat_id IN ({$placeholders}) OR created_by = %d OR primary_recipient = %d
+                            OR id IN (SELECT correspondence_id FROM {$cc} WHERE user_id = %d)
+                            OR id IN (SELECT correspondence_id FROM {$ref} WHERE to_user = %d OR from_user = %d))",
+                        array_merge( $secIds, [ $uid, $uid, $uid, $uid, $uid ] )
+                    );
+                } else {
+                    $scope .= $this->wpdb->prepare(
+                        " AND (created_by = %d OR primary_recipient = %d
+                            OR id IN (SELECT correspondence_id FROM {$cc} WHERE user_id = %d)
+                            OR id IN (SELECT correspondence_id FROM {$ref} WHERE to_user = %d OR from_user = %d))",
+                        $uid, $uid, $uid, $uid, $uid
+                    );
+                }
+            }
         }
         $total    = (int) $this->wpdb->get_var( "SELECT COUNT(*) FROM {$this->table} WHERE {$scope}" );
         $incoming = (int) $this->wpdb->get_var( "SELECT COUNT(*) FROM {$this->table} WHERE type = 'incoming' AND {$scope}" );
@@ -262,20 +287,25 @@ class CorrespondenceRepository implements CorrespondenceRepositoryInterface {
      *
      * @param string $startDate Y-m-d H:i:s
      * @param string $endDate   Y-m-d H:i:s
-     * @return array{incoming: int, outgoing: int}
+     * @return array{incoming: int, outgoing: int, internal: int}
      */
     public function getMonthlyCounts($startDate, $endDate) {
         $inc = (int) $this->wpdb->get_var($this->wpdb->prepare(
-            "SELECT COUNT(*) FROM {$this->table} WHERE type = 'incoming' AND created_at BETWEEN %s AND %s",
+            "SELECT COUNT(*) FROM {$this->table} WHERE type = 'incoming' AND status <> 'cancelled' AND created_at BETWEEN %s AND %s",
             $startDate,
             $endDate
         ));
         $out = (int) $this->wpdb->get_var($this->wpdb->prepare(
-            "SELECT COUNT(*) FROM {$this->table} WHERE type = 'outgoing' AND created_at BETWEEN %s AND %s",
+            "SELECT COUNT(*) FROM {$this->table} WHERE type = 'outgoing' AND status <> 'cancelled' AND created_at BETWEEN %s AND %s",
             $startDate,
             $endDate
         ));
-        return ['incoming' => $inc, 'outgoing' => $out];
+        $int = (int) $this->wpdb->get_var($this->wpdb->prepare(
+            "SELECT COUNT(*) FROM {$this->table} WHERE type = 'internal' AND status <> 'cancelled' AND created_at BETWEEN %s AND %s",
+            $startDate,
+            $endDate
+        ));
+        return ['incoming' => $inc, 'outgoing' => $out, 'internal' => $int];
     }
 
     /**
@@ -285,7 +315,7 @@ class CorrespondenceRepository implements CorrespondenceRepositoryInterface {
      * @return array<\stdClass>
      */
     public function getRecent($limit = 10) {
-        $sql = "SELECT * FROM {$this->wpdb->prefix}persian_oa_correspondence ORDER BY created_at DESC LIMIT %d";
+        $sql = "SELECT * FROM {$this->wpdb->prefix}persian_oa_correspondence WHERE status <> 'cancelled' ORDER BY created_at DESC LIMIT %d";
         return $this->wpdb->get_results($this->wpdb->prepare($sql, $limit), OBJECT);
     }
 

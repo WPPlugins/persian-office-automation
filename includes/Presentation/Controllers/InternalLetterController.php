@@ -31,10 +31,17 @@ class InternalLetterController {
     }
 
     public function renderList() {
+        $action = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : 'list';
+        if ( $action === 'view' ) {
+            if ( ! current_user_can( 'persian_oa_access' ) && ! current_user_can( 'manage_options' ) ) {
+                wp_die( esc_html( 'شما مجوز دسترسی به این بخش را ندارید.' ), '', [ 'response' => 403 ] );
+            }
+            $this->renderView();
+            return;
+        }
         if ( ! current_user_can( 'persian_oa_view_letter' ) && ! current_user_can( 'manage_options' ) ) {
             wp_die( esc_html( 'شما مجوز دسترسی به این بخش را ندارید.' ), '', [ 'response' => 403 ] );
         }
-        $action = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : 'list';
         
         switch ( $action ) {
             case 'new':

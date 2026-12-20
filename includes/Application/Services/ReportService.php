@@ -22,11 +22,15 @@ class ReportService {
     
     /**
      * Get dashboard statistics
-     * 
+     *
+     * @param string|null $from
+     * @param string|null $to
+     * @param int|null    $secretariatId
+     * @param int[]|null  $secretariatIds
      * @return array
      */
-    public function getDashboardStats( $from = null, $to = null ) {
-        $rawStats = $this->repository->getCorrespondenceStats( $from, $to );
+    public function getDashboardStats( $from = null, $to = null, ?int $secretariatId = null, ?array $secretariatIds = null ) {
+        $rawStats = $this->repository->getCorrespondenceStats( $from, $to, $secretariatId, $secretariatIds );
         
         // Initialize summary structure
         $summary = [
@@ -56,109 +60,180 @@ class ReportService {
     
     /**
      * Get chart data for correspondence
-     * 
+     *
+     * @param string|null $from
+     * @param string|null $to
+     * @param int|null    $secretariatId
+     * @param int[]|null  $secretariatIds
      * @return array
      */
-    public function getChartData( $from = null, $to = null ) {
-        // Priority Data – Persian labels, fixed order for consistent chart colors
-        $priorityStats = $this->repository->getCorrespondenceByPriority( $from, $to );
+    public function getChartData( $from = null, $to = null, ?int $secretariatId = null, ?array $secretariatIds = null ) {
+        // Priority Data – Persian labels, merged synonyms, semantic colors per priority
+        $priorityStats = $this->repository->getCorrespondenceByPriority( $from, $to, $secretariatId, $secretariatIds );
         $priorityMap = [
-            'low'       => 'کم',
-            'medium'    => 'متوسط',
-            'high'      => 'زیاد',
-            'urgent'    => 'فوری',
-            'normal'    => 'عادی',
-            'immediate' => 'فوری',
-            'instant'   => 'آنی'
+            'low'     => 'کم',
+            'normal'  => 'عادی',
+            'medium'  => 'متوسط',
+            'high'    => 'زیاد',
+            'urgent'  => 'فوری',
+            'instant' => 'آنی',
         ];
-        $order = [ 'low', 'medium', 'high', 'urgent', 'normal', 'immediate', 'instant' ];
+        $priorityColorMap = [
+            'low'     => '#22c55e',
+            'normal'  => '#10b981',
+            'medium'  => '#eab308',
+            'high'    => '#f97316',
+            'urgent'  => '#ef4444',
+            'instant' => '#b91c1c',
+        ];
+        $order = [ 'low', 'normal', 'medium', 'high', 'urgent', 'instant' ];
         $byKey = [];
-        foreach ($priorityStats as $stat) {
-            $key = $stat['priority'];
-            $byKey[$key] = (int) $stat['count'];
+        foreach ( $priorityStats as $stat ) {
+            $key = (string) ( $stat['priority'] ?? '' );
+            if ( $key === '' ) {
+                $key = 'normal';
+            }
+            // Merge synonym 'immediate' into 'urgent' so 'فوری' is not duplicated.
+            if ( $key === 'immediate' ) {
+                $key = 'urgent';
+            }
+            if ( ! isset( $byKey[ $key ] ) ) {
+                $byKey[ $key ] = 0;
+            }
+            $byKey[ $key ] += (int) $stat['count'];
         }
         $priorityLabels = [];
-        $priorityData = [];
-        foreach ($order as $key) {
-            if ( isset( $byKey[$key] ) && $byKey[$key] > 0 ) {
-                $priorityLabels[] = isset( $priorityMap[$key] ) ? $priorityMap[$key] : $key;
-                $priorityData[] = $byKey[$key];
+        $priorityData   = [];
+        $priorityColors = [];
+        foreach ( $order as $key ) {
+            if ( isset( $byKey[ $key ] ) && $byKey[ $key ] > 0 ) {
+                $priorityLabels[] = $priorityMap[ $key ] ?? $key;
+                $priorityData[]   = $byKey[ $key ];
+                $priorityColors[] = $priorityColorMap[ $key ] ?? '#6366f1';
             }
         }
         // Any priority not in $order (e.g. from older data) append at end
         foreach ( $byKey as $key => $count ) {
-            if ( in_array( $key, $order, true ) ) {
+            if ( $count <= 0 || in_array( $key, $order, true ) ) {
                 continue;
             }
-            $priorityLabels[] = isset( $priorityMap[$key] ) ? $priorityMap[$key] : $key;
-            $priorityData[] = $count;
+            $priorityLabels[] = $priorityMap[ $key ] ?? $key;
+            $priorityData[]   = $count;
+            $priorityColors[] = '#6366f1';
         }
         
-        // Monthly Trends (honors optional $from / $to date range, anchored to first of month to avoid 31st-day drift)
-        $monthlyStats = $this->repository->getMonthlyStats( $from, $to );
-        $months = [];
+        // Monthly Trends — exact Jalali month boundaries (matches main Dashboard)
+        $validFrom = is_string( $from ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $from ) ? $from : null;
+        $validTo   = is_string( $to ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $to ) ? $to : null;
+        if ( $validFrom !== null && $validTo !== null && $validFrom > $validTo ) {
+            $tmp       = $validFrom;
+            $validFrom = $validTo;
+            $validTo   = $tmp;
+        }
+
+        $jalaliMonthNames = [
+            1 => 'فروردین', 2 => 'اردیبهشت', 3 => 'خرداد',
+            4 => 'تیر', 5 => 'مرداد', 6 => 'شهریور',
+            7 => 'مهر', 8 => 'آبان', 9 => 'آذر',
+            10 => 'دی', 11 => 'بهمن', 12 => 'اسفند',
+        ];
+
+        $todayStr = current_time( 'Y-m-d' );
+        list( $todayGY, $todayGM, $todayGD ) = array_map( 'intval', explode( '-', $todayStr ) );
+        list( $todayJY, $todayJM )           = JalaliDate::gregorianToJalali( $todayGY, $todayGM, $todayGD );
+
+        $shiftJalaliMonth = static function ( int $jy, int $jm, int $delta ): array {
+            $total = ( $jy * 12 + ( $jm - 1 ) ) + $delta;
+            $newY  = (int) floor( $total / 12 );
+            $newM  = ( $total % 12 ) + 1;
+            if ( $newM <= 0 ) {
+                $newM += 12;
+                $newY -= 1;
+            }
+            return [ $newY, $newM ];
+        };
+
+        $gregorianToJalaliYM = static function ( string $ymd ): array {
+            list( $gy, $gm, $gd ) = array_map( 'intval', explode( '-', $ymd ) );
+            list( $jy, $jm )      = JalaliDate::gregorianToJalali( $gy, $gm, $gd );
+            return [ (int) $jy, (int) $jm ];
+        };
+
+        if ( $validFrom !== null && $validTo !== null ) {
+            list( $startJY, $startJM ) = $gregorianToJalaliYM( $validFrom );
+            list( $endJY, $endJM )     = $gregorianToJalaliYM( $validTo );
+        } elseif ( $validFrom !== null ) {
+            list( $startJY, $startJM ) = $gregorianToJalaliYM( $validFrom );
+            $endJY                     = $todayJY;
+            $endJM                     = $todayJM;
+            if ( $startJY > $endJY || ( $startJY === $endJY && $startJM > $endJM ) ) {
+                $endJY = $startJY;
+                $endJM = $startJM;
+            }
+        } elseif ( $validTo !== null ) {
+            list( $endJY, $endJM )     = $gregorianToJalaliYM( $validTo );
+            list( $startJY, $startJM ) = $shiftJalaliMonth( $endJY, $endJM, -5 );
+        } else {
+            $endJY                     = $todayJY;
+            $endJM                     = $todayJM;
+            list( $startJY, $startJM ) = $shiftJalaliMonth( $endJY, $endJM, -5 );
+        }
+
+        $months   = [];
         $datasets = [
             'incoming' => [],
             'outgoing' => [],
-            'internal' => []
+            'internal' => [],
         ];
 
-        $has_range = is_string( $from ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $from )
-            || is_string( $to ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $to );
-
-        try {
-            $todayFirst = new \DateTimeImmutable( current_time( 'Y-m-01' ) );
-            if ( $has_range ) {
-                $endMonth   = ( is_string( $to ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $to ) )
-                    ? new \DateTimeImmutable( substr( $to, 0, 7 ) . '-01' )
-                    : $todayFirst;
-                $startMonth = ( is_string( $from ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $from ) )
-                    ? new \DateTimeImmutable( substr( $from, 0, 7 ) . '-01' )
-                    : $endMonth->modify( '-5 months' );
-                if ( $startMonth > $endMonth ) {
-                    $tmp        = $startMonth;
-                    $startMonth = $endMonth;
-                    $endMonth   = $tmp;
-                }
-            } else {
-                $endMonth   = $todayFirst;
-                $startMonth = $endMonth->modify( '-5 months' );
-            }
-
-            $cursor = $startMonth;
-            $guard  = 0;
-            while ( $cursor <= $endMonth && $guard++ < 36 ) {
-                $key   = $cursor->format( 'Y-m' );
-                $label = JalaliDate::jdate( 'F Y', strtotime( $key . '-15' ) );
-                $months[ $key ]               = $label;
-                $datasets['incoming'][ $key ] = 0;
-                $datasets['outgoing'][ $key ] = 0;
-                $datasets['internal'][ $key ] = 0;
-                $cursor                       = $cursor->modify( '+1 month' );
-            }
-        } catch ( \Exception $e ) {
-            // Fallback below if date parsing fails
+        $curY  = $startJY;
+        $curM  = $startJM;
+        $guard = 0;
+        while ( ( $curY < $endJY || ( $curY === $endJY && $curM <= $endJM ) ) && $guard++ < 36 ) {
+            $key                         = sprintf( '%04d-%02d', $curY, $curM );
+            $months[ $key ]              = $jalaliMonthNames[ $curM ] . ' ' . JalaliDate::convertNumbers( (string) $curY );
+            $datasets['incoming'][ $key ] = 0;
+            $datasets['outgoing'][ $key ] = 0;
+            $datasets['internal'][ $key ] = 0;
+            list( $curY, $curM )          = $shiftJalaliMonth( $curY, $curM, 1 );
         }
 
-        foreach ( $monthlyStats as $stat ) {
-            $month = (string) ( $stat['month'] ?? '' );
-            $type  = (string) ( $stat['type'] ?? '' );
-            if ( $month !== '' && isset( $datasets[ $type ][ $month ] ) ) {
-                $datasets[ $type ][ $month ] = (int) $stat['count'];
+        // Compute exact Gregorian bounds for the SQL query
+        list( $minGY, $minGM, $minGD ) = JalaliDate::jalaliToGregorian( $startJY, $startJM, 1 );
+        $minGregorian                  = sprintf( '%04d-%02d-%02d', $minGY, $minGM, $minGD );
+        $endDays                       = JalaliDate::getDaysInJalaliMonth( $endJY, $endJM );
+        list( $maxGY, $maxGM, $maxGD ) = JalaliDate::jalaliToGregorian( $endJY, $endJM, $endDays );
+        $maxGregorian                  = sprintf( '%04d-%02d-%02d', $maxGY, $maxGM, $maxGD );
+
+        $queryFrom = $validFrom !== null ? $validFrom : $minGregorian;
+        $queryTo   = $validTo !== null ? $validTo : $maxGregorian;
+
+        $dailyStats = $this->repository->getDailyStats( $queryFrom, $queryTo, $secretariatId, $secretariatIds );
+        foreach ( $dailyStats as $stat ) {
+            $day  = (string) ( $stat['created_day'] ?? '' );
+            $type = (string) ( $stat['type'] ?? '' );
+            if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $day ) || ! isset( $datasets[ $type ] ) ) {
+                continue;
+            }
+            list( $jy, $jm ) = $gregorianToJalaliYM( $day );
+            $jKey            = sprintf( '%04d-%02d', $jy, $jm );
+            if ( isset( $datasets[ $type ][ $jKey ] ) ) {
+                $datasets[ $type ][ $jKey ] += (int) $stat['count'];
             }
         }
         
         return [
             'priority' => [
                 'labels' => $priorityLabels,
-                'data' => $priorityData
+                'data'   => $priorityData,
+                'colors' => $priorityColors,
             ],
             'trends' => [
-                'labels' => array_values($months),
-                'incoming' => array_values($datasets['incoming']),
-                'outgoing' => array_values($datasets['outgoing']),
-                'internal' => array_values($datasets['internal'])
-            ]
+                'labels'   => array_values( $months ),
+                'incoming' => array_values( $datasets['incoming'] ),
+                'outgoing' => array_values( $datasets['outgoing'] ),
+                'internal' => array_values( $datasets['internal'] ),
+            ],
         ];
     }
     

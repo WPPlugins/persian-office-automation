@@ -7,6 +7,10 @@
 
 namespace PersianOfficeAutomation\Presentation\Controllers;
 
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
 use PersianOfficeAutomation\Application\Services\LetterAccessService;
 use PersianOfficeAutomation\Infrastructure\Repository\MeetingRepository;
 use PersianOfficeAutomation\Infrastructure\Repository\TaskRepository;
@@ -68,11 +72,11 @@ class CalendarController {
         $dbStart = $startDateGregorian . ' 00:00:00';
         $dbEnd = $endDateGregorian . ' 23:59:59';
         
-        // Fetch events
-        $meetings = $this->meetingRepo->findBetween($current_user_id, $dbStart, $dbEnd);
-        $tasks = $this->taskRepo->findBetween($current_user_id, $dbStart, $dbEnd);
-        $letters = $this->letterRepo->findDeadlinesBetween($dbStart, $dbEnd);
-        $dailyNotes = $this->dailyNoteRepo->findBetween($current_user_id, $dbStart, $dbEnd);
+        // Fetch events (respecting module access capabilities)
+        $meetings   = current_user_can( 'persian_oa_access_meetings' ) ? $this->meetingRepo->findBetween( $current_user_id, $dbStart, $dbEnd ) : [];
+        $tasks      = current_user_can( 'persian_oa_access_tasks' ) ? $this->taskRepo->findBetween( $current_user_id, $dbStart, $dbEnd ) : [];
+        $letters    = $this->letterRepo->findDeadlinesBetween( $dbStart, $dbEnd );
+        $dailyNotes = $this->dailyNoteRepo->findBetween( $current_user_id, $startDateGregorian, $endDateGregorian );
         
         // Merge events
         $events = [];
@@ -142,10 +146,12 @@ class CalendarController {
                     } else {
                         $letterUrl = admin_url( 'admin.php?page=persian-oa-incoming-letters&action=view&id=' . $letter->getId() );
                     }
+                    $letterTimeRaw = JalaliDate::toEnglishNumbers( JalaliDate::format( $letter->getDeadline(), 'H:i' ) );
+                    $letterTime    = ( $letterTimeRaw && $letterTimeRaw !== '-' && $letterTimeRaw !== '00:00' ) ? $letterTimeRaw : '23:59';
                     $events[$dayIndex][] = [
                         'id' => $letter->getId(),
                         'title' => 'مهلت نامه: ' . $letter->getSubject(),
-                        'time' => '23:59', // Usually end of day
+                        'time' => $letterTime,
                         'type' => 'letter',
                         'color' => '#ef4444', // Red
                         'url' => $letterUrl,
@@ -174,29 +180,53 @@ class CalendarController {
             }
         }
         
-        // Navigation Links
+        // Sort each day's events chronologically by time
+        foreach ( $events as $dayKey => $dayList ) {
+            usort(
+                $dayList,
+                static function ( $a, $b ) {
+                    $ta = JalaliDate::toEnglishNumbers( (string) ( $a['time'] ?? '00:00' ) );
+                    $tb = JalaliDate::toEnglishNumbers( (string) ( $b['time'] ?? '00:00' ) );
+                    return strcmp( $ta, $tb );
+                }
+            );
+            $events[ $dayKey ] = $dayList;
+        }
+
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only view mode & notice key; whitelisted.
+        $view_mode_raw = isset( $_GET['view'] ) ? sanitize_text_field( wp_unslash( $_GET['view'] ) ) : '';
+        $message_key   = isset( $_GET['message'] ) ? sanitize_key( wp_unslash( $_GET['message'] ) ) : '';
+        // phpcs:enable WordPress.Security.NonceVerification.Recommended
+        $calendar_view_mode = ( $view_mode_raw === 'agenda' ) ? 'agenda' : 'month';
+
+        $calendarMessages = [
+            'created' => '✅ رویداد با موفقیت ثبت شد.',
+        ];
+        $calendarMessage = $calendarMessages[ $message_key ] ?? '';
+
+        // Navigation Links (preserving current view mode)
         $nextMonth = $month + 1;
-        $nextYear = $year;
-        if ($nextMonth > 12) {
+        $nextYear  = $year;
+        if ( $nextMonth > 12 ) {
             $nextMonth = 1;
             $nextYear++;
         }
-        
+
         $prevMonth = $month - 1;
-        $prevYear = $year;
-        if ($prevMonth < 1) {
+        $prevYear  = $year;
+        if ( $prevMonth < 1 ) {
             $prevMonth = 12;
             $prevYear--;
         }
-        
-        $nextLink = admin_url("admin.php?page=persian-oa-calendar&y=$nextYear&m=$nextMonth");
-        $prevLink = admin_url("admin.php?page=persian-oa-calendar&y=$prevYear&m=$prevMonth");
-        $todayLink = admin_url("admin.php?page=persian-oa-calendar");
 
-        // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only view mode; whitelist month|agenda.
-        $view_mode_raw = isset( $_GET['view'] ) ? sanitize_text_field( wp_unslash( $_GET['view'] ) ) : '';
-        // phpcs:enable WordPress.Security.NonceVerification.Recommended
-        $calendar_view_mode = ( $view_mode_raw === 'agenda' ) ? 'agenda' : 'month';
+        $calendarBaseUrl = admin_url( 'admin.php?page=persian-oa-calendar' );
+        $viewArgs        = $calendar_view_mode === 'agenda' ? [ 'view' => 'agenda' ] : [];
+
+        $nextLink      = add_query_arg( array_merge( [ 'y' => $nextYear, 'm' => $nextMonth ], $viewArgs ), $calendarBaseUrl );
+        $prevLink      = add_query_arg( array_merge( [ 'y' => $prevYear, 'm' => $prevMonth ], $viewArgs ), $calendarBaseUrl );
+        $todayLink     = $viewArgs ? add_query_arg( $viewArgs, $calendarBaseUrl ) : $calendarBaseUrl;
+        $monthViewLink = add_query_arg( [ 'y' => $year, 'm' => $month, 'view' => 'month' ], $calendarBaseUrl );
+        $agendaViewLink = add_query_arg( [ 'y' => $year, 'm' => $month, 'view' => 'agenda' ], $calendarBaseUrl );
 
         require PERSIAN_OA_PLUGIN_DIR . 'includes/Presentation/Views/calendar.php';
     }

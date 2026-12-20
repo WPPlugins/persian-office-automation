@@ -99,8 +99,11 @@ class DailyNoteRepository implements DailyNoteRepositoryInterface {
         global $wpdb;
         $data = $note->toArray();
         unset( $data['id'] );
-        $wpdb->insert( $this->table, $data );
-        return (int) $wpdb->insert_id;
+        $now                = current_time( 'mysql' );
+        $data['created_at'] = $now;
+        $data['updated_at'] = $now;
+        $inserted           = $wpdb->insert( $this->table, $data );
+        return $inserted ? (int) $wpdb->insert_id : 0;
     }
 
     public function update( DailyNote $note ): bool {
@@ -108,7 +111,9 @@ class DailyNoteRepository implements DailyNoteRepositoryInterface {
         $data = $note->toArray();
         $id   = (int) $data['id'];
         unset( $data['id'] );
-        return (bool) $wpdb->update( $this->table, $data, [ 'id' => $id, 'user_id' => $note->getUserId() ] );
+        $data['updated_at'] = current_time( 'mysql' );
+        $updated            = $wpdb->update( $this->table, $data, [ 'id' => $id, 'user_id' => $note->getUserId() ] );
+        return $updated !== false;
     }
 
     public function delete( int $id, int $userId ): bool {

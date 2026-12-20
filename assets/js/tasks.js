@@ -395,7 +395,7 @@ jQuery(document).ready(function($) {
             if (res && res.success) {
                 const progress = (res.data && typeof res.data.progress !== 'undefined') ? res.data.progress : res.progress;
                 if (typeof progress !== 'undefined') {
-                    $('.persian-oa-progress-value').text(progress + '%');
+                    $('.persian-oa-progress-value').css('width', progress + '%');
                     $('.persian-oa-progress-bar-fill').css('width', progress + '%');
                 }
             } else {

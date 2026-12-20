@@ -225,73 +225,73 @@ $meetingId = $meeting->getId();
 </div>
 
 <?php
-wp_add_inline_script('persian-oa-admin', "
+wp_add_inline_script('persian-oa-admin', '
 jQuery(document).ready(function($) {
-    function padHour(h) { return (h < 10 ? '0' : '') + h; }
-    function currentHourStr() { var d = new Date(); return padHour(d.getHours()) + ':00'; }
-    function nextHourStr() { var d = new Date(); return padHour((d.getHours() + 1) % 24) + ':00'; }
+    function padHour(h) { return (h < 10 ? "0" : "") + h; }
+    function currentHourStr() { var d = new Date(); return padHour(d.getHours()) + ":00"; }
+    function nextHourStr() { var d = new Date(); return padHour((d.getHours() + 1) % 24) + ":00"; }
     function syncStartDateTime() {
-        var datePart = $('#meeting-date-gregorian-date').val();
-        var timePart = $('#meeting-time').val() || currentHourStr();
-        if (datePart) $('#meeting-date-gregorian').val(datePart + ' ' + timePart + ':00');
+        var datePart = $("#meeting-date-gregorian-date").val();
+        var timePart = $("#meeting-time").val() || currentHourStr();
+        if (datePart) $("#meeting-date-gregorian").val(datePart + " " + timePart + ":00");
     }
     function syncEndDateTime() {
-        var datePart = $('#meeting-end-date-gregorian-date').val();
-        var timePart = $('#end-time').val() || nextHourStr();
-        if (datePart) $('#meeting-end-date-gregorian').val(datePart + ' ' + timePart + ':00');
+        var datePart = $("#meeting-end-date-gregorian-date").val();
+        var timePart = $("#end-time").val() || nextHourStr();
+        if (datePart) $("#meeting-end-date-gregorian").val(datePart + " " + timePart + ":00");
     }
     function parseGregorian(val) {
         if (!val || !val.trim()) return null;
-        var d = new Date(val.replace(/-/g, '/'));
+        var d = new Date(val.replace(/-/g, "/"));
         return isNaN(d.getTime()) ? null : d;
     }
     function updateDuration() {
         syncStartDateTime();
         syncEndDateTime();
-        var startVal = $('#meeting-date-gregorian').val();
-        var endVal = $('#meeting-end-date-gregorian').val();
+        var startVal = $("#meeting-date-gregorian").val();
+        var endVal = $("#meeting-end-date-gregorian").val();
         var start = parseGregorian(startVal);
         var end = parseGregorian(endVal);
-        var \$display = $('#persian-oa-duration-display');
-        var \$minutes = $('#persian-oa-duration-minutes');
+        var $display = $("#persian-oa-duration-display");
+        var $minutes = $("#persian-oa-duration-minutes");
         if (!start || !end) {
-            \$display.text('—');
-            \$minutes.val('0');
+            $display.text("—");
+            $minutes.val("0");
             return;
         }
         var diffMs = end.getTime() - start.getTime();
         var diffMins = Math.round(diffMs / 60000);
         if (diffMins < 0) {
-            \$display.text('زمان پایان باید بعد از شروع باشد');
-            \$minutes.val('0');
+            $display.text("زمان پایان باید بعد از شروع باشد");
+            $minutes.val("0");
             return;
         }
-        \$minutes.val(String(diffMins));
+        $minutes.val(String(diffMins));
         if (diffMins < 60) {
-            \$display.text(diffMins + ' دقیقه');
+            $display.text(diffMins + " دقیقه");
         } else if (diffMins === 60) {
-            \$display.text('۱ ساعت');
+            $display.text("۱ ساعت");
         } else if (diffMins === 90) {
-            \$display.text('۱ ساعت و نیم');
+            $display.text("۱ ساعت و نیم");
         } else if (diffMins % 60 === 0) {
-            \$display.text((diffMins / 60) + ' ساعت');
+            $display.text((diffMins / 60) + " ساعت");
         } else {
-            \$display.text(Math.floor(diffMins / 60) + ' ساعت و ' + (diffMins % 60) + ' دقیقه');
+            $display.text(Math.floor(diffMins / 60) + " ساعت و " + (diffMins % 60) + " دقیقه");
         }
     }
-    if (typeof SimplePersianDatePicker !== 'undefined') {
+    if (typeof SimplePersianDatePicker !== "undefined") {
         new SimplePersianDatePicker(
-            document.getElementById('meeting-date-jalali'),
-            document.getElementById('meeting-date-gregorian-date'),
+            document.getElementById("meeting-date-jalali"),
+            document.getElementById("meeting-date-gregorian-date"),
             { defaultToday: false, onSelect: function() { syncStartDateTime(); updateDuration(); } }
         );
         new SimplePersianDatePicker(
-            document.getElementById('meeting-end-date-jalali'),
-            document.getElementById('meeting-end-date-gregorian-date'),
+            document.getElementById("meeting-end-date-jalali"),
+            document.getElementById("meeting-end-date-gregorian-date"),
             { defaultToday: false, onSelect: function() { syncEndDateTime(); updateDuration(); } }
         );
     }
-    $('#meeting-time, #end-time').on('change input', updateDuration);
+    $("#meeting-time, #end-time").on("change input", updateDuration);
     setInterval(updateDuration, 800);
     updateDuration();
 
@@ -307,17 +307,17 @@ jQuery(document).ready(function($) {
         return maxNum + 1;
     }
     function insertNumberedItem() {
-        var ta = document.getElementById('persian-oa-meeting-description');
+        var ta = document.getElementById("persian-oa-meeting-description");
         if (!ta) return;
         var start = ta.selectionStart, end = ta.selectionEnd;
         var text = ta.value;
         var nextNum = getNextNumberedIndex(text);
-        var insertion = (start > 0 && text[start - 1] !== '\n' ? '\n' : '') + nextNum + '. ';
+        var insertion = (start > 0 && text[start - 1] !== "\n" ? "\n" : "") + nextNum + ". ";
         ta.value = text.slice(0, start) + insertion + text.slice(end);
         ta.selectionStart = ta.selectionEnd = start + insertion.length;
         ta.focus();
     }
-    $('#persian-oa-add-numbered-item').on('click', insertNumberedItem);
+    $("#persian-oa-add-numbered-item").on("click", insertNumberedItem);
 });
-");
+');
 ?>

@@ -29,6 +29,12 @@ $status_labels = [
 	'held'      => 'برگزار شده',
 	'cancelled' => 'لغو شده',
 ];
+$recurrence_labels = [
+	'none'    => 'بدون تکرار',
+	'daily'   => 'روزانه',
+	'weekly'  => 'هفتگی',
+	'monthly' => 'ماهانه',
+];
 $attendance_labels = [
 	'pending'  => 'در انتظار',
 	'accepted' => 'حضور',
@@ -59,8 +65,14 @@ $organizer = get_userdata( (int) $meeting->getOrganizerId() );
 				</h1>
 				<p class="persian-oa-subtitle">
 					<?php echo esc_html( JalaliDate::format( $meeting->getMeetingDate(), 'datetime' ) ); ?>
+					<?php if ( $meeting->getEndDate() ) : ?>
+						تا <?php echo esc_html( JalaliDate::format( $meeting->getEndDate(), 'datetime' ) ); ?>
+					<?php endif; ?>
 					• <?php echo esc_html( $meeting->getLocation() ); ?>
 					• <?php echo esc_html( $status_labels[ $meeting->getStatus() ] ?? $meeting->getStatus() ); ?>
+					<?php if ( $meeting->getRecurrence() && $meeting->getRecurrence() !== 'none' ) : ?>
+						• تکرار: <?php echo esc_html( $recurrence_labels[ $meeting->getRecurrence() ] ?? $meeting->getRecurrence() ); ?>
+					<?php endif; ?>
 				</p>
 			</div>
 			<div style="display:flex;gap:8px;">
@@ -82,17 +94,21 @@ $organizer = get_userdata( (int) $meeting->getOrganizerId() );
 	<div class="persian-oa-card persian-oa-mb-4">
 		<div style="padding:24px;">
 			<h3 style="margin-top:0;">شرکت‌کنندگان و حضور</h3>
-			<table class="persian-oa-table">
-				<thead><tr><th>نام</th><th>وضعیت حضور</th></tr></thead>
-				<tbody>
-					<?php foreach ( $participants as $p ) : ?>
-						<tr>
-							<td><?php echo esc_html( $p->display_name ?? '-' ); ?></td>
-							<td><?php echo esc_html( $attendance_labels[ $p->attendance ?? 'pending' ] ?? $p->attendance ); ?></td>
-						</tr>
-					<?php endforeach; ?>
-				</tbody>
-			</table>
+			<?php if ( ! empty( $participants ) ) : ?>
+				<table class="persian-oa-table">
+					<thead><tr><th>نام</th><th>وضعیت حضور</th></tr></thead>
+					<tbody>
+						<?php foreach ( $participants as $p ) : ?>
+							<tr>
+								<td><?php echo esc_html( $p->display_name ?? '-' ); ?></td>
+								<td><?php echo esc_html( $attendance_labels[ $p->attendance ?? 'pending' ] ?? $p->attendance ); ?></td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php else : ?>
+				<p style="color: var(--persian-oa-gray-600); margin: 0;">هیچ شرکت‌کننده‌ای برای این جلسه ثبت نشده است.</p>
+			<?php endif; ?>
 
 			<?php
 			$is_participant = false;

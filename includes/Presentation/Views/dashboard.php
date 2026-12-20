@@ -11,6 +11,7 @@ if ( ! current_user_can( 'persian_oa_access' ) ) {
 use PersianOfficeAutomation\Application\Services\CartableService;
 use PersianOfficeAutomation\Application\Services\LetterAccessService;
 use PersianOfficeAutomation\Application\Services\NotificationService;
+use PersianOfficeAutomation\Application\Services\SecretariatService;
 use PersianOfficeAutomation\Common\JalaliDate;
 use PersianOfficeAutomation\Common\UIHelper;
 use PersianOfficeAutomation\Common\SettingsHelper;
@@ -26,11 +27,13 @@ $can_manage_set    = current_user_can( 'persian_oa_manage_settings' );
 
 $repo = new CorrespondenceRepository();
 if ( $can_view_letters ) {
-    $counts   = $repo->getDashboardCounts( LetterAccessService::isSupervisor( $current_user_id ) ? null : $current_user_id );
-    $total    = $counts['total'];
-    $incoming = $counts['incoming'];
-    $outgoing = $counts['outgoing'];
-    $pending  = $counts['pending'];
+    $is_supervisor   = LetterAccessService::isSupervisor( $current_user_id );
+    $secretariat_ids = $is_supervisor ? null : SecretariatService::getAccessibleIdsForUser( $current_user_id );
+    $counts          = $repo->getDashboardCounts( $is_supervisor ? null : $current_user_id, $secretariat_ids );
+    $total           = $counts['total'];
+    $incoming        = $counts['incoming'];
+    $outgoing        = $counts['outgoing'];
+    $pending         = CartableService::getPendingCount( $current_user_id );
 } else {
     $total    = CartableService::getInboxCount( $current_user_id );
     $incoming = CartableService::getInboxCount( $current_user_id, true );
@@ -42,6 +45,7 @@ if ( $can_view_letters ) {
 $chartLabels   = [];
 $chartIncoming = [];
 $chartOutgoing = [];
+$chartInternal = [];
 
 $monthNames = [
     1 => 'فروردین', 2 => 'اردیبهشت', 3 => 'خرداد', 4 => 'تیر', 5 => 'مرداد', 6 => 'شهریور',
@@ -66,10 +70,11 @@ if ( $can_view_org_stats ) {
         list($endGY, $endGM, $endGD) = JalaliDate::jalaliToGregorian( $y, $m, $daysInMonth );
         $endDate = sprintf( '%04d-%02d-%02d 23:59:59', $endGY, $endGM, $endGD );
 
-        $monthCounts = $repo->getMonthlyCounts( $startDate, $endDate );
+        $monthCounts     = $repo->getMonthlyCounts( $startDate, $endDate );
         $chartLabels[]   = $monthNames[ $m ] . ' ' . JalaliDate::convertNumbers( (string) $y );
         $chartIncoming[] = $monthCounts['incoming'];
         $chartOutgoing[] = $monthCounts['outgoing'];
+        $chartInternal[] = $monthCounts['internal'] ?? 0;
     }
 }
 
@@ -78,8 +83,10 @@ $currIncoming = isset($chartIncoming[5]) ? $chartIncoming[5] : 0;
 $prevIncoming = isset($chartIncoming[4]) ? $chartIncoming[4] : 0;
 $currOutgoing = isset($chartOutgoing[5]) ? $chartOutgoing[5] : 0;
 $prevOutgoing = isset($chartOutgoing[4]) ? $chartOutgoing[4] : 0;
-$currTotal = $currIncoming + $currOutgoing;
-$prevTotal = $prevIncoming + $prevOutgoing;
+$currInternal = isset($chartInternal[5]) ? $chartInternal[5] : 0;
+$prevInternal = isset($chartInternal[4]) ? $chartInternal[4] : 0;
+$currTotal    = $currIncoming + $currOutgoing + $currInternal;
+$prevTotal    = $prevIncoming + $prevOutgoing + $prevInternal;
 
 $pctIncoming = $prevIncoming > 0
     ? round(( $currIncoming - $prevIncoming ) / $prevIncoming * 100)
@@ -92,8 +99,10 @@ $pctTotal = $prevTotal > 0
     : ( $currTotal > 0 ? 100 : 0 );
 
 $statCardStyle = 'text-decoration: none; color: inherit; display: block; cursor: pointer;';
-$urlTotal    = $can_view_letters ? admin_url( 'admin.php?page=persian-oa-incoming-letters' ) : admin_url( 'admin.php?page=persian-oa-cartable-inbox' );
-$urlIncoming = $can_view_letters ? admin_url( 'admin.php?page=persian-oa-incoming-letters' ) : admin_url( 'admin.php?page=persian-oa-cartable-inbox' );
+$urlTotal    = $can_view_letters
+    ? ( current_user_can( 'persian_oa_view_reports' ) ? admin_url( 'admin.php?page=persian-oa-reports' ) : admin_url( 'admin.php?page=persian-oa-incoming-letters' ) )
+    : admin_url( 'admin.php?page=persian-oa-cartable-inbox' );
+$urlIncoming = $can_view_letters ? admin_url( 'admin.php?page=persian-oa-incoming-letters' ) : admin_url( 'admin.php?page=persian-oa-cartable-inbox&unread=1' );
 $urlOutgoing = $can_view_letters ? admin_url( 'admin.php?page=persian-oa-outgoing' ) : admin_url( 'admin.php?page=persian-oa-cartable-sent' );
 $urlPending  = admin_url( 'admin.php?page=persian-oa-cartable-pending' );
 $hidden_cards = NotificationService::hiddenDashboardCards( $current_user_id );
@@ -209,7 +218,7 @@ $hidden_cards = NotificationService::hiddenDashboardCards( $current_user_id );
     </div>
 
     <!-- Charts & Activity -->
-    <div class="persian-oa-grid-2-1">
+    <div class="<?php echo esc_attr( $can_view_org_stats ? 'persian-oa-grid-2-1' : 'persian-oa-dashboard-single' ); ?>"<?php echo $can_view_org_stats ? '' : ' style="margin-bottom: 32px;"'; ?>>
         <?php if ( $can_view_org_stats ) : ?>
         <!-- Chart Card -->
         <div class="persian-oa-card">
@@ -301,22 +310,26 @@ $hidden_cards = NotificationService::hiddenDashboardCards( $current_user_id );
                                 'internal' => '📝 داخلی',
                             ];
                             $statusColors = [
-                                'pending'  => 'warning',
-                                'approved' => 'success',
-                                'sent'     => 'success',
-                                'read'     => 'success',
-                                'rejected' => 'danger',
-                                'draft'    => 'primary',
-                                'archived' => 'secondary',
+                                'pending'   => 'warning',
+                                'approved'  => 'success',
+                                'sent'      => 'success',
+                                'read'      => 'success',
+                                'replied'   => 'success',
+                                'rejected'  => 'danger',
+                                'cancelled' => 'danger',
+                                'draft'     => 'primary',
+                                'archived'  => 'secondary',
                             ];
                             $statusLabels = [
-                                'pending'  => 'در انتظار',
-                                'approved' => 'تایید شده',
-                                'sent'     => 'ارسال شده',
-                                'read'     => 'خوانده شده',
-                                'rejected' => 'رد شده',
-                                'draft'    => 'پیش‌نویس',
-                                'archived' => 'بایگانی شده',
+                                'pending'   => 'در انتظار',
+                                'approved'  => 'تایید شده',
+                                'sent'      => 'ارسال شده',
+                                'read'      => 'خوانده شده',
+                                'replied'   => 'پاسخ داده شده',
+                                'rejected'  => 'رد شده',
+                                'cancelled' => 'باطل شده',
+                                'draft'     => 'پیش‌نویس',
+                                'archived'  => 'بایگانی شده',
                             ];
                             foreach ( $recent as $item ) {
                                 $typeLabel   = $typeLabels[ $item->type ] ?? '📄 نامه';

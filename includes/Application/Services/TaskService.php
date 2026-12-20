@@ -48,6 +48,8 @@ class TaskService {
             $task->setStartDate($dto->startDateGregorian);
         } elseif (!empty($dto->startDate)) {
             $task->setStartDate(JalaliDate::jalaliToGregorianString($dto->startDate));
+        } else {
+            $task->setStartDate(null);
         }
 
         if (!empty($dto->deadlineGregorian)) {
@@ -58,6 +60,10 @@ class TaskService {
         
         $task->setChecklist($dto->checklist);
         $task->setProgress($dto->progress);
+        if ( $dto->status === 'completed' ) {
+            $task->setCompletedAt( current_time( 'mysql' ) );
+            $task->setProgress( 100 );
+        }
         $task->setTags($dto->tags);
         
         $id = $this->repository->save($task);
@@ -128,7 +134,7 @@ class TaskService {
             } elseif ( $dto->status !== 'completed' ) {
                 $task->setCompletedAt( null );
                 if ( $previousStatus === 'completed' ) {
-                    $checklist = $task->getChecklist();
+                    $checklist = json_decode( (string) $task->getChecklist(), true );
                     if ( ! empty( $checklist ) && is_array( $checklist ) ) {
                         $doneCount = count( array_filter( $checklist, static function ( $item ) {
                             return ! empty( $item['checked'] );
@@ -154,6 +160,8 @@ class TaskService {
             $task->setStartDate($dto->startDateGregorian);
         } elseif (!empty($dto->startDate)) {
             $task->setStartDate(JalaliDate::jalaliToGregorianString($dto->startDate));
+        } else {
+            $task->setStartDate(null);
         }
         
         $result = $this->repository->update($task);
@@ -197,11 +205,15 @@ class TaskService {
 
         $task->setChecklist($checklist);
         $items = json_decode( (string) $checklist, true );
-        if ( is_array( $items ) && count( $items ) > 0 && $task->getStatus() !== 'completed' ) {
-            $done = count( array_filter( $items, static function ( $item ) {
-                return ! empty( $item['checked'] );
-            } ) );
-            $task->setProgress( (int) round( $done / count( $items ) * 100 ) );
+        if ( $task->getStatus() !== 'completed' ) {
+            if ( is_array( $items ) && count( $items ) > 0 ) {
+                $done = count( array_filter( $items, static function ( $item ) {
+                    return ! empty( $item['checked'] );
+                } ) );
+                $task->setProgress( (int) round( $done / count( $items ) * 100 ) );
+            } else {
+                $task->setProgress( 0 );
+            }
         }
         $this->repository->update($task);
         return ['success' => true, 'progress' => (int) $task->getProgress()];

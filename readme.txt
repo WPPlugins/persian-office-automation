@@ -4,7 +4,7 @@ Tags: automation, office, correspondence, dabirkhane, letter-management
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.5.5
+Stable tag: 3.5.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -41,6 +41,15 @@ Office automation for WordPress: mailroom, letters, cartable, letterheads, daily
 * **اعلان‌ها:** صفحهٔ اعلان‌ها، نشان زنده در منو و نوار مدیریت، علامت‌گذاری خوانده‌شده، ترجیح ایمیل هر کاربر و یادآوری مهلت.
 * **آمادهٔ چندزبانگی:** بستهٔ ترجمه و Text Domain استاندارد برای توسعهٔ آینده.
 * **حفاظت از فایل‌های آپلودشده:** پیوست نامه‌ها، فایل وظایف، لوگو و آیکون در پوشهٔ خصوصی ذخیره می‌شوند و فقط کاربر لاگین‌شده با مجوز مجاز می‌تواند آن‌ها را دانلود کند.
+
+**امکانات نسخه ۳.۵.۶**
+
+* **گزارش‌ها:** فیلتر دبیرخانه، خروجی CSV کامل‌تر (وضعیت، اولویت و روند ماهانه)، محاسبهٔ روند بر اساس ماه شمسی، ادغام اولویت‌های هم‌معنی، و لینک جلسات پیش‌رو.
+* **داشبورد:** شمارش نامه‌ها محدود به دبیرخانه‌های مجاز، تعداد «در انتظار» از کارتابل، لحاظ نامهٔ داخلی در روند ماه‌به‌ماه، و حذف نامه‌های باطل از آمار و فهرست اخیر.
+* **تقویم:** نمایش رویدادها بر اساس دسترسی ماژول، زمان واقعی مهلت نامه، مرتب‌سازی ساعتی، حفظ نمای ماهانه یا لیست، و کنترل صفحه‌کلید.
+* **یادداشت روزانه:** جستجوی پایدار، پیام خطا به‌جای قطع صفحه، ثبت زمان ایجاد و ویرایش، و پنهان شدن یادداشت در حال ویرایش از فهرست همان روز.
+* **وظایف و جلسات:** پاک کردن تاریخ شروع، اصلاح پیشرفت چک‌لیست، بازنشانی چک‌لیست در تکرار وظیفه، نمایش زمان پایان و تکرار جلسه، و توقف تکرار جلسه‌های لغوشده.
+* **دسترسی:** مشاهدهٔ نامهٔ داخلی برای ذی‌نفعان دارای دسترسی دبیرخانه، حتی بدون مجوز مشاهدهٔ همهٔ نامه‌ها.
 
 **امکانات نسخه ۳.۵.۵**
 
@@ -113,6 +122,15 @@ Office automation for WordPress: mailroom, letters, cartable, letterheads, daily
 * **Notifications:** A notifications page, a live menu badge, mark-as-read, a per-user e-mail preference and deadline reminders.
 * **Translation-ready:** Text domain and languages folder for i18n.
 * **Protected uploads:** Letter attachments, task files, letterhead logos and title icons are stored privately and downloaded only by logged-in users with permission.
+
+**Added in version 3.5.6**
+
+* **Reports:** Secretariat filter, a fuller CSV export (status, priority and monthly trends), Jalali-month trend buckets, merged synonym priorities, and links to upcoming meetings.
+* **Dashboard:** Letter counts scoped to accessible secretariats, pending totals from the cartable, internal letters included in month-over-month totals, and cancelled letters removed from stats and the recent list.
+* **Calendar:** Events gated by module access, real letter-deadline times, chronological sorting, preserved month/agenda view, and keyboard controls.
+* **Daily notes:** Stable search, inline error messages instead of a hard stop, created/updated timestamps, and hiding the note currently being edited from that day’s list.
+* **Tasks and meetings:** Clearable start dates, checklist progress fixes, checklist reset on recurring task clones, meeting end time and recurrence on the view page, and no recurrence clones for cancelled meetings.
+* **Access:** Internal letter view for stakeholders with office access, even without permission to browse every letter.
 
 **Added in version 3.5.5**
 
@@ -206,6 +224,22 @@ No. Since 3.0.19, plugin uploads are stored in a private folder (`wp-content/upl
 2. **ثبت نامه / Letter registration:** رابط کاربری برای ثبت نامه وارده یا صادره با فیلدهای استاندارد دبیرخانه / Standard mailroom fields for incoming or outgoing letters.
 
 == Changelog ==
+
+= 3.5.6 =
+* Reports can filter by secretariat; CSV export includes date range, secretariat, status, priority, tasks and monthly trends. Trend charts use Jalali month boundaries, and synonym priorities such as immediate/urgent are merged.
+* گزارش‌ها فیلتر دبیرخانه دارند؛ خروجی CSV بازه، دبیرخانه، وضعیت، اولویت، وظایف و روند ماهانه را شامل می‌شود. نمودار روند بر اساس ماه شمسی است و اولویت‌های هم‌معنی مثل آنی/فوری ادغام می‌شوند.
+* Dashboard letter counts respect accessible secretariats; pending count comes from the cartable; month-over-month totals include internal letters; cancelled letters are excluded from monthly stats and the recent list.
+* شمارش نامه‌های داشبورد به دبیرخانه‌های مجاز محدود است؛ تعداد در انتظار از کارتابل می‌آید؛ روند ماه‌به‌ماه نامهٔ داخلی را هم حساب می‌کند؛ نامه‌های باطل از آمار ماهانه و فهرست اخیر حذف می‌شوند.
+* Calendar shows meetings and tasks only with the matching module capability; letter deadlines use the stored time; events are sorted by time; month/agenda navigation keeps the current view; Escape/Enter work on the day modal.
+* تقویم جلسات و وظایف را فقط با دسترسی همان ماژول نشان می‌دهد؛ مهلت نامه ساعت واقعی دارد؛ رویدادها بر اساس ساعت مرتب می‌شوند؛ جابه‌جایی ماه نمای فعلی را حفظ می‌کند؛ Escape و Enter روی پنجرهٔ روز کار می‌کنند.
+* Daily-note search uses a dedicated query argument, empty or missing notes redirect with an error notice, and created/updated timestamps are stored.
+* جستجوی یادداشت روزانه پارامتر جدا دارد؛ یادداشت خالی یا ناموجود با پیام خطا برمی‌گردد؛ زمان ایجاد و ویرایش ذخیره می‌شود.
+* Tasks can clear the start date; creating a completed task sets progress to 100; empty checklists reset progress; recurring clones uncheck checklist items; overdue checks use the site timezone.
+* در وظایف می‌توان تاریخ شروع را پاک کرد؛ ثبت وظیفهٔ تکمیل‌شده پیشرفت را ۱۰۰ می‌کند؛ چک‌لیست خالی پیشرفت را صفر می‌کند؛ نسخهٔ تکراری چک‌لیست را از نو می‌سازد؛ تأخیر با منطقهٔ زمانی سایت سنجیده می‌شود.
+* Meeting view shows end time, recurrence and an empty-participants notice; cancelled meetings are skipped by the recurrence job and omitted from upcoming-meeting reports.
+* مشاهدهٔ جلسه زمان پایان، تکرار و پیام نبود شرکت‌کننده را نشان می‌دهد؛ جلسهٔ لغوشده در تکرار و گزارش جلسات پیش‌رو لحاظ نمی‌شود.
+* Users with office access can open an internal letter they are involved in, even without the view-all-letters capability. Hidden letter routes stay available for referral and CC stakeholders.
+* کاربر دارای دسترسی دبیرخانه می‌تواند نامهٔ داخلی مرتبط با خودش را باز کند، حتی بدون مجوز مشاهدهٔ همهٔ نامه‌ها. مسیرهای پنهان نامه برای افراد ارجاع و رونوشت در دسترس می‌ماند.
 
 = 3.5.5 =
 * Fixed org chart batch save so swapping managers in one save no longer falsely triggers a cycle; added cycle warning notice and business-process enabled checks on save and frontend shortcode.
@@ -347,6 +381,10 @@ No. Since 3.0.19, plugin uploads are stored in a private folder (`wp-content/upl
 *   Fixed Jalali date picker issues.
 
 == Upgrade Notice ==
+
+= 3.5.6 =
+Reports secretariat filter, dashboard and calendar fixes, daily-note search, and task/meeting corrections. Back up before updating.
+فیلتر دبیرخانه در گزارش‌ها، اصلاح داشبورد و تقویم، جستجوی یادداشت روزانه و رفع وظایف و جلسات. پیش از به‌روزرسانی پشتیبان بگیرید.
 
 = 3.5.5 =
 Security hardening, org chart fixes, draft/referral corrections, live notifications, and meeting/task improvements. Back up before updating.

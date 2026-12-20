@@ -540,6 +540,11 @@
     color: #991b1b;
 }
 
+.persian-oa-badge-secondary {
+    background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+    color: #374151;
+}
+
 /* ==================== Forms ==================== */
 .persian-oa-input, .persian-oa-select, .persian-oa-textarea {
     width: 100%;

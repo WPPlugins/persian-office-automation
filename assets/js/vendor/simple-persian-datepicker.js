@@ -144,6 +144,8 @@
                         } else {
                             this.input.value = JalaliCalendar.format(y, m, d);
                             this.selectedDate = { year: y, month: m, day: d };
+                            this.currentYear = y;
+                            this.currentMonth = m;
                             // Fix hidden value to be Gregorian for consistency
                             var g = JalaliCalendar.toGregorian(y, m, d);
                             this.hidden.value = g[0] + '-' + (g[1] < 10 ? '0' + g[1] : g[1]) + '-' + (g[2] < 10 ? '0' + g[2] : g[2]);
@@ -158,6 +160,8 @@
                         } else {
                             this.input.value = JalaliCalendar.format(jalali[0], jalali[1], jalali[2]);
                             this.selectedDate = { year: jalali[0], month: jalali[1], day: jalali[2] };
+                            this.currentYear = jalali[0];
+                            this.currentMonth = jalali[1];
                         }
                     }
                 } else if (this.options.defaultToday) {

@@ -134,9 +134,14 @@ $dayUrlBase    = add_query_arg( [ 'page' => 'persian-oa-daily-notes', 'y' => $ye
 .persian-oa-daily-notes-wrap .persian-oa-daily-note-tag { font-size: 11px; padding: 2px 8px; background: #ede9fe; color: #6d28d9; border-radius: 999px; }
 .persian-oa-daily-notes-wrap .persian-oa-daily-note-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 </style>
-    <?php if ( $message ) : ?>
+    <?php if ( ! empty( $message ) ) : ?>
         <div class="persian-oa-alert persian-oa-alert-success" style="margin-bottom: 20px;">
             <?php echo esc_html( $message ); ?>
+        </div>
+    <?php endif; ?>
+    <?php if ( ! empty( $errorMessage ) ) : ?>
+        <div class="persian-oa-alert persian-oa-alert-danger" style="margin-bottom: 20px;">
+            <?php echo esc_html( $errorMessage ); ?>
         </div>
     <?php endif; ?>
 
@@ -242,7 +247,7 @@ $dayUrlBase    = add_query_arg( [ 'page' => 'persian-oa-daily-notes', 'y' => $ye
                             <?php echo esc_html( JalaliDate::convertNumbers( $selectedJalali ) ); ?>
                         </h3>
                         <p style="margin: 4px 0 0; font-size: 12px; color: var(--persian-oa-gray-500);">
-                            <?php echo esc_html( count( $notesForDay ) ); ?> یادداشت
+                            <?php echo esc_html( JalaliDate::convertNumbers( (string) count( $notesForDay ) ) ); ?> یادداشت
                         </p>
                     </div>
                     <?php if ( $editingNote ) : ?>
@@ -250,17 +255,28 @@ $dayUrlBase    = add_query_arg( [ 'page' => 'persian-oa-daily-notes', 'y' => $ye
                     <?php endif; ?>
                 </div>
                 <div style="padding: 16px 20px;">
+                    <?php
+                    $visibleNotesForDay = array_values(
+                        array_filter(
+                            $notesForDay,
+                            static function ( $candidate ) use ( $editingNote ) {
+                                return ! ( $editingNote && $editingNote->getId() === $candidate->getId() );
+                            }
+                        )
+                    );
+                    ?>
                     <?php if ( empty( $notesForDay ) && ! $editingNote ) : ?>
                         <div class="persian-oa-daily-notes-empty">
                             <span style="font-size: 40px;">📝</span>
                             <p>هنوز یادداشتی برای این روز ثبت نشده است.</p>
                         </div>
+                    <?php elseif ( empty( $visibleNotesForDay ) && $editingNote ) : ?>
+                        <div class="persian-oa-daily-notes-empty" style="padding: 20px;">
+                            <p style="margin: 0;">در حال ویرایش این یادداشت در فرم پایین هستید.</p>
+                        </div>
                     <?php else : ?>
                         <div class="persian-oa-daily-notes-list">
-                            <?php foreach ( $notesForDay as $note ) :
-                                if ( $editingNote && $editingNote->getId() === $note->getId() ) {
-                                    continue;
-                                }
+                            <?php foreach ( $visibleNotesForDay as $note ) :
                                 $editUrl   = add_query_arg( [ 'action' => 'edit', 'id' => $note->getId(), 'd' => $day ], $dayUrlBase );
                                 $deleteUrl = wp_nonce_url(
                                     admin_url( 'admin-post.php?action=persian_oa_delete_daily_note&id=' . $note->getId() ),
@@ -373,13 +389,28 @@ $dayUrlBase    = add_query_arg( [ 'page' => 'persian-oa-daily-notes', 'y' => $ye
             <h3 style="margin: 0; font-size: 16px;">
                 <?php echo $search ? '🔍 نتایج جستجو' : '🕐 یادداشت‌های اخیر'; ?>
             </h3>
-            <form method="get" action="" style="display: flex; gap: 8px;">
-                <input type="hidden" name="page" value="persian-oa-daily-notes">
-                <input type="text" name="s" class="persian-oa-input" placeholder="جستجو در یادداشت‌ها..."
+            <?php
+            $searchActionParts = wp_parse_url( $baseUrl );
+            $searchActionUrl   = ! empty( $searchActionParts['path'] ) ? $searchActionParts['path'] : '';
+            $searchHiddenArgs  = [];
+            if ( ! empty( $searchActionParts['query'] ) ) {
+                parse_str( $searchActionParts['query'], $searchHiddenArgs );
+            }
+            $searchHiddenArgs['page'] = 'persian-oa-daily-notes';
+            $searchHiddenArgs['y']    = $year;
+            $searchHiddenArgs['m']    = $month;
+            $searchHiddenArgs['d']    = $day;
+            $clearSearchUrl           = add_query_arg( [ 'y' => $year, 'm' => $month, 'd' => $day ], $baseUrl );
+            ?>
+            <form method="get" action="<?php echo esc_url( $searchActionUrl ); ?>" style="display: flex; gap: 8px;">
+                <?php foreach ( $searchHiddenArgs as $argKey => $argVal ) : ?>
+                    <input type="hidden" name="<?php echo esc_attr( (string) $argKey ); ?>" value="<?php echo esc_attr( (string) $argVal ); ?>">
+                <?php endforeach; ?>
+                <input type="text" name="note_search" class="persian-oa-input" placeholder="جستجو در یادداشت‌ها..."
                        value="<?php echo esc_attr( $search ); ?>" style="min-width: 220px;">
                 <button type="submit" class="button">جستجو</button>
                 <?php if ( $search ) : ?>
-                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-daily-notes' ) ); ?>" class="button">پاک کردن</a>
+                    <a href="<?php echo esc_url( $clearSearchUrl ); ?>" class="button">پاک کردن</a>
                 <?php endif; ?>
             </form>
         </div>

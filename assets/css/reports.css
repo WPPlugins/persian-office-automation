@@ -183,6 +183,27 @@
 
 .persian-oa-reports-header__actions {
     flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.persian-oa-reports-filter-form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 0;
+}
+
+.persian-oa-reports-export-form {
+    margin: 0;
+}
+
+.persian-oa-reports-select {
+    min-width: 160px;
+    background: #ffffff;
 }
 
 .persian-oa-reports-header__print-btn {
@@ -502,6 +523,16 @@
 .persian-oa-reports-page .persian-oa-table td.persian-oa-meeting-title {
     font-weight: 600;
     color: var(--persian-oa-gray-800);
+}
+
+.persian-oa-reports-page .persian-oa-table td.persian-oa-meeting-title a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.persian-oa-reports-page .persian-oa-table td.persian-oa-meeting-title a:hover {
+    color: var(--persian-oa-primary);
+    text-decoration: underline;
 }
 
 .persian-oa-reports-page .persian-oa-table td.persian-oa-meeting-date {

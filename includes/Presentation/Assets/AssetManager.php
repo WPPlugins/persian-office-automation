@@ -58,6 +58,7 @@ class AssetManager {
         // Chart.js — only on Dashboard and Reports
         if ( $current_page === 'office-automation' || $current_page === 'persian-oa-reports' || $hook === 'toplevel_page_office-automation' ) {
             wp_enqueue_script('chartjs', PERSIAN_OA_ASSETS_URL . 'js/vendor/chart.umd.min.js', [], '4.4.7', true);
+            $admin_deps[] = 'chartjs';
         }
 
         $is_letter_page   = in_array( $current_page, [ 'persian-oa-incoming', 'persian-oa-incoming-letters', 'persian-oa-outgoing', 'persian-oa-internal' ], true );
@@ -90,7 +91,7 @@ class AssetManager {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- GET used for asset loading by page hook; admin context.
         if ( isset( $_GET['page'] ) && sanitize_text_field( wp_unslash( $_GET['page'] ) ) === 'persian-oa-tasks' ) {
             wp_enqueue_style('persian-oa-tasks', PERSIAN_OA_ASSETS_URL . 'css/tasks.css', ['persian-oa-admin'], PERSIAN_OA_VERSION);
-            wp_enqueue_script('persian-oa-tasks', PERSIAN_OA_ASSETS_URL . 'js/tasks.js', ['jquery', 'simple-persian-datepicker'], PERSIAN_OA_VERSION, true);
+            wp_enqueue_script('persian-oa-tasks', PERSIAN_OA_ASSETS_URL . 'js/tasks.js', ['jquery', 'simple-persian-datepicker', 'persian-oa-admin'], PERSIAN_OA_VERSION, true);
         }
 
         // Reports Page Specific Assets (dashicons required for stat card icons)

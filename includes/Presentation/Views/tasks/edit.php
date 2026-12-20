@@ -15,6 +15,19 @@ $current_user_id = get_current_user_id();
 $allTasks        = array_values( array_filter( $taskRepo->findAll( 100 ), static function ( $candidate ) use ( $current_user_id ) {
     return TaskAccessService::canView( $candidate, $current_user_id );
 } ) );
+$deps            = $taskRepo->getDependencies( $task->getId() );
+$dep_ids         = array_map( static function ( $d ) { return (int) $d['dependency_id']; }, $deps );
+$known_task_ids  = array_map( static function ( $t ) { return (int) $t->getId(); }, $allTasks );
+$required_ids    = array_unique( array_filter( array_merge( [ (int) $task->getParentId() ], $dep_ids ) ) );
+foreach ( $required_ids as $req_id ) {
+    if ( ! in_array( $req_id, $known_task_ids, true ) ) {
+        $extra_task = $taskRepo->findById( $req_id );
+        if ( $extra_task && TaskAccessService::canView( $extra_task, $current_user_id ) ) {
+            $allTasks[]       = $extra_task;
+            $known_task_ids[] = $req_id;
+        }
+    }
+}
 $users    = $users ?? [];
 $errors   = $errors ?? [];
 $estimate_hours = $task->getEstimatedTime() ? round( (int) $task->getEstimatedTime() / 60, 2 ) : '';
@@ -91,11 +104,12 @@ $estimate_hours = $task->getEstimatedTime() ? round( (int) $task->getEstimatedTi
                 <!-- تاریخ شروع -->
                 <div class="persian-oa-form-group">
                     <label class="persian-oa-label">تاریخ شروع</label>
-                    <div class="persian-oa-input-group">
+                    <div class="persian-oa-input-group" style="display:flex;gap:6px;align-items:center;">
                         <span class="persian-oa-input-icon dashicons dashicons-calendar-alt"></span>
                         <input type="text" id="start-date-jalali" name="start_date" class="persian-oa-input jalali-datepicker" 
-                               readonly placeholder="انتخاب تاریخ" style="cursor: pointer; background-color: #ffffff;"
+                               readonly placeholder="انتخاب تاریخ" style="cursor: pointer; background-color: #ffffff; flex:1;"
                                value="<?php echo esc_attr( $task->getStartDate() ? JalaliDate::toJalali( $task->getStartDate() ) : '' ); ?>">
+                        <button type="button" class="persian-oa-btn persian-oa-btn-outline" style="padding:6px 10px;" title="پاک کردن تاریخ" onclick="document.getElementById('start-date-jalali').value='';document.getElementById('start-date-gregorian').value='';">×</button>
                     </div>
                     <input type="hidden" id="start-date-gregorian" name="start_date_gregorian" value="<?php echo esc_attr($task->getStartDate()); ?>">
                 </div>
@@ -168,6 +182,22 @@ $estimate_hours = $task->getEstimatedTime() ? round( (int) $task->getEstimatedTi
                         global $wpdb;
                         $current_uid = get_current_user_id();
                         $recent_letters = $wpdb->get_results( "SELECT * FROM {$wpdb->prefix}persian_oa_correspondence WHERE status NOT IN ('draft', 'cancelled') ORDER BY id DESC LIMIT 120" );
+                        $linked_letter_id = (int) $task->getCorrespondenceId();
+                        if ( $linked_letter_id > 0 ) {
+                            $has_linked = false;
+                            foreach ( $recent_letters as $lr ) {
+                                if ( (int) $lr->id === $linked_letter_id ) {
+                                    $has_linked = true;
+                                    break;
+                                }
+                            }
+                            if ( ! $has_linked ) {
+                                $linked_row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}persian_oa_correspondence WHERE id = %d", $linked_letter_id ) );
+                                if ( $linked_row ) {
+                                    array_unshift( $recent_letters, $linked_row );
+                                }
+                            }
+                        }
                         foreach ( $recent_letters as $letter_row ) :
                             $letter_entity = \PersianOfficeAutomation\Domain\Entity\Correspondence::fromArray( (array) $letter_row );
                             if ( (int) $task->getCorrespondenceId() !== (int) $letter_row->id && ! \PersianOfficeAutomation\Application\Services\LetterAccessService::canView( $letter_entity, $current_uid ) ) {
@@ -216,8 +246,6 @@ $estimate_hours = $task->getEstimatedTime() ? round( (int) $task->getEstimatedTi
                 <label class="persian-oa-label">وابسته به وظایف (باید قبل از تکمیل این کار انجام شوند)</label>
                 <select name="dependencies[]" class="persian-oa-select" multiple size="6">
                     <?php
-                    $deps = $taskRepo->getDependencies( $task->getId() );
-                    $dep_ids = array_map( static function ( $d ) { return (int) $d['dependency_id']; }, $deps );
                     foreach ( $allTasks as $t ) :
                         if ( (int) $t->getId() === (int) $task->getId() ) { continue; }
                     ?>

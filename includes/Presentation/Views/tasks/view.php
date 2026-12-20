@@ -153,14 +153,15 @@ $time_log_total = array_sum( array_map( static function ( $log ) {
                 <span>ایجاد: <?php echo esc_html( JalaliDate::toJalali( $task->getCreatedAt() ) ); ?></span>
             </div>
             
-            <div class="persian-oa-meta-item <?php echo esc_attr( ( $task->getDeadline() && strtotime( $task->getDeadline() ) < time() && $task->getStatus() !== 'completed' ) ? 'text-danger' : '' ); ?>">
+            <?php $is_overdue = $task->getDeadline() && $task->getStatus() !== 'completed' && strtotime( (string) $task->getDeadline() ) < strtotime( current_time( 'mysql' ) ); ?>
+            <div class="persian-oa-meta-item <?php echo esc_attr( $is_overdue ? 'text-danger' : '' ); ?>">
                 <span class="dashicons dashicons-clock"></span>
                 <span>مهلت: <?php echo esc_html( $task->getDeadline() ? JalaliDate::toJalali( $task->getDeadline() ) : 'بدون مهلت' ); ?></span>
             </div>
             
             <div class="persian-oa-meta-item">
-                <span class="persian-oa-priority-badge <?php echo esc_attr( $priorityColors[ $task->getPriority() ] ); ?>">
-                    <?php echo esc_html( $priorityLabels[ $task->getPriority() ] ); ?>
+                <span class="persian-oa-priority-badge <?php echo esc_attr( $priorityColors[ $task->getPriority() ] ?? $priorityColors['medium'] ); ?>">
+                    <?php echo esc_html( $priorityLabels[ $task->getPriority() ] ?? $task->getPriority() ); ?>
                 </span>
             </div>
         </div>
@@ -246,7 +247,7 @@ $time_log_total = array_sum( array_map( static function ( $log ) {
                                     </a>
                                 </div>
                                 <div class="persian-oa-subtask-meta">
-                                    <span class="persian-oa-badge-mini"><?php echo esc_html( $statusLabels[ $sub->getStatus() ] ); ?></span>
+                                    <span class="persian-oa-badge-mini"><?php echo esc_html( $statusLabels[ $sub->getStatus() ] ?? $sub->getStatus() ); ?></span>
                                 </div>
                             </li>
                         <?php endforeach; ?>
@@ -351,11 +352,11 @@ $time_log_total = array_sum( array_map( static function ( $log ) {
                                             <td><?php echo esc_html( UserDirectory::displayName( (int) $log['user_id'] ) ); ?></td>
                                             <td><?php echo esc_html( JalaliDate::format( $log['start_time'], 'date' ) ); ?></td>
                                             <?php
-                                            $start_ts = ! empty( $log['start_time'] ) ? strtotime( (string) $log['start_time'] ) : false;
-                                            $end_ts   = ! empty( $log['end_time'] ) ? strtotime( (string) $log['end_time'] ) : false;
+                                            $start_hm = ! empty( $log['start_time'] ) && preg_match( '/\b(\d{2}:\d{2})/', (string) $log['start_time'], $sm ) ? $sm[1] : '';
+                                            $end_hm   = ! empty( $log['end_time'] ) && preg_match( '/\b(\d{2}:\d{2})/', (string) $log['end_time'], $em ) ? $em[1] : '';
                                             ?>
-                                            <td><?php echo esc_html( $start_ts !== false ? JalaliDate::convertNumbers( gmdate( 'H:i', $start_ts ) ) : '—' ); ?></td>
-                                            <td><?php echo esc_html( $end_ts !== false ? JalaliDate::convertNumbers( gmdate( 'H:i', $end_ts ) ) : '—' ); ?></td>
+                                            <td><?php echo esc_html( $start_hm !== '' ? JalaliDate::convertNumbers( $start_hm ) : '—' ); ?></td>
+                                            <td><?php echo esc_html( $end_hm !== '' ? JalaliDate::convertNumbers( $end_hm ) : '—' ); ?></td>
                                             <td><?php echo esc_html( $format_minutes( (int) $log['duration'] ) ); ?></td>
                                             <td><?php echo esc_html( (string) $log['description'] ); ?></td>
                                         </tr>

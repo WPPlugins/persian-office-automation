@@ -106,6 +106,18 @@ class CronService {
 			$clone->setProgress( 0 );
 			$clone->setCompletedAt( null );
 			$clone->setSpentTime( 0 );
+			if ( ! empty( $row['checklist'] ) ) {
+				$items = json_decode( (string) $row['checklist'], true );
+				if ( is_array( $items ) ) {
+					foreach ( $items as &$item ) {
+						if ( is_array( $item ) ) {
+							$item['checked'] = false;
+						}
+					}
+					unset( $item );
+					$clone->setChecklist( wp_json_encode( $items ) );
+				}
+			}
 			$clone->setIsRecurring( 1 );
 			$clone->setRecurrencePattern( (string) $row['recurrence_pattern'] );
 			$clone->setDeadline( $next_sql );
@@ -144,7 +156,7 @@ class CronService {
 		$now_sql = current_time( 'mysql' );
 		$rows    = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT * FROM {$table} WHERE recurrence IN ('daily','weekly','monthly') AND meeting_date <= %s LIMIT 50",
+				"SELECT * FROM {$table} WHERE recurrence IN ('daily','weekly','monthly') AND status <> 'cancelled' AND meeting_date <= %s LIMIT 50",
 				$now_sql
 			),
 			ARRAY_A

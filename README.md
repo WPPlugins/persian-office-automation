@@ -74,6 +74,13 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 - **تاریخ شمسی (جلالی):** پشتیبانی کامل از تاریخ جلالی در فرم‌ها و لیست‌ها.
 - **رابط کاربری:** داشبورد و منوی فارسی با طراحی واکنش‌گرا.
 
+### امکانات نسخه ۳.۵.۶
+
+- **گزارش‌ها:** فیلتر دبیرخانه، خروجی CSV کامل‌تر، روند بر اساس ماه شمسی و لینک جلسات پیش‌رو.
+- **داشبورد:** شمارش محدود به دبیرخانه‌های مجاز، تعداد در انتظار از کارتابل، لحاظ نامهٔ داخلی در روند ماه‌به‌ماه و حذف نامه‌های باطل از آمار.
+- **تقویم و یادداشت روزانه:** رویدادها بر اساس دسترسی ماژول، حفظ نمای تقویم، جستجوی پایدار یادداشت و پیام خطای درون‌صفحه.
+- **وظایف، جلسات و دسترسی:** پاک کردن تاریخ شروع، اصلاح پیشرفت چک‌لیست، نمایش تکرار جلسه، توقف تکرار جلسهٔ لغوشده، و مشاهدهٔ نامهٔ داخلی برای ذی‌نفعان.
+
 ### امکانات نسخه ۳.۵.۵
 
 - بهبود **چارت سازمانی**: اعتبارسنجی یکپارچهٔ گراف مدیران در ذخیرهٔ دسته‌ای (رفع خطای حلقه هنگام جابه‌جایی مدیران)، نمایش هشدار حلقه و کنترل فعال بودن ماژول فرآیندها.
@@ -129,6 +136,13 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 - **Notifications:** Notifications page, live badge, per-user e-mail preference and deadline reminders.
 - **Jalali date:** Full support for Persian (Jalali) dates in forms and lists.
 - **UI:** Persian dashboard and menu with a responsive layout.
+
+### Added in version 3.5.6
+
+- **Reports:** Secretariat filter, fuller CSV export, Jalali-month trends, and links to upcoming meetings.
+- **Dashboard:** Counts scoped to accessible secretariats, cartable pending totals, internal letters in month-over-month totals, and cancelled letters excluded from stats.
+- **Calendar and daily notes:** Module-gated events, preserved calendar view, stable note search, and inline error notices.
+- **Tasks, meetings and access:** Clearable start dates, checklist progress fixes, meeting recurrence on the view page, no clones for cancelled meetings, and internal letter view for involved stakeholders.
 
 ### Added in version 3.5.5
 
@@ -231,6 +245,14 @@ A full-featured office automation, correspondence (Dabirkhane) and task manageme
 ---
 
 ## Changelog
+
+### 3.5.6
+
+- Reports: secretariat filter, fuller CSV export, Jalali-month trends, and merged synonym priorities.
+- Dashboard: secretariat-scoped counts, cartable pending totals, internal letters in month-over-month totals, cancelled letters excluded from stats.
+- Calendar, daily notes, tasks and meetings: module-gated events, stable note search, checklist/progress fixes, and cancelled-meeting recurrence skip.
+- Access: internal letter view for stakeholders with office access.
+- گزارش‌ها با فیلتر دبیرخانه، داشبورد و تقویم اصلاح‌شده، جستجوی یادداشت روزانه، رفع وظایف و جلسات، و مشاهدهٔ نامهٔ داخلی برای ذی‌نفعان.
 
 ### 3.5.5
 

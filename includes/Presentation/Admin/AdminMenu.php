@@ -155,12 +155,18 @@ class AdminMenu {
         
         // Incoming letters - with two menu slugs for compatibility
         add_submenu_page('office-automation', 'ثبت نامه وارده', '➕ ثبت نامه وارده', 'persian_oa_create_letter', 'persian-oa-incoming', [$this, 'renderIncomingNew']);
-        add_submenu_page('office-automation', 'نامه‌های وارده', '📨 نامه‌های وارده', 'persian_oa_view_letter', 'persian-oa-incoming-letters', [$this, 'renderIncoming']);
-        
-        add_submenu_page('office-automation', 'نامه‌های صادره', '📄 نامه‌های صادره', 'persian_oa_view_letter', 'persian-oa-outgoing', [$this, 'renderOutgoing']);
+        if ( current_user_can( 'persian_oa_view_letter' ) ) {
+            add_submenu_page('office-automation', 'نامه‌های وارده', '📨 نامه‌های وارده', 'persian_oa_view_letter', 'persian-oa-incoming-letters', [$this, 'renderIncoming']);
+            add_submenu_page('office-automation', 'نامه‌های صادره', '📄 نامه‌های صادره', 'persian_oa_view_letter', 'persian-oa-outgoing', [$this, 'renderOutgoing']);
+            add_submenu_page('office-automation', 'مکاتبات داخلی', '📝 داخلی', 'persian_oa_view_letter', 'persian-oa-internal', [$this->internalController, 'renderList']);
+        } else {
+            // Hidden routes so referral/CC/internal stakeholders (or create-only users) can open permitted letters.
+            add_submenu_page(null, 'نامه‌های وارده', 'نامه‌های وارده', 'persian_oa_access', 'persian-oa-incoming-letters', [$this, 'renderIncoming']);
+            add_submenu_page(null, 'نامه‌های صادره', 'نامه‌های صادره', 'persian_oa_access', 'persian-oa-outgoing', [$this, 'renderOutgoing']);
+            add_submenu_page(null, 'مکاتبات داخلی', 'مکاتبات داخلی', 'persian_oa_access', 'persian-oa-internal', [$this->internalController, 'renderList']);
+        }
         add_submenu_page('office-automation', 'مدیریت وظایف', '☑️ وظایف', 'persian_oa_access_tasks', 'persian-oa-tasks', [$this, 'renderTasks']);
         add_submenu_page('office-automation', 'مدیریت جلسات', '📅 جلسات', 'persian_oa_access_meetings', 'persian-oa-meetings', [$this, 'renderMeetings']);
-        add_submenu_page('office-automation', 'مکاتبات داخلی', '📝 داخلی', 'persian_oa_view_letter', 'persian-oa-internal', [$this->internalController, 'renderList']);
         add_submenu_page('office-automation', 'یادداشت‌های روزانه فردی', '📓 یادداشت روزانه', 'persian_oa_access', 'persian-oa-daily-notes', [$this->dailyNoteController, 'render']);
         add_submenu_page('office-automation', 'تقویم', '📅 تقویم', 'persian_oa_access', 'persian-oa-calendar', [$this->calendarController, 'render']);
         add_submenu_page('office-automation', 'گزارشات', '📈 گزارشات', 'persian_oa_view_reports', 'persian-oa-reports', [$this->reportController, 'render']);

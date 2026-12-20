@@ -340,6 +340,12 @@ $persian_oa_calendar_daily_note_base = add_query_arg(
 }
 </style>
 
+    <?php if ( ! empty( $calendarMessage ) ) : ?>
+        <div class="persian-oa-alert persian-oa-alert-success" style="margin-bottom: 20px;">
+            <?php echo esc_html( $calendarMessage ); ?>
+        </div>
+    <?php endif; ?>
+
     <div class="persian-oa-header">
         <div class="persian-oa-header-content">
             <div>
@@ -353,8 +359,8 @@ $persian_oa_calendar_daily_note_base = add_query_arg(
             </div>
             <div class="persian-oa-header-actions">
                 <div class="persian-oa-calendar-toolbar">
-                    <a href="<?php echo esc_url( add_query_arg( 'view', 'month' ) ); ?>" class="persian-oa-cal-nav <?php echo esc_attr( $calendar_view_mode === 'month' ? 'is-active' : '' ); ?>">ماهانه</a>
-                    <a href="<?php echo esc_url( add_query_arg( 'view', 'agenda' ) ); ?>" class="persian-oa-cal-nav <?php echo esc_attr( $calendar_view_mode === 'agenda' ? 'is-active' : '' ); ?>">لیست رویدادها</a>
+                    <a href="<?php echo esc_url( $monthViewLink ); ?>" class="persian-oa-cal-nav <?php echo esc_attr( $calendar_view_mode === 'month' ? 'is-active' : '' ); ?>">ماهانه</a>
+                    <a href="<?php echo esc_url( $agendaViewLink ); ?>" class="persian-oa-cal-nav <?php echo esc_attr( $calendar_view_mode === 'agenda' ? 'is-active' : '' ); ?>">لیست رویدادها</a>
                     <a href="<?php echo esc_url( $todayLink ); ?>" class="persian-oa-cal-nav">امروز</a>
                 </div>
                 <div class="persian-oa-calendar-toolbar">
@@ -523,6 +529,13 @@ $persian_oa_calendar_daily_note_base = add_query_arg(
     var taskBase = <?php echo wp_json_encode( $persian_oa_calendar_task_new_base ); ?>;
     var noteBase = <?php echo wp_json_encode( $persian_oa_calendar_daily_note_base ); ?>;
 
+    function toPersianDigits(str) {
+        var digits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+        return String(str).replace(/\d/g, function (d) {
+            return digits[Number(d)];
+        });
+    }
+
     function setModalVisible(visible) {
         var modal = document.getElementById('persian-oa-event-modal');
         if (!modal) {
@@ -542,7 +555,7 @@ $persian_oa_calendar_daily_note_base = add_query_arg(
         if (!modal || !display) {
             return;
         }
-        display.textContent = date;
+        display.textContent = toPersianDigits(date);
         var meetingBtn = document.getElementById('btn-create-meeting');
         var taskBtn = document.getElementById('btn-create-task');
         var noteBtn = document.getElementById('btn-create-daily-note');
@@ -574,6 +587,29 @@ $persian_oa_calendar_daily_note_base = add_query_arg(
         var modal = document.getElementById('persian-oa-event-modal');
         if (modal && event.target === modal) {
             setModalVisible(false);
+        }
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') {
+            var modal = document.getElementById('persian-oa-event-modal');
+            if (modal && !modal.hasAttribute('hidden')) {
+                setModalVisible(false);
+            }
+            return;
+        }
+        if (event.key === 'Enter' || event.key === ' ') {
+            var target = event.target;
+            if (!target) {
+                return;
+            }
+            if (target.classList && target.classList.contains('persian-oa-calendar-cell') && target.dataset && target.dataset.date) {
+                event.preventDefault();
+                window.persianOaOpenEventModal(target.dataset.date);
+            } else if (target.classList && target.classList.contains('persian-oa-modal-close')) {
+                event.preventDefault();
+                setModalVisible(false);
+            }
         }
     });
 })();

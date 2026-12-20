@@ -10,6 +10,18 @@ use PersianOfficeAutomation\Common\UIHelper;
 
 $report_from_jalali = ! empty( $report_from ) ? JalaliDate::format( $report_from, 'date' ) : '';
 $report_to_jalali   = ! empty( $report_to ) ? JalaliDate::format( $report_to, 'date' ) : '';
+$report_secretariat = isset( $report_secretariat ) ? (int) $report_secretariat : 0;
+$secretariats       = isset( $secretariats ) && is_array( $secretariats ) ? $secretariats : [];
+$has_active_filters = ! empty( $report_from ) || ! empty( $report_to ) || $report_secretariat > 0;
+if ( ! empty( $report_from ) || ! empty( $report_to ) ) {
+    $trend_heading = sprintf(
+        'روند مکاتبات (%s تا %s)',
+        $report_from_jalali !== '' ? $report_from_jalali : 'ابتدا',
+        $report_to_jalali !== '' ? $report_to_jalali : 'امروز'
+    );
+} else {
+    $trend_heading = 'روند مکاتبات (۶ ماه اخیر)';
+}
 ?>
 
 <div class="persian-oa-wrap persian-oa-reports-page">
@@ -28,26 +40,43 @@ $report_to_jalali   = ! empty( $report_to ) ? JalaliDate::format( $report_to, 'd
                 <div class="persian-oa-reports-header__accent"></div>
             </div>
             <div class="persian-oa-reports-header__actions">
-                <form method="get" action="" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <form method="get" action="" class="persian-oa-reports-filter-form">
                     <input type="hidden" name="page" value="persian-oa-reports">
+                    <?php
+                    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Preserve plain-permalink page_id on frontend GET filter.
+                    if ( ! is_admin() && isset( $_GET['page_id'] ) ) :
+                        ?>
+                        <input type="hidden" name="page_id" value="<?php echo esc_attr( (string) absint( wp_unslash( $_GET['page_id'] ) ) ); ?>">
+                    <?php endif; ?>
                     <?php wp_nonce_field( 'persian_oa_reports_filter', 'persian_oa_reports_nonce', false ); ?>
+                    <?php if ( count( $secretariats ) > 1 ) : ?>
+                        <select name="secretariat_id" class="persian-oa-input persian-oa-reports-select" aria-label="فیلتر دبیرخانه">
+                            <option value="0">همه دبیرخانه‌ها</option>
+                            <?php foreach ( $secretariats as $sec ) : ?>
+                                <option value="<?php echo esc_attr( (string) (int) $sec->id ); ?>" <?php selected( $report_secretariat, (int) $sec->id ); ?>>
+                                    <?php echo esc_html( (string) $sec->name ); ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php endif; ?>
                     <input type="text" id="report-date-from-jalali" class="persian-oa-input" placeholder="از تاریخ" readonly value="<?php echo esc_attr( $report_from_jalali ); ?>" style="width:140px;background:#fff;">
                     <input type="hidden" id="report-date-from" name="date_from" value="<?php echo esc_attr( (string) ( $report_from ?? '' ) ); ?>">
                     <input type="text" id="report-date-to-jalali" class="persian-oa-input" placeholder="تا تاریخ" readonly value="<?php echo esc_attr( $report_to_jalali ); ?>" style="width:140px;background:#fff;">
                     <input type="hidden" id="report-date-to" name="date_to" value="<?php echo esc_attr( (string) ( $report_to ?? '' ) ); ?>">
-                    <button class="persian-oa-reports-header__print-btn" type="submit">اعمال بازه</button>
-                    <?php if ( ! empty( $report_from ) || ! empty( $report_to ) ) : ?>
+                    <button class="persian-oa-reports-header__print-btn" type="submit">اعمال فیلتر</button>
+                    <?php if ( $has_active_filters ) : ?>
                         <a class="persian-oa-reports-header__print-btn" href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-reports' ) ); ?>" style="text-decoration:none;">پاک کردن</a>
                     <?php endif; ?>
                 </form>
-                <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+                <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="persian-oa-reports-export-form">
                     <input type="hidden" name="action" value="persian_oa_export_reports">
                     <input type="hidden" name="date_from" value="<?php echo esc_attr( (string) ( $report_from ?? '' ) ); ?>">
                     <input type="hidden" name="date_to" value="<?php echo esc_attr( (string) ( $report_to ?? '' ) ); ?>">
+                    <input type="hidden" name="secretariat_id" value="<?php echo esc_attr( (string) $report_secretariat ); ?>">
                     <?php wp_nonce_field( 'persian_oa_export_reports', 'persian_oa_reports_nonce' ); ?>
                     <button class="persian-oa-reports-header__print-btn" type="submit">خروجی CSV</button>
                 </form>
-                <button class="persian-oa-reports-header__print-btn" onclick="window.print()">
+                <button class="persian-oa-reports-header__print-btn" type="button" onclick="window.print()">
                     <span class="dashicons dashicons-printer"></span>
                     چاپ گزارش
                 </button>
@@ -113,7 +142,7 @@ $report_to_jalali   = ! empty( $report_to ) ? JalaliDate::format( $report_to, 'd
         <div class="persian-oa-card persian-oa-chart-card">
             <div class="persian-oa-chart-header">
                 <span class="dashicons dashicons-chart-bar" style="color: var(--persian-oa-primary); font-size: 22px; width: 22px; height: 22px;"></span>
-                <h3>روند مکاتبات (۶ ماه اخیر)</h3>
+                <h3><?php echo esc_html( $trend_heading ); ?></h3>
             </div>
             <div class="persian-oa-chart-body trend-chart">
                 <canvas id="trendChart"></canvas>
@@ -164,7 +193,11 @@ $report_to_jalali   = ! empty( $report_to ) ? JalaliDate::format( $report_to, 'd
                         <?php else: ?>
                             <?php foreach ($meetings as $meeting): ?>
                                 <tr>
-                                    <td class="persian-oa-meeting-title"><?php echo esc_html($meeting['title']); ?></td>
+                                    <td class="persian-oa-meeting-title">
+                                        <a href="<?php echo esc_url( admin_url( 'admin.php?page=persian-oa-meetings&action=view&id=' . absint( $meeting['id'] ?? 0 ) ) ); ?>">
+                                            <?php echo esc_html( $meeting['title'] ); ?>
+                                        </a>
+                                    </td>
                                     <td class="persian-oa-meeting-date"><?php echo esc_html($meeting['formatted_date']); ?></td>
                                     <td><?php echo esc_html($meeting['location'] ?: '-'); ?></td>
                                     <td>
@@ -201,15 +234,34 @@ $report_to_jalali   = ! empty( $report_to ) ? JalaliDate::format( $report_to, 'd
             </div>
             <div class="persian-oa-status-list">
                 <?php
+                $outgoing_filter_args = array_filter( [
+                    'page'           => 'persian-oa-outgoing',
+                    'date_from'      => $report_from ?: '',
+                    'date_to'        => $report_to ?: '',
+                    'secretariat_id' => $report_secretariat ?: '',
+                ] );
                 $statuses = [
-                    'draft'    => [ 'label' => 'پیش‌نویس',       'color' => '#9ca3af', 'bg' => '#f3f4f6', 'url' => admin_url( 'admin.php?page=persian-oa-outgoing&status=draft' ) ],
+                    'draft'    => [ 'label' => 'پیش‌نویس',       'color' => '#9ca3af', 'bg' => '#f3f4f6', 'url' => add_query_arg( array_merge( $outgoing_filter_args, [ 'status' => 'draft' ] ), admin_url( 'admin.php' ) ) ],
                     'pending'  => [ 'label' => 'در جریان',       'color' => '#f59e0b', 'bg' => '#fef3c7', 'url' => admin_url( 'admin.php?page=persian-oa-cartable-pending' ) ],
                     'replied'  => [ 'label' => 'پاسخ داده شده',  'color' => '#10b981', 'bg' => '#d1fae5', 'url' => admin_url( 'admin.php?page=persian-oa-cartable-replied' ) ],
                     'archived' => [ 'label' => 'بایگانی شده',   'color' => '#3b82f6', 'bg' => '#e0e7ff', 'url' => admin_url( 'admin.php?page=persian-oa-cartable-archive' ) ],
-                    'rejected' => [ 'label' => 'رد شده',        'color' => '#ef4444', 'bg' => '#fee2e2', 'url' => admin_url( 'admin.php?page=persian-oa-cartable-inbox&status=rejected' ) ],
-                    'approved' => [ 'label' => 'تأیید شده',     'color' => '#059669', 'bg' => '#ccfbf1', 'url' => admin_url( 'admin.php?page=persian-oa-cartable-inbox&status=approved' ) ],
+                    'rejected' => [ 'label' => 'رد شده',        'color' => '#ef4444', 'bg' => '#fee2e2', 'url' => add_query_arg( array_merge( $outgoing_filter_args, [ 'status' => 'rejected' ] ), admin_url( 'admin.php' ) ) ],
+                    'approved' => [ 'label' => 'تأیید شده',     'color' => '#059669', 'bg' => '#ccfbf1', 'url' => add_query_arg( array_merge( $outgoing_filter_args, [ 'status' => 'approved' ] ), admin_url( 'admin.php' ) ) ],
                     'sent'     => [ 'label' => 'ارسال شده',     'color' => '#6366f1', 'bg' => '#e0e7ff', 'url' => admin_url( 'admin.php?page=persian-oa-cartable-sent' ) ],
+                    'read'     => [ 'label' => 'خوانده شده',    'color' => '#14b8a6', 'bg' => '#ccfbf1', 'url' => admin_url( 'admin.php?page=persian-oa-internal' ) ],
+                    'viewed'   => [ 'label' => 'مشاهده شده',    'color' => '#0ea5e9', 'bg' => '#e0f2fe', 'url' => admin_url( 'admin.php?page=persian-oa-cartable-inbox' ) ],
                 ];
+                // Include any additional status keys present in the breakdown so percentages always sum to 100%.
+                foreach ( $summary['status_breakdown'] as $extraStatus => $extraCount ) {
+                    if ( (int) $extraCount > 0 && ! isset( $statuses[ $extraStatus ] ) ) {
+                        $statuses[ $extraStatus ] = [
+                            'label' => UIHelper::getStatusLabel( (string) $extraStatus ),
+                            'color' => '#6b7280',
+                            'bg'    => '#f3f4f6',
+                            'url'   => admin_url( 'admin.php?page=persian-oa-incoming-letters' ),
+                        ];
+                    }
+                }
                 $totalLettersForPercent = $totalLetters > 0 ? $totalLetters : 1;
                 foreach ($statuses as $status => $meta):
                     $count = isset( $summary['status_breakdown'][ $status ] ) ? (int) $summary['status_breakdown'][ $status ] : 0;
@@ -248,6 +300,7 @@ wp_add_inline_script('persian-oa-admin', "
     var vazirFont = { family: 'Vazirmatn', size: 13 };
 
     function initCharts() {
+        if (typeof Chart === 'undefined') { return; }
         // Trend Chart – با فونت فارسی برای محورها و افسانه
         var trendCtx = document.getElementById('trendChart');
         if (trendCtx) {
@@ -293,12 +346,16 @@ wp_add_inline_script('persian-oa-admin', "
         // Priority Chart – توزیع اولویت‌ها
         var priorityLabels = " . wp_json_encode($chartData['priority']['labels']) . ";
         var priorityData = " . wp_json_encode($chartData['priority']['data']) . ";
-        if (!priorityLabels.length || !priorityData.length) {
+        var priorityColorsFromServer = " . wp_json_encode($chartData['priority']['colors'] ?? []) . ";
+        var hasPriorityData = priorityLabels.length > 0 && priorityData.length > 0;
+        if (!hasPriorityData) {
             priorityLabels = ['بدون داده'];
             priorityData = [1];
         }
-        var priorityColors = ['#22c55e', '#eab308', '#f97316', '#ef4444', '#10b981', '#f59e0b', '#b91c1c'];
-        var priorityBg = (priorityLabels[0] === 'بدون داده') ? ['#e5e7eb'] : priorityColors.slice(0, Math.max(priorityLabels.length, 1));
+        var fallbackColors = ['#22c55e', '#10b981', '#eab308', '#f97316', '#ef4444', '#b91c1c', '#6366f1'];
+        var priorityBg = !hasPriorityData
+            ? ['#e5e7eb']
+            : (priorityColorsFromServer.length === priorityLabels.length ? priorityColorsFromServer : fallbackColors.slice(0, Math.max(priorityLabels.length, 1)));
         var priorityEl = document.getElementById('priorityChart');
         if (priorityEl) {
             new Chart(priorityEl.getContext('2d'), {
@@ -311,7 +368,7 @@ wp_add_inline_script('persian-oa-admin', "
                         borderColor: '#ffffff',
                         borderWidth: 2.5,
                         hoverBorderWidth: 3,
-                        hoverOffset: 6,
+                        hoverOffset: hasPriorityData ? 6 : 0,
                         pointStyle: 'circle'
                     }]
                 },
@@ -319,7 +376,7 @@ wp_add_inline_script('persian-oa-admin', "
                     responsive: true,
                     maintainAspectRatio: false,
                     cutout: '62%',
-                    spacing: 3,
+                    spacing: hasPriorityData ? 3 : 0,
                     plugins: {
                         legend: {
                             position: 'bottom',
@@ -343,6 +400,9 @@ wp_add_inline_script('persian-oa-admin', "
                             cornerRadius: 10,
                             callbacks: {
                                 label: function(context) {
+                                    if (!hasPriorityData) {
+                                        return 'داده‌ای برای نمایش وجود ندارد';
+                                    }
                                     var total = context.dataset.data.reduce(function(a, b) { return a + b; }, 0);
                                     var pct = total ? Math.round((context.raw / total) * 100) : 0;
                                     return [
